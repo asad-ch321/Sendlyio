@@ -56,7 +56,44 @@ function Onboarding() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="tz">Timezone</Label>
-              <Input id="tz" required value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+              <Popover open={tzOpen} onOpenChange={setTzOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    id="tz"
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={tzOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    {timezone || "Select timezone..."}
+                    <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search timezone..." />
+                    <CommandList>
+                      <CommandEmpty>No timezone found.</CommandEmpty>
+                      <CommandGroup>
+                        {TIMEZONES.map((tz) => (
+                          <CommandItem
+                            key={tz}
+                            value={tz}
+                            onSelect={(v) => {
+                              setTimezone(v);
+                              setTzOpen(false);
+                            }}
+                          >
+                            <Check className={cn("mr-2 size-4", timezone === tz ? "opacity-100" : "opacity-0")} />
+                            {tz}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
             <div className="space-y-2">
               <Label htmlFor="website">Company website</Label>
