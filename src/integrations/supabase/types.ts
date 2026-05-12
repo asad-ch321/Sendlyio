@@ -244,10 +244,12 @@ export type Database = {
           first_name: string | null
           id: string
           last_name: string | null
+          linkedin: string | null
           status: string
           title: string | null
           updated_at: string
           user_id: string
+          website: string | null
         }
         Insert: {
           campaign_id?: string | null
@@ -258,10 +260,12 @@ export type Database = {
           first_name?: string | null
           id?: string
           last_name?: string | null
+          linkedin?: string | null
           status?: string
           title?: string | null
           updated_at?: string
           user_id: string
+          website?: string | null
         }
         Update: {
           campaign_id?: string | null
@@ -272,10 +276,12 @@ export type Database = {
           first_name?: string | null
           id?: string
           last_name?: string | null
+          linkedin?: string | null
           status?: string
           title?: string | null
           updated_at?: string
           user_id?: string
+          website?: string | null
         }
         Relationships: [
           {
