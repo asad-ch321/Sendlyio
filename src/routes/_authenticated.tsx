@@ -1,0 +1,100 @@
+import { createFileRoute, Outlet, redirect, Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
+  SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
+} from "@/components/ui/sidebar";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated")({
+  component: AuthLayout,
+});
+
+const nav = [
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Campaigns", url: "/campaigns", icon: Send },
+  { title: "Leads", url: "/leads", icon: Users },
+  { title: "Inboxes", url: "/inboxes", icon: Inbox },
+  { title: "Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Settings", url: "/settings", icon: Settings },
+  { title: "Billing", url: "/billing", icon: CreditCard },
+];
+
+function AuthLayout() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (!loading && !user) router.navigate({ to: "/login" });
+  }, [user, loading, router]);
+
+  if (loading || !user) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <Loader2 className="size-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    toast.success("Signed out");
+    router.navigate({ to: "/" });
+  };
+
+  return (
+    <SidebarProvider>
+      <div className="ambient-bg" aria-hidden />
+      <div className="relative z-10 flex min-h-screen w-full">
+        <Sidebar collapsible="icon">
+          <SidebarHeader>
+            <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1">
+              <div className="grid size-8 place-items-center rounded-lg gradient-primary shrink-0"><div className="size-3 rounded-full bg-white" /></div>
+              <span className="text-base font-extrabold tracking-tight">Sendlyio</span>
+            </Link>
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {nav.map((item) => (
+                    <SidebarMenuItem key={item.url}>
+                      <SidebarMenuButton asChild isActive={path === item.url || path.startsWith(item.url + "/")}>
+                        <Link to={item.url}>
+                          <item.icon />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+          <SidebarFooter>
+            <div className="px-2 pb-2 text-xs text-muted-foreground truncate">{user.email}</div>
+            <Button variant="ghost" size="sm" className="justify-start" onClick={signOut}>
+              <LogOut className="mr-2 size-4" /> Sign out
+            </Button>
+          </SidebarFooter>
+        </Sidebar>
+
+        <div className="flex flex-1 flex-col">
+          <header className="flex h-14 items-center gap-3 border-b border-border bg-card/40 px-4 backdrop-blur">
+            <SidebarTrigger />
+            <div className="ml-auto flex items-center gap-2">
+              <span className="size-2 rounded-full bg-success" />
+              <span className="text-xs text-muted-foreground">Systems Optimal</span>
+            </div>
+          </header>
+          <main className="flex-1 p-6 md:p-8"><Outlet /></main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
