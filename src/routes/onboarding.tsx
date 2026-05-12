@@ -25,6 +25,7 @@ function Onboarding() {
   const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [website, setWebsite] = useState("");
   const [loading, setLoading] = useState(false);
+  const [tzOpen, setTzOpen] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
