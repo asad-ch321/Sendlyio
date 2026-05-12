@@ -1,0 +1,85 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+
+export const Route = createFileRoute("/login")({
+  component: LoginPage,
+});
+
+function LoginPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setLoading(false);
+    if (error) return toast.error(error.message);
+    toast.success("Welcome back!");
+    navigate({ to: "/dashboard" });
+  };
+
+  const handleGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/dashboard` },
+    });
+    if (error) toast.error(error.message);
+  };
+
+  return <AuthShell title="Welcome back" subtitle="Sign in to your Sendlyio account">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      <Button type="submit" className="w-full gradient-primary text-primary-foreground border-0" disabled={loading}>
+        {loading && <Loader2 className="mr-2 size-4 animate-spin" />}Sign in
+      </Button>
+    </form>
+    <div className="my-4 flex items-center gap-3">
+      <div className="h-px flex-1 bg-border" />
+      <span className="text-xs text-muted-foreground">OR</span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle}>
+      Continue with Google
+    </Button>
+    <p className="mt-6 text-center text-sm text-muted-foreground">
+      Don't have an account? <Link to="/signup" className="font-medium text-primary hover:underline">Sign up</Link>
+    </p>
+  </AuthShell>;
+}
+
+export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      <div className="ambient-bg" aria-hidden />
+      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md">
+          <Link to="/" className="mb-8 flex items-center justify-center gap-2">
+            <div className="grid size-8 place-items-center rounded-lg gradient-primary"><div className="size-3 rounded-full bg-white" /></div>
+            <span className="text-lg font-extrabold tracking-tight">Sendlyio</span>
+          </Link>
+          <div className="glass-strong rounded-2xl p-8">
+            <h1 className="text-2xl font-bold">{title}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+            <div className="mt-6">{children}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

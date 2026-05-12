@@ -1,0 +1,70 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { AuthShell } from "./login";
+
+export const Route = createFileRoute("/signup")({
+  component: SignupPage,
+});
+
+function SignupPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+    });
+    setLoading(false);
+    if (error) return toast.error(error.message);
+    toast.success("Account created!");
+    navigate({ to: "/onboarding" });
+  };
+
+  const handleGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/onboarding` },
+    });
+    if (error) toast.error(error.message);
+  };
+
+  return <AuthShell title="Create your account" subtitle="Start sending smarter cold emails">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="email">Work email</Label>
+        <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <Input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>
+      </div>
+      <Button type="submit" className="w-full gradient-primary text-primary-foreground border-0" disabled={loading}>
+        {loading && <Loader2 className="mr-2 size-4 animate-spin" />}Create account
+      </Button>
+    </form>
+    <div className="my-4 flex items-center gap-3">
+      <div className="h-px flex-1 bg-border" />
+      <span className="text-xs text-muted-foreground">OR</span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle}>
+      Continue with Google
+    </Button>
+    <p className="mt-6 text-center text-sm text-muted-foreground">
+      Already have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link>
+    </p>
+  </AuthShell>;
+}
