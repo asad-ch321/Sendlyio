@@ -361,7 +361,7 @@ function AddLeadDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: (
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="fn">First name</Label>
+              <Label htmlFor="fn">First name *</Label>
               <Input id="fn" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
             </div>
             <div className="space-y-1.5">
