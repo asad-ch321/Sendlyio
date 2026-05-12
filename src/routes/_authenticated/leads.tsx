@@ -1,10 +1,444 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { Plus, Upload, Loader2, Users, Search, Trash2, Download } from "lucide-react";
+import { z } from "zod";
+
+type Lead = {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  company: string | null;
+  title: string | null;
+  status: string;
+  campaign_id: string | null;
+  created_at: string;
+};
+
+type Campaign = { id: string; name: string };
+
 export const Route = createFileRoute("/_authenticated/leads")({
-  component: () => (
-    <div className="mx-auto max-w-7xl">
-      <h1 className="text-3xl font-extrabold tracking-tight">Leads</h1>
-      <p className="mt-2 text-muted-foreground">Upload and manage your prospect lists.</p>
-      <div className="glass mt-6 rounded-2xl p-12 text-center text-sm text-muted-foreground">Coming up next.</div>
-    </div>
-  ),
+  component: LeadsPage,
 });
+
+const leadSchema = z.object({
+  email: z.string().trim().email("Invalid email").max(255),
+  first_name: z.string().trim().max(100).optional().or(z.literal("")),
+  last_name: z.string().trim().max(100).optional().or(z.literal("")),
+  company: z.string().trim().max(150).optional().or(z.literal("")),
+  title: z.string().trim().max(150).optional().or(z.literal("")),
+});
+
+function LeadsPage() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filterCampaign, setFilterCampaign] = useState<string>("all");
+
+  const load = async () => {
+    setLoading(true);
+    const [{ data: ld, error }, { data: cp }] = await Promise.all([
+      supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(1000),
+      supabase.from("campaigns").select("id, name").order("created_at", { ascending: false }),
+    ]);
+    if (error) toast.error(error.message);
+    setLeads((ld as Lead[]) ?? []);
+    setCampaigns((cp as Campaign[]) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const filtered = leads.filter((l) => {
+    if (filterCampaign !== "all" && l.campaign_id !== filterCampaign) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      l.email.toLowerCase().includes(q) ||
+      (l.first_name ?? "").toLowerCase().includes(q) ||
+      (l.last_name ?? "").toLowerCase().includes(q) ||
+      (l.company ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  const deleteLead = async (id: string) => {
+    if (!confirm("Delete this lead?")) return;
+    const { error } = await supabase.from("leads").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Lead deleted");
+    setLeads((prev) => prev.filter((l) => l.id !== id));
+  };
+
+  const exportCsv = () => {
+    if (filtered.length === 0) return toast.error("No leads to export");
+    const rows = [
+      ["email", "first_name", "last_name", "company", "title", "status"],
+      ...filtered.map((l) => [
+        l.email, l.first_name ?? "", l.last_name ?? "", l.company ?? "", l.title ?? "", l.status,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `leads-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Leads</h1>
+          <p className="mt-1 text-muted-foreground">Upload and manage your prospect lists.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={exportCsv}>
+            <Download className="mr-2 size-4" />Export
+          </Button>
+          <ImportCsvDialog campaigns={campaigns} onDone={load} />
+          <AddLeadDialog campaigns={campaigns} onDone={load} />
+        </div>
+      </div>
+
+      <div className="glass mt-6 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by email, name, company..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Select value={filterCampaign} onValueChange={setFilterCampaign}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="All campaigns" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All campaigns</SelectItem>
+              <SelectItem value="none">No campaign</SelectItem>
+              {campaigns.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-sm text-muted-foreground font-mono">
+            {filtered.length} / {leads.length}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-6">
+        {loading ? (
+          <div className="glass rounded-2xl p-12 text-center">
+            <Loader2 className="mx-auto size-6 animate-spin text-primary" />
+          </div>
+        ) : leads.length === 0 ? (
+          <div className="glass rounded-2xl p-12 text-center">
+            <Users className="mx-auto size-10 text-primary" />
+            <h3 className="mt-4 text-lg font-semibold">No leads yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Import a CSV or add leads manually.</p>
+          </div>
+        ) : (
+          <div className="glass overflow-hidden rounded-2xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b border-border/50 bg-muted/30 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Email</th>
+                    <th className="px-4 py-3 font-medium">Name</th>
+                    <th className="px-4 py-3 font-medium">Company</th>
+                    <th className="px-4 py-3 font-medium">Title</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((l) => (
+                    <tr key={l.id} className="border-b border-border/30 transition hover:bg-muted/20">
+                      <td className="px-4 py-3 font-medium">{l.email}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{l.company ?? "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{l.title ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant={l.status === "sent" ? "default" : "secondary"}>{l.status}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button size="icon" variant="ghost" onClick={() => deleteLead(l.id)}>
+                          <Trash2 className="size-4 text-destructive" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AddLeadDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ email: "", first_name: "", last_name: "", company: "", title: "" });
+  const [campaignId, setCampaignId] = useState<string>("none");
+
+  const save = async () => {
+    const parsed = leadSchema.safeParse(form);
+    if (!parsed.success) {
+      return toast.error(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    setSaving(true);
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) { setSaving(false); return; }
+    const { error } = await supabase.from("leads").insert({
+      user_id: u.user.id,
+      email: parsed.data.email,
+      first_name: parsed.data.first_name || null,
+      last_name: parsed.data.last_name || null,
+      company: parsed.data.company || null,
+      title: parsed.data.title || null,
+      campaign_id: campaignId === "none" ? null : campaignId,
+      status: "pending",
+    });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Lead added");
+    setOpen(false);
+    setForm({ email: "", first_name: "", last_name: "", company: "", title: "" });
+    setCampaignId("none");
+    onDone();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="gradient-primary text-white"><Plus className="mr-2 size-4" />Add lead</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add lead</DialogTitle>
+          <DialogDescription>Add a single prospect manually.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email *</Label>
+            <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="fn">First name</Label>
+              <Input id="fn" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ln">Last name</Label>
+              <Input id="ln" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="co">Company</Label>
+              <Input id="co" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ti">Title</Label>
+              <Input id="ti" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Campaign</Label>
+            <Select value={campaignId} onValueChange={setCampaignId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No campaign</SelectItem>
+                {campaigns.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={save} disabled={saving} className="gradient-primary text-white">
+            {saving && <Loader2 className="mr-2 size-4 animate-spin" />}Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function parseCsv(text: string): Record<string, string>[] {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length === 0) return [];
+  const splitRow = (row: string): string[] => {
+    const out: string[] = [];
+    let cur = "";
+    let inQ = false;
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (inQ) {
+        if (ch === '"' && row[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') { inQ = false; }
+        else { cur += ch; }
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ",") { out.push(cur); cur = ""; }
+        else cur += ch;
+      }
+    }
+    out.push(cur);
+    return out.map((c) => c.trim());
+  };
+  const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, "_"));
+  return lines.slice(1).map((line) => {
+    const cells = splitRow(line);
+    const obj: Record<string, string> = {};
+    headers.forEach((h, i) => { obj[h] = cells[i] ?? ""; });
+    return obj;
+  });
+}
+
+function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [campaignId, setCampaignId] = useState<string>("none");
+  const [preview, setPreview] = useState<Record<string, string>[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onFile = async (file: File) => {
+    if (file.size > 5 * 1024 * 1024) return toast.error("Max file size 5MB");
+    const text = await file.text();
+    const rows = parseCsv(text);
+    if (rows.length === 0) return toast.error("Empty CSV");
+    if (!rows[0].email) return toast.error("CSV must have an 'email' column");
+    setPreview(rows.slice(0, 1000));
+    toast.success(`${rows.length} rows parsed`);
+  };
+
+  const doImport = async () => {
+    if (preview.length === 0) return;
+    setImporting(true);
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) { setImporting(false); return; }
+    const valid = preview
+      .map((r) => {
+        const parsed = leadSchema.safeParse({
+          email: r.email,
+          first_name: r.first_name ?? r.firstname ?? "",
+          last_name: r.last_name ?? r.lastname ?? "",
+          company: r.company ?? "",
+          title: r.title ?? "",
+        });
+        if (!parsed.success) return null;
+        return {
+          user_id: u.user!.id,
+          email: parsed.data.email,
+          first_name: parsed.data.first_name || null,
+          last_name: parsed.data.last_name || null,
+          company: parsed.data.company || null,
+          title: parsed.data.title || null,
+          campaign_id: campaignId === "none" ? null : campaignId,
+          status: "pending",
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (valid.length === 0) {
+      setImporting(false);
+      return toast.error("No valid rows");
+    }
+
+    // Chunk inserts
+    const chunkSize = 200;
+    let inserted = 0;
+    for (let i = 0; i < valid.length; i += chunkSize) {
+      const chunk = valid.slice(i, i + chunkSize);
+      const { error } = await supabase.from("leads").insert(chunk);
+      if (error) { toast.error(error.message); break; }
+      inserted += chunk.length;
+    }
+    setImporting(false);
+    toast.success(`Imported ${inserted} leads`);
+    setOpen(false);
+    setPreview([]);
+    setCampaignId("none");
+    if (fileRef.current) fileRef.current.value = "";
+    onDone();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline"><Upload className="mr-2 size-4" />Import CSV</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Import leads from CSV</DialogTitle>
+          <DialogDescription>
+            Required column: <code className="rounded bg-muted px-1">email</code>. Optional: first_name, last_name, company, title.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>CSV file</Label>
+            <Input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Assign to campaign</Label>
+            <Select value={campaignId} onValueChange={setCampaignId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No campaign</SelectItem>
+                {campaigns.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {preview.length > 0 && (
+            <div className="rounded-lg border border-border/50 bg-muted/20 p-3 text-xs">
+              <div className="font-mono text-muted-foreground">
+                Preview: {preview.length} rows · first email: {preview[0].email}
+              </div>
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={doImport} disabled={importing || preview.length === 0} className="gradient-primary text-white">
+            {importing && <Loader2 className="mr-2 size-4 animate-spin" />}Import {preview.length || ""}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
