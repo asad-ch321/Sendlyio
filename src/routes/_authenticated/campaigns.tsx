@@ -1,13 +1,122 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { Plus, Send, Loader2, ArrowRight } from "lucide-react";
 
-const Stub = (title: string, msg: string) => () => (
-  <div className="mx-auto max-w-7xl">
-    <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
-    <p className="mt-2 text-muted-foreground">{msg}</p>
-    <div className="glass mt-6 rounded-2xl p-12 text-center text-sm text-muted-foreground">
-      Coming up next — full UI being built in the next iteration.
+type Campaign = {
+  id: string;
+  name: string;
+  status: string;
+  created_at: string;
+  daily_send_limit: number | null;
+};
+
+export const Route = createFileRoute("/_authenticated/campaigns")({
+  component: CampaignsPage,
+});
+
+function CampaignsPage() {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("campaigns")
+      .select("id, name, status, created_at, daily_send_limit")
+      .order("created_at", { ascending: false });
+    if (error) toast.error(error.message);
+    setCampaigns((data as Campaign[]) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const create = async () => {
+    if (!name.trim()) return;
+    setCreating(true);
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const { data, error } = await supabase
+      .from("campaigns")
+      .insert({ name: name.trim(), user_id: u.user.id, status: "draft" })
+      .select("id")
+      .single();
+    setCreating(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Campaign created");
+    setOpen(false);
+    setName("");
+    // Navigate to detail
+    window.location.href = `/campaigns/${data.id}`;
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Campaigns</h1>
+          <p className="mt-1 text-muted-foreground">Design AI-powered outreach sequences.</p>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button className="gradient-primary text-white"><Plus className="mr-2 size-4" />New campaign</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Create campaign</DialogTitle></DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="name">Campaign name</Label>
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Q2 Outbound — SaaS founders" autoFocus />
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button onClick={create} disabled={creating || !name.trim()} className="gradient-primary text-white">
+                {creating && <Loader2 className="mr-2 size-4 animate-spin" />} Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="mt-8">
+        {loading ? (
+          <div className="glass rounded-2xl p-12 text-center"><Loader2 className="mx-auto size-6 animate-spin text-primary" /></div>
+        ) : campaigns.length === 0 ? (
+          <div className="glass rounded-2xl p-12 text-center">
+            <Send className="mx-auto size-10 text-primary" />
+            <h3 className="mt-4 text-lg font-semibold">No campaigns yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Create your first campaign to start sending.</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {campaigns.map((c) => (
+              <Link key={c.id} to="/campaigns/$id" params={{ id: c.id }} className="glass rounded-2xl p-5 transition hover:shadow-elegant">
+                <div className="flex items-start justify-between">
+                  <h3 className="font-semibold">{c.name}</h3>
+                  <Badge variant={c.status === "active" ? "default" : "secondary"}>{c.status}</Badge>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground font-mono">
+                  Limit {c.daily_send_limit}/day · {new Date(c.created_at).toLocaleDateString()}
+                </p>
+                <div className="mt-4 flex items-center text-sm text-primary">
+                  Open <ArrowRight className="ml-1 size-4" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-);
-
-export const Route = createFileRoute("/_authenticated/campaigns")({ component: Stub("Campaigns", "Create and manage your outreach sequences.") });
+  );
+}

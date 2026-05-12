@@ -1,0 +1,299 @@
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { generateEmail } from "@/lib/ai-email.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save } from "lucide-react";
+
+type Campaign = {
+  id: string; name: string; status: string;
+  daily_send_limit: number | null;
+  schedule_start_hour: number | null; schedule_end_hour: number | null;
+  schedule_timezone: string | null;
+};
+
+type Sequence = {
+  id: string; step_order: number; delay_days: number;
+  subject: string; body: string;
+};
+
+export const Route = createFileRoute("/_authenticated/campaigns/$id")({
+  component: CampaignDetail,
+});
+
+function CampaignDetail() {
+  const { id } = useParams({ from: "/_authenticated/campaigns/$id" });
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [steps, setSteps] = useState<Sequence[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [leadCount, setLeadCount] = useState(0);
+
+  const load = async () => {
+    setLoading(true);
+    const [{ data: c }, { data: s }, { count }] = await Promise.all([
+      supabase.from("campaigns").select("*").eq("id", id).single(),
+      supabase.from("sequences").select("*").eq("campaign_id", id).order("step_order"),
+      supabase.from("leads").select("id", { count: "exact", head: true }).eq("campaign_id", id),
+    ]);
+    setCampaign(c as Campaign);
+    setSteps((s as Sequence[]) ?? []);
+    setLeadCount(count ?? 0);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, [id]);
+
+  const addStep = async () => {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const next = steps.length;
+    const { data, error } = await supabase.from("sequences").insert({
+      campaign_id: id,
+      user_id: u.user.id,
+      step_order: next,
+      delay_days: next === 0 ? 0 : 3,
+      subject: "",
+      body: "",
+    }).select("*").single();
+    if (error) { toast.error(error.message); return; }
+    setSteps([...steps, data as Sequence]);
+  };
+
+  const updateStep = async (stepId: string, patch: Partial<Sequence>) => {
+    setSteps((prev) => prev.map((s) => s.id === stepId ? { ...s, ...patch } : s));
+  };
+
+  const saveStep = async (s: Sequence) => {
+    const { error } = await supabase.from("sequences").update({
+      subject: s.subject, body: s.body, delay_days: s.delay_days,
+    }).eq("id", s.id);
+    if (error) toast.error(error.message);
+    else toast.success(`Step ${s.step_order + 1} saved`);
+  };
+
+  const deleteStep = async (stepId: string) => {
+    const { error } = await supabase.from("sequences").delete().eq("id", stepId);
+    if (error) { toast.error(error.message); return; }
+    setSteps((prev) => prev.filter((s) => s.id !== stepId));
+  };
+
+  const updateCampaign = async (patch: Partial<Campaign>) => {
+    if (!campaign) return;
+    setCampaign({ ...campaign, ...patch });
+    const { error } = await supabase.from("campaigns").update(patch).eq("id", id);
+    if (error) toast.error(error.message);
+  };
+
+  if (loading || !campaign) {
+    return <div className="grid place-items-center py-20"><Loader2 className="size-6 animate-spin text-primary" /></div>;
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div>
+        <Link to="/campaigns" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="mr-1 size-4" />Back to campaigns
+        </Link>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight">{campaign.name}</h1>
+            <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
+              <Badge variant={campaign.status === "active" ? "default" : "secondary"}>{campaign.status}</Badge>
+              <span className="font-mono">{leadCount} leads · {steps.length} steps</span>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            {campaign.status === "draft" ? (
+              <Button onClick={() => updateCampaign({ status: "active" })} className="gradient-primary text-white" disabled={steps.length === 0}>
+                Launch campaign
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => updateCampaign({ status: "paused" })}>Pause</Button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <section className="glass rounded-2xl p-6">
+        <h2 className="text-lg font-semibold">Schedule & limits</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="space-y-1">
+            <Label>Daily limit</Label>
+            <Input type="number" value={campaign.daily_send_limit ?? 100}
+              onChange={(e) => updateCampaign({ daily_send_limit: Number(e.target.value) })} />
+          </div>
+          <div className="space-y-1">
+            <Label>Start hour</Label>
+            <Input type="number" min={0} max={23} value={campaign.schedule_start_hour ?? 9}
+              onChange={(e) => updateCampaign({ schedule_start_hour: Number(e.target.value) })} />
+          </div>
+          <div className="space-y-1">
+            <Label>End hour</Label>
+            <Input type="number" min={0} max={23} value={campaign.schedule_end_hour ?? 17}
+              onChange={(e) => updateCampaign({ schedule_end_hour: Number(e.target.value) })} />
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Sequence steps</h2>
+          <Button variant="outline" onClick={addStep}><Plus className="mr-2 size-4" />Add step</Button>
+        </div>
+
+        {steps.length === 0 ? (
+          <div className="glass rounded-2xl p-10 text-center text-sm text-muted-foreground">
+            No steps yet. Add your first email to get started.
+          </div>
+        ) : (
+          steps.map((s, idx) => (
+            <StepCard
+              key={s.id}
+              step={s}
+              isFirst={idx === 0}
+              previousSubject={idx > 0 ? steps[idx - 1].subject : ""}
+              onChange={(patch) => updateStep(s.id, patch)}
+              onSave={() => saveStep(s)}
+              onDelete={() => deleteStep(s.id)}
+            />
+          ))
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StepCard({
+  step, isFirst, previousSubject, onChange, onSave, onDelete,
+}: {
+  step: Sequence; isFirst: boolean; previousSubject: string;
+  onChange: (p: Partial<Sequence>) => void; onSave: () => void; onDelete: () => void;
+}) {
+  const [aiOpen, setAiOpen] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [goal, setGoal] = useState("");
+  const [audience, setAudience] = useState("");
+  const [tone, setTone] = useState<"friendly" | "professional" | "direct" | "casual">("professional");
+  const callGen = useServerFn(generateEmail);
+
+  const runAi = async () => {
+    if (!goal.trim()) { toast.error("Describe your goal first"); return; }
+    setGenerating(true);
+    try {
+      // Pull profile for sender context
+      const { data: prof } = await supabase.from("profiles").select("sender_name, company_description").maybeSingle();
+      const out = await callGen({
+        data: {
+          goal,
+          audience,
+          tone,
+          senderName: prof?.sender_name ?? "",
+          companyDescription: prof?.company_description ?? "",
+          stepNumber: step.step_order + 1,
+          previousSubject,
+        },
+      });
+      onChange({ subject: out.subject, body: out.body });
+      toast.success("AI draft inserted");
+      setAiOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "AI generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="glass rounded-2xl p-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="grid size-8 place-items-center rounded-full gradient-primary text-sm font-bold text-white">
+            {step.step_order + 1}
+          </div>
+          <h3 className="font-semibold">Step {step.step_order + 1} {isFirst ? "— Initial" : "— Follow-up"}</h3>
+        </div>
+        <div className="flex items-center gap-2">
+          {!isFirst && (
+            <div className="flex items-center gap-2">
+              <Label className="text-xs text-muted-foreground">Wait</Label>
+              <Input type="number" min={0} max={60} className="w-20"
+                value={step.delay_days}
+                onChange={(e) => onChange({ delay_days: Number(e.target.value) })} />
+              <span className="text-xs text-muted-foreground">days</span>
+            </div>
+          )}
+          <Dialog open={aiOpen} onOpenChange={setAiOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm"><Sparkles className="mr-2 size-4 text-primary" />AI draft</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Generate with AI</DialogTitle>
+                <DialogDescription>Describe what you want this email to do.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label>Goal</Label>
+                  <Textarea rows={3} placeholder="Book a 15-min demo with founders of B2B SaaS startups about our outbound tool"
+                    value={goal} onChange={(e) => setGoal(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Audience (optional)</Label>
+                  <Input placeholder="Founders & heads of growth at seed-Series B SaaS"
+                    value={audience} onChange={(e) => setAudience(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Tone</Label>
+                  <Select value={tone} onValueChange={(v) => setTone(v as any)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="professional">Professional</SelectItem>
+                      <SelectItem value="friendly">Friendly</SelectItem>
+                      <SelectItem value="direct">Direct</SelectItem>
+                      <SelectItem value="casual">Casual</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setAiOpen(false)}>Cancel</Button>
+                <Button onClick={runAi} disabled={generating} className="gradient-primary text-white">
+                  {generating ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
+                  Generate
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Button variant="ghost" size="icon" onClick={onDelete}><Trash2 className="size-4" /></Button>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <div className="space-y-1">
+          <Label>Subject</Label>
+          <Input value={step.subject} onChange={(e) => onChange({ subject: e.target.value })}
+            placeholder="Quick question, {{first_name}}" />
+        </div>
+        <div className="space-y-1">
+          <Label>Body</Label>
+          <Textarea rows={8} value={step.body} onChange={(e) => onChange({ body: e.target.value })}
+            placeholder="Hi {{first_name}}, ..." className="font-mono text-sm" />
+          <p className="text-xs text-muted-foreground">Merge tags: {"{{first_name}}"}, {"{{last_name}}"}, {"{{company}}"}</p>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={onSave} size="sm"><Save className="mr-2 size-4" />Save step</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
