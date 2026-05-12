@@ -46,7 +46,7 @@ const urlOrEmpty = z.string().trim().max(500).refine(
 
 const leadSchema = z.object({
   email: z.string().trim().email("Invalid email").max(255),
-  first_name: z.string().trim().max(100).optional().or(z.literal("")),
+  first_name: z.string().trim().min(1, "First name is required").max(100),
   last_name: z.string().trim().max(100).optional().or(z.literal("")),
   company: z.string().trim().max(150).optional().or(z.literal("")),
   title: z.string().trim().max(150).optional().or(z.literal("")),
@@ -361,7 +361,7 @@ function AddLeadDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: (
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="fn">First name</Label>
+              <Label htmlFor="fn">First name *</Label>
               <Input id="fn" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
             </div>
             <div className="space-y-1.5">
