@@ -1,10 +1,273 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
+} from "@/components/ui/command";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut } from "lucide-react";
+import { cn } from "@/lib/utils";
+
 export const Route = createFileRoute("/_authenticated/settings")({
-  component: () => (
-    <div className="mx-auto max-w-7xl">
-      <h1 className="text-3xl font-extrabold tracking-tight">Settings</h1>
-      <p className="mt-2 text-muted-foreground">Sender name, timezone, and preferences.</p>
-      <div className="glass mt-6 rounded-2xl p-12 text-center text-sm text-muted-foreground">Coming up next.</div>
-    </div>
-  ),
+  component: SettingsPage,
 });
+
+const TIMEZONES: string[] =
+  typeof Intl.supportedValuesOf === "function"
+    ? Intl.supportedValuesOf("timeZone")
+    : ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Asia/Karachi", "Asia/Dubai", "Asia/Kolkata", "Asia/Tokyo"];
+
+function SettingsPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [profile, setProfile] = useState({
+    sender_name: "",
+    timezone: "UTC",
+    company_website: "",
+    company_description: "",
+  });
+  const [tzOpen, setTzOpen] = useState(false);
+
+  // Password
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("sender_name, timezone, company_website, company_description")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (error) toast.error(error.message);
+      if (data) setProfile({
+        sender_name: data.sender_name ?? "",
+        timezone: data.timezone ?? "UTC",
+        company_website: data.company_website ?? "",
+        company_description: data.company_description ?? "",
+      });
+      setLoading(false);
+    })();
+  }, [user]);
+
+  const saveProfile = async () => {
+    if (!user) return;
+    setSaving(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        sender_name: profile.sender_name.trim() || null,
+        timezone: profile.timezone,
+        company_website: profile.company_website.trim() || null,
+        company_description: profile.company_description.trim() || null,
+      })
+      .eq("id", user.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Profile saved");
+  };
+
+  const updatePassword = async () => {
+    if (newPassword.length < 8) return toast.error("Password must be at least 8 characters");
+    if (newPassword !== confirmPassword) return toast.error("Passwords do not match");
+    setPwSaving(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setPwSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Password updated");
+    setNewPassword("");
+    setConfirmPassword("");
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    navigate({ to: "/login" });
+  };
+
+  const deleteAccount = async () => {
+    if (!user) return;
+    // Delete user-owned data (RLS limited). Auth user removal needs admin — surface a clear message.
+    const { error } = await supabase.from("profiles").delete().eq("id", user.id);
+    if (error) return toast.error(error.message);
+    await supabase.auth.signOut();
+    toast.success("Account data cleared. Contact support to fully remove your login.");
+    navigate({ to: "/login" });
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <div className="glass rounded-2xl p-12 text-center">
+          <Loader2 className="mx-auto size-6 animate-spin text-primary" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div>
+        <h1 className="text-3xl font-extrabold tracking-tight">Settings</h1>
+        <p className="mt-1 text-muted-foreground">Manage your profile, security, and preferences.</p>
+      </div>
+
+      <Tabs defaultValue="profile" className="mt-6">
+        <TabsList className="glass">
+          <TabsTrigger value="profile"><User className="mr-2 size-4" />Profile</TabsTrigger>
+          <TabsTrigger value="security"><Lock className="mr-2 size-4" />Security</TabsTrigger>
+          <TabsTrigger value="notifications"><Bell className="mr-2 size-4" />Notifications</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profile" className="mt-4">
+          <div className="glass rounded-2xl p-6 space-y-5">
+            <div className="space-y-1.5">
+              <Label>Email</Label>
+              <Input value={user?.email ?? ""} disabled />
+              <p className="text-xs text-muted-foreground">Login email — cannot be changed here.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="name">Sender name</Label>
+              <Input id="name" value={profile.sender_name} onChange={(e) => setProfile({ ...profile, sender_name: e.target.value })} placeholder="Alex Chen" />
+              <p className="text-xs text-muted-foreground">Used in AI-generated email signatures.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Timezone</Label>
+              <Popover open={tzOpen} onOpenChange={setTzOpen}>
+                <PopoverTrigger asChild>
+                  <Button type="button" variant="outline" role="combobox" className="w-full justify-between font-normal">
+                    {profile.timezone || "Select timezone..."}
+                    <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search timezone..." />
+                    <CommandList>
+                      <CommandEmpty>No timezone found.</CommandEmpty>
+                      <CommandGroup>
+                        {TIMEZONES.map((tz) => (
+                          <CommandItem key={tz} value={tz} onSelect={(v) => { setProfile({ ...profile, timezone: v }); setTzOpen(false); }}>
+                            <Check className={cn("mr-2 size-4", profile.timezone === tz ? "opacity-100" : "opacity-0")} />
+                            {tz}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="web">Company website</Label>
+              <Input id="web" type="url" value={profile.company_website} onChange={(e) => setProfile({ ...profile, company_website: e.target.value })} placeholder="https://acme.com" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="desc">Company description</Label>
+              <Textarea
+                id="desc"
+                rows={4}
+                value={profile.company_description}
+                onChange={(e) => setProfile({ ...profile, company_description: e.target.value })}
+                placeholder="What does your company do? AI uses this to personalize emails."
+              />
+              <p className="text-xs text-muted-foreground">Shared with AI when generating emails.</p>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={saveProfile} disabled={saving} className="gradient-primary text-white">
+                {saving && <Loader2 className="mr-2 size-4 animate-spin" />}Save changes
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="security" className="mt-4 space-y-4">
+          <div className="glass rounded-2xl p-6 space-y-5">
+            <div>
+              <h3 className="font-semibold">Change password</h3>
+              <p className="text-sm text-muted-foreground">Use 8+ characters.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="np">New password</Label>
+              <Input id="np" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cp">Confirm password</Label>
+              <Input id="cp" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+              {confirmPassword && newPassword !== confirmPassword && (
+                <p className="text-xs text-destructive">Passwords do not match.</p>
+              )}
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={updatePassword} disabled={pwSaving || !newPassword} className="gradient-primary text-white">
+                {pwSaving && <Loader2 className="mr-2 size-4 animate-spin" />}Update password
+              </Button>
+            </div>
+          </div>
+
+          <div className="glass rounded-2xl p-6">
+            <h3 className="font-semibold">Sessions</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Sign out from this device.</p>
+            <Button variant="outline" className="mt-4" onClick={signOut}>
+              <LogOut className="mr-2 size-4" />Sign out
+            </Button>
+          </div>
+
+          <div className="glass rounded-2xl border border-destructive/30 p-6">
+            <h3 className="font-semibold text-destructive">Danger zone</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Permanently delete your profile and associated data. This cannot be undone.
+            </p>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="mt-4">
+                  <Trash2 className="mr-2 size-4" />Delete account
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will erase your profile, campaigns, leads, inboxes, and emails. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={deleteAccount} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    Delete forever
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="notifications" className="mt-4">
+          <div className="glass rounded-2xl p-6">
+            <h3 className="font-semibold">Email notifications</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Reply alerts, daily digest, and bounce warnings will arrive once you connect a real Gmail inbox in Phase 2.
+            </p>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
