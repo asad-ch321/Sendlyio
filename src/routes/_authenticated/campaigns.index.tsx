@@ -1,20 +1,25 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
-} from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Send, Loader2, ArrowRight, Trash2 } from "lucide-react";
+import { Plus, Send, Loader2, ArrowRight, Trash2, Sparkles } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { CampaignModeDialog } from "@/components/campaign-mode-dialog";
+
+type Campaign = {
+  id: string;
+  name: string;
+  status: string;
+  created_at: string;
+  daily_send_limit: number | null;
+  agent_managed?: boolean;
+};
 
 type Campaign = {
   id: string;
