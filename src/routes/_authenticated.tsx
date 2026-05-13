@@ -53,9 +53,9 @@ function AuthLayout() {
       <div className="relative z-10 flex min-h-screen w-full">
         <Sidebar collapsible="icon">
           <SidebarHeader>
-            <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1">
+            <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1 overflow-hidden">
               <div className="grid size-8 place-items-center rounded-lg gradient-primary shrink-0"><div className="size-3 rounded-full bg-white" /></div>
-              <span className="text-base font-extrabold tracking-tight">Sendlyio</span>
+              <span className="text-base font-extrabold tracking-tight truncate group-data-[collapsible=icon]:hidden">Sendlyio</span>
             </Link>
           </SidebarHeader>
           <SidebarContent>
