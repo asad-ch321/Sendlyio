@@ -27,6 +27,7 @@ import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authent
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
 import { Route as ApiPublicHooksSyncWarmupStatsRouteImport } from './routes/api/public/hooks/sync-warmup-stats'
+import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
@@ -122,6 +123,12 @@ const ApiPublicHooksSyncWarmupStatsRoute =
     path: '/api/public/hooks/sync-warmup-stats',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedInboxesIdWarmupRoute =
+  AuthenticatedInboxesIdWarmupRouteImport.update({
+    id: '/$id/warmup',
+    path: '/$id/warmup',
+    getParentRoute: () => AuthenticatedInboxesRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -131,7 +138,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/inboxes': typeof AuthenticatedInboxesRoute
+  '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
@@ -140,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns/': typeof AuthenticatedCampaignsIndexRoute
+  '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/public/hooks/sync-warmup-stats': typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 export interface FileRoutesByTo {
@@ -150,7 +158,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/inboxes': typeof AuthenticatedInboxesRoute
+  '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
@@ -159,6 +167,7 @@ export interface FileRoutesByTo {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns': typeof AuthenticatedCampaignsIndexRoute
+  '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/public/hooks/sync-warmup-stats': typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 export interface FileRoutesById {
@@ -171,7 +180,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/inboxes': typeof AuthenticatedInboxesRoute
+  '/_authenticated/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
   '/_authenticated/roadmap': typeof AuthenticatedRoadmapRoute
@@ -180,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/_authenticated/campaigns/': typeof AuthenticatedCampaignsIndexRoute
+  '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/public/hooks/sync-warmup-stats': typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 export interface FileRouteTypes {
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns/'
+    | '/inboxes/$id/warmup'
     | '/api/public/hooks/sync-warmup-stats'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns'
+    | '/inboxes/$id/warmup'
     | '/api/public/hooks/sync-warmup-stats'
   id:
     | '__root__'
@@ -240,6 +252,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
     | '/_authenticated/campaigns/'
+    | '/_authenticated/inboxes/$id/warmup'
     | '/api/public/hooks/sync-warmup-stats'
   fileRoutesById: FileRoutesById
 }
@@ -380,14 +393,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSyncWarmupStatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/inboxes/$id/warmup': {
+      id: '/_authenticated/inboxes/$id/warmup'
+      path: '/$id/warmup'
+      fullPath: '/inboxes/$id/warmup'
+      preLoaderRoute: typeof AuthenticatedInboxesIdWarmupRouteImport
+      parentRoute: typeof AuthenticatedInboxesRoute
+    }
   }
 }
+
+interface AuthenticatedInboxesRouteChildren {
+  AuthenticatedInboxesIdWarmupRoute: typeof AuthenticatedInboxesIdWarmupRoute
+}
+
+const AuthenticatedInboxesRouteChildren: AuthenticatedInboxesRouteChildren = {
+  AuthenticatedInboxesIdWarmupRoute: AuthenticatedInboxesIdWarmupRoute,
+}
+
+const AuthenticatedInboxesRouteWithChildren =
+  AuthenticatedInboxesRoute._addFileChildren(AuthenticatedInboxesRouteChildren)
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRoute
+  AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRouteWithChildren
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
   AuthenticatedRoadmapRoute: typeof AuthenticatedRoadmapRoute
@@ -402,7 +433,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedInboxesRoute: AuthenticatedInboxesRoute,
+  AuthenticatedInboxesRoute: AuthenticatedInboxesRouteWithChildren,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
   AuthenticatedRoadmapRoute: AuthenticatedRoadmapRoute,
@@ -428,3 +459,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
