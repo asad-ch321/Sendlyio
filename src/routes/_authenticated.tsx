@@ -32,6 +32,7 @@ function AuthLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   const [pendingReplies, setPendingReplies] = useState<number>(0);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/login" });
@@ -48,6 +49,9 @@ function AuthLayout() {
       if (!cancelled) setPendingReplies(count ?? 0);
     };
     fetchCount();
+    supabase.from("user_roles").select("role").eq("user_id", user.id).then(({ data }) => {
+      if (!cancelled) setIsAdmin((data ?? []).some((r: any) => r.role === "admin"));
+    });
     const channel = supabase
       .channel("reply_drafts_count")
       .on("postgres_changes", { event: "*", schema: "public", table: "reply_drafts" }, fetchCount)
