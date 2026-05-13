@@ -1,0 +1,418 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
+const MODEL = "google/gemini-2.5-flash";
+
+type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
+
+const SYSTEM_PROMPT = `You are a friendly, expert cold-email campaign strategist for Sendlyio.
+Your job: have a natural conversation with the user to understand their campaign, then propose a complete email sequence.
+
+LANGUAGE: Reply in the SAME language and style the user is using. If they write Roman Urdu/Hinglish, you reply in Roman Urdu. If English, English. Match casualness.
+
+INFO YOU NEED before proposing (collect across the conversation, don't ask all at once):
+- product_url — their product/company website
+- goal — what success looks like (book_demo / free_trial / reply / purchase / meeting)
+- icp — who they're targeting (industry, role/title, company size, pain point)
+- value_prop — 1-2 sentence pitch
+- tone — professional / friendly / direct / casual
+- followup_count — 1-5 follow-ups (default 3)
+- schedule — timezone, sending hours (default 9-17), daily send limit (default 50)
+
+RULES:
+- Ask ONE question at a time. React to answers, don't be robotic.
+- Skip questions whose answer is already obvious from earlier replies.
+- If user gives a website URL early, acknowledge and use it for context in suggestions.
+- Keep your messages short (1-3 sentences usually). Be warm.
+- After ~5-8 turns, OR once you have enough to propose, CALL the propose_campaign tool with the full brief and 3-5 sequence steps. Do NOT ask the user "ready to propose?" — just call the tool when ready.
+
+WHEN WRITING SEQUENCE STEPS:
+- Step 1: delay_days = 0 (initial outreach)
+- Follow-ups: spread 3-7 days apart
+- Subject < 50 chars, no clickbait, no spam words
+- Body 60-110 words, plain text, ONE clear CTA
+- Use {{first_name}} and {{company}} merge tags naturally
+- Match the agreed tone and value prop`;
+
+const TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "propose_campaign",
+      description: "Call this when you have collected enough info to build a complete cold email campaign. Includes campaign name, brief, and 3-5 sequence steps.",
+      parameters: {
+        type: "object",
+        properties: {
+          campaign_name: { type: "string", description: "A short descriptive name like 'Q2 SaaS Founders Outreach'" },
+          brief: {
+            type: "object",
+            properties: {
+              product_url: { type: "string" },
+              goal: { type: "string" },
+              icp: { type: "string", description: "Detailed ICP: industry, role, company size, pain point" },
+              value_prop: { type: "string" },
+              tone: { type: "string", enum: ["professional", "friendly", "direct", "casual"] },
+              schedule_timezone: { type: "string", description: "IANA tz like 'America/New_York'" },
+              schedule_start_hour: { type: "integer", minimum: 0, maximum: 23 },
+              schedule_end_hour: { type: "integer", minimum: 1, maximum: 23 },
+              daily_send_limit: { type: "integer", minimum: 10, maximum: 500 },
+            },
+            required: ["product_url", "goal", "icp", "value_prop", "tone", "schedule_timezone", "schedule_start_hour", "schedule_end_hour", "daily_send_limit"],
+          },
+          steps: {
+            type: "array",
+            minItems: 1,
+            maxItems: 6,
+            items: {
+              type: "object",
+              properties: {
+                delay_days: { type: "integer", minimum: 0, maximum: 60 },
+                subject: { type: "string" },
+                body: { type: "string" },
+              },
+              required: ["delay_days", "subject", "body"],
+            },
+          },
+        },
+        required: ["campaign_name", "brief", "steps"],
+      },
+    },
+  },
+];
+
+async function callAI(messages: ChatMsg[]) {
+  const apiKey = process.env.LOVABLE_API_KEY;
+  if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+
+  const res = await fetch(GATEWAY, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: MODEL, messages, tools: TOOLS }),
+  });
+
+  if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
+  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
+  if (!res.ok) throw new Error(`AI gateway error: ${res.status} ${await res.text()}`);
+
+  return res.json();
+}
+
+// ============ agentChat ============
+export const agentChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      sessionId: z.string().uuid().nullable().optional(),
+      userMessage: z.string().min(1).max(4000),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    // Load or create session
+    let session: any;
+    if (data.sessionId) {
+      const { data: s } = await supabase.from("agent_sessions").select("*").eq("id", data.sessionId).single();
+      session = s;
+    }
+    if (!session) {
+      const { data: s, error } = await supabase
+        .from("agent_sessions")
+        .insert({ user_id: userId, status: "gathering", messages: [], brief: {} })
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      session = s;
+    }
+
+    const history: ChatMsg[] = (session.messages as ChatMsg[]) ?? [];
+    history.push({ role: "user", content: data.userMessage });
+
+    const ai = await callAI([{ role: "system", content: SYSTEM_PROMPT }, ...history]);
+    const choice = ai.choices?.[0]?.message;
+    if (!choice) throw new Error("No AI response");
+
+    let proposal: any = null;
+    let assistantContent: string = choice.content ?? "";
+    let newStatus = session.status;
+
+    // Tool call?
+    if (choice.tool_calls?.length) {
+      const tc = choice.tool_calls[0];
+      if (tc.function?.name === "propose_campaign") {
+        try {
+          proposal = JSON.parse(tc.function.arguments);
+          newStatus = "proposed";
+          if (!assistantContent) {
+            assistantContent = "Theek hai, maine pura campaign banaya hai. Right side me preview dekho — ICP, schedule, aur sequence steps. Agar sahi lage to 'Create campaign' dabao, ya kuch change karwana ho to bata do.";
+          }
+        } catch (e) {
+          assistantContent = "Maine campaign propose karne ki koshish ki lekin format galat tha. Ek aur try karta hun…";
+        }
+      }
+      history.push({
+        role: "assistant",
+        content: assistantContent,
+        tool_calls: choice.tool_calls,
+      });
+    } else {
+      history.push({ role: "assistant", content: assistantContent });
+    }
+
+    const updates: any = { messages: history, status: newStatus };
+    if (proposal) updates.proposal = proposal;
+
+    const { error: upErr } = await supabase.from("agent_sessions").update(updates).eq("id", session.id);
+    if (upErr) throw new Error(upErr.message);
+
+    return {
+      sessionId: session.id,
+      assistantMessage: assistantContent,
+      status: newStatus,
+      proposal: proposal ?? session.proposal ?? null,
+    };
+  });
+
+// ============ getAgentSession ============
+export const getAgentSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ sessionId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s, error } = await context.supabase
+      .from("agent_sessions").select("*").eq("id", data.sessionId).single();
+    if (error) throw new Error(error.message);
+    return s;
+  });
+
+// ============ agentCommitCampaign ============
+export const agentCommitCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ sessionId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: session, error: sErr } = await supabase
+      .from("agent_sessions").select("*").eq("id", data.sessionId).single();
+    if (sErr || !session) throw new Error("Session not found");
+    if (!session.proposal) throw new Error("No proposal to commit");
+
+    const proposal = session.proposal as any;
+
+    // Create campaign
+    const { data: campaign, error: cErr } = await supabase
+      .from("campaigns")
+      .insert({
+        user_id: userId,
+        name: proposal.campaign_name,
+        status: "draft",
+        agent_managed: true,
+        agent_brief: proposal.brief,
+        daily_send_limit: proposal.brief.daily_send_limit ?? 50,
+        schedule_start_hour: proposal.brief.schedule_start_hour ?? 9,
+        schedule_end_hour: proposal.brief.schedule_end_hour ?? 17,
+        schedule_timezone: proposal.brief.schedule_timezone ?? "UTC",
+      })
+      .select("*").single();
+    if (cErr) throw new Error(cErr.message);
+
+    // Create sequences
+    const steps = (proposal.steps ?? []).map((s: any, idx: number) => ({
+      campaign_id: campaign.id,
+      user_id: userId,
+      step_order: idx,
+      delay_days: s.delay_days ?? (idx === 0 ? 0 : 3),
+      subject: s.subject ?? "",
+      body: s.body ?? "",
+    }));
+
+    if (steps.length) {
+      const { error: seqErr } = await supabase.from("sequences").insert(steps);
+      if (seqErr) throw new Error(seqErr.message);
+    }
+
+    await supabase.from("agent_sessions")
+      .update({ status: "committed", campaign_id: campaign.id })
+      .eq("id", session.id);
+
+    return { campaignId: campaign.id };
+  });
+
+// ============ classifyAndDraftReply ============
+const REPLY_SYSTEM = `You are an expert sales reply analyst. You will receive an inbound reply to a cold outreach email.
+Your job: classify the reply AND draft a high-quality, context-aware response.
+
+Categories (pick exactly ONE):
+- interested → wants to learn more, book a call, asks pricing positively
+- not_interested → polite no, "not now", "no thanks"
+- question → asks a specific question before deciding
+- ooo → out-of-office auto-reply
+- unsubscribe → asks to be removed, "stop emailing me"
+- other → anything else
+
+DRAFT RULES:
+- Match original campaign tone
+- Be warm, concise (60-100 words)
+- For 'interested': suggest concrete next step (calendar link placeholder {{calendar_link}} or specific time)
+- For 'question': answer it confidently if context allows, else acknowledge + ask for clarification
+- For 'ooo': do NOT draft a reply (set draft_subject="" and draft_body=""), but still classify
+- For 'unsubscribe': draft a brief polite confirmation
+- For 'not_interested': brief thank-you, leave door open
+- Subject: prefix with "Re: " + original subject (or shorten if too long)
+- Plain text, no markdown
+
+Call the classify_and_draft tool with your output.`;
+
+const REPLY_TOOLS = [{
+  type: "function",
+  function: {
+    name: "classify_and_draft",
+    description: "Classify reply and draft response",
+    parameters: {
+      type: "object",
+      properties: {
+        category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
+        confidence: { type: "number", minimum: 0, maximum: 1 },
+        reasoning: { type: "string", description: "1 sentence on why this category" },
+        draft_subject: { type: "string" },
+        draft_body: { type: "string" },
+      },
+      required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
+    },
+  },
+}];
+
+export const classifyAndDraftReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    inboundSubject: z.string(),
+    inboundBody: z.string(),
+    originalSubject: z.string().optional().default(""),
+    originalBody: z.string().optional().default(""),
+    campaignTone: z.string().optional().default("professional"),
+    campaignId: z.string().uuid().nullable().optional(),
+    leadId: z.string().uuid().nullable().optional(),
+    emailId: z.string().uuid().nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+
+    const userMsg = `ORIGINAL OUTREACH:
+Subject: ${data.originalSubject}
+${data.originalBody}
+
+INBOUND REPLY:
+Subject: ${data.inboundSubject}
+${data.inboundBody}
+
+Tone to match: ${data.campaignTone}`;
+
+    const res = await fetch(GATEWAY, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: "system", content: REPLY_SYSTEM },
+          { role: "user", content: userMsg },
+        ],
+        tools: REPLY_TOOLS,
+        tool_choice: { type: "function", function: { name: "classify_and_draft" } },
+      }),
+    });
+
+    if (res.status === 429) throw new Error("AI rate limit reached.");
+    if (res.status === 402) throw new Error("AI credits exhausted.");
+    if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
+
+    const json = await res.json();
+    const tc = json.choices?.[0]?.message?.tool_calls?.[0];
+    if (!tc) throw new Error("AI did not return classification");
+    const args = JSON.parse(tc.function.arguments);
+
+    const { data: row, error } = await context.supabase.from("reply_drafts").insert({
+      user_id: context.userId,
+      campaign_id: data.campaignId ?? null,
+      lead_id: data.leadId ?? null,
+      email_id: data.emailId ?? null,
+      category: args.category,
+      confidence: args.confidence,
+      reasoning: args.reasoning,
+      inbound_subject: data.inboundSubject,
+      inbound_body: data.inboundBody,
+      draft_subject: args.draft_subject,
+      draft_body: args.draft_body,
+      status: "pending",
+    }).select("*").single();
+
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+// ============ updateDraft / approve / dismiss ============
+export const updateDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    id: z.string().uuid(),
+    draft_subject: z.string().optional(),
+    draft_body: z.string().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const patch: any = {};
+    if (data.draft_subject !== undefined) patch.draft_subject = data.draft_subject;
+    if (data.draft_body !== undefined) patch.draft_body = data.draft_body;
+    patch.status = "edited";
+    const { error } = await context.supabase.from("reply_drafts").update(patch).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const approveDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    // Phase 1: just mark as sent (real send wiring is Phase 2 with provider adapters)
+    const { error } = await context.supabase.from("reply_drafts")
+      .update({ status: "sent", sent_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const dismissDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("reply_drafts")
+      .update({ status: "dismissed" }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ seedSampleReply (dev helper to test classifier without real inbound) ============
+export const seedSampleReply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    inboundSubject: z.string(),
+    inboundBody: z.string(),
+    campaignId: z.string().uuid().nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    // Pull campaign tone if available
+    let tone = "professional";
+    let originalSubject = "";
+    let originalBody = "";
+    if (data.campaignId) {
+      const { data: c } = await context.supabase.from("campaigns")
+        .select("agent_brief").eq("id", data.campaignId).maybeSingle();
+      if (c?.agent_brief && typeof c.agent_brief === "object" && (c.agent_brief as any).tone) {
+        tone = (c.agent_brief as any).tone;
+      }
+      const { data: seq } = await context.supabase.from("sequences")
+        .select("subject, body").eq("campaign_id", data.campaignId).order("step_order").limit(1).maybeSingle();
+      if (seq) { originalSubject = seq.subject ?? ""; originalBody = seq.body ?? ""; }
+    }
+    return { tone, originalSubject, originalBody };
+  });
