@@ -94,16 +94,54 @@ export type Database = {
         }
         Relationships: []
       }
+      email_events: {
+        Row: {
+          created_at: string
+          email_id: string
+          event_type: string
+          id: string
+          ip: string | null
+          metadata: Json | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email_id: string
+          event_type: string
+          id?: string
+          ip?: string | null
+          metadata?: Json | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email_id?: string
+          event_type?: string
+          id?: string
+          ip?: string | null
+          metadata?: Json | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       emails: {
         Row: {
+          attempts: number
           body: string | null
           bounced_at: string | null
           campaign_id: string | null
+          click_count: number
+          clicked_at: string | null
           created_at: string
+          error_message: string | null
           id: string
           inbox_id: string | null
           lead_id: string | null
           message_id: string | null
+          open_count: number
           opened_at: string | null
           replied_at: string | null
           scheduled_at: string | null
@@ -112,17 +150,23 @@ export type Database = {
           status: string
           subject: string | null
           thread_id: string | null
+          tracking_token: string | null
           user_id: string
         }
         Insert: {
+          attempts?: number
           body?: string | null
           bounced_at?: string | null
           campaign_id?: string | null
+          click_count?: number
+          clicked_at?: string | null
           created_at?: string
+          error_message?: string | null
           id?: string
           inbox_id?: string | null
           lead_id?: string | null
           message_id?: string | null
+          open_count?: number
           opened_at?: string | null
           replied_at?: string | null
           scheduled_at?: string | null
@@ -131,17 +175,23 @@ export type Database = {
           status?: string
           subject?: string | null
           thread_id?: string | null
+          tracking_token?: string | null
           user_id: string
         }
         Update: {
+          attempts?: number
           body?: string | null
           bounced_at?: string | null
           campaign_id?: string | null
+          click_count?: number
+          clicked_at?: string | null
           created_at?: string
+          error_message?: string | null
           id?: string
           inbox_id?: string | null
           lead_id?: string | null
           message_id?: string | null
+          open_count?: number
           opened_at?: string | null
           replied_at?: string | null
           scheduled_at?: string | null
@@ -150,6 +200,7 @@ export type Database = {
           status?: string
           subject?: string | null
           thread_id?: string | null
+          tracking_token?: string | null
           user_id?: string
         }
         Relationships: [
@@ -191,10 +242,24 @@ export type Database = {
           email: string
           health_score: number
           id: string
-          oauth_access_token: string | null
+          imap_host: string | null
+          imap_password_encrypted: string | null
+          imap_port: number | null
+          imap_secure: boolean | null
+          imap_user: string | null
+          last_error: string | null
+          last_reset_date: string
+          last_sync_at: string | null
+          oauth_access_token_encrypted: string | null
           oauth_expires_at: string | null
-          oauth_refresh_token: string | null
+          oauth_refresh_token_encrypted: string | null
           provider: string
+          sent_today: number
+          smtp_host: string | null
+          smtp_password_encrypted: string | null
+          smtp_port: number | null
+          smtp_secure: boolean | null
+          smtp_user: string | null
           status: string
           updated_at: string
           user_id: string
@@ -207,10 +272,24 @@ export type Database = {
           email: string
           health_score?: number
           id?: string
-          oauth_access_token?: string | null
+          imap_host?: string | null
+          imap_password_encrypted?: string | null
+          imap_port?: number | null
+          imap_secure?: boolean | null
+          imap_user?: string | null
+          last_error?: string | null
+          last_reset_date?: string
+          last_sync_at?: string | null
+          oauth_access_token_encrypted?: string | null
           oauth_expires_at?: string | null
-          oauth_refresh_token?: string | null
+          oauth_refresh_token_encrypted?: string | null
           provider?: string
+          sent_today?: number
+          smtp_host?: string | null
+          smtp_password_encrypted?: string | null
+          smtp_port?: number | null
+          smtp_secure?: boolean | null
+          smtp_user?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -223,10 +302,24 @@ export type Database = {
           email?: string
           health_score?: number
           id?: string
-          oauth_access_token?: string | null
+          imap_host?: string | null
+          imap_password_encrypted?: string | null
+          imap_port?: number | null
+          imap_secure?: boolean | null
+          imap_user?: string | null
+          last_error?: string | null
+          last_reset_date?: string
+          last_sync_at?: string | null
+          oauth_access_token_encrypted?: string | null
           oauth_expires_at?: string | null
-          oauth_refresh_token?: string | null
+          oauth_refresh_token_encrypted?: string | null
           provider?: string
+          sent_today?: number
+          smtp_host?: string | null
+          smtp_password_encrypted?: string | null
+          smtp_port?: number | null
+          smtp_secure?: boolean | null
+          smtp_user?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -488,6 +581,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      increment_inbox_send_count: {
+        Args: { _inbox_id: string }
+        Returns: undefined
       }
     }
     Enums: {
