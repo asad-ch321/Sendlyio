@@ -21,31 +21,20 @@ type Campaign = {
   agent_managed?: boolean;
 };
 
-type Campaign = {
-  id: string;
-  name: string;
-  status: string;
-  created_at: string;
-  daily_send_limit: number | null;
-};
-
 export const Route = createFileRoute("/_authenticated/campaigns/")({
   component: CampaignsPage,
 });
 
 function CampaignsPage() {
-  const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
     const { data, error } = await supabase
       .from("campaigns")
-      .select("id, name, status, created_at, daily_send_limit")
+      .select("id, name, status, created_at, daily_send_limit, agent_managed")
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
     setCampaigns((data as Campaign[]) ?? []);
@@ -54,26 +43,7 @@ function CampaignsPage() {
 
   useEffect(() => { load(); }, []);
 
-  const create = async () => {
-    if (!name.trim()) return;
-    setCreating(true);
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
-    const { data, error } = await supabase
-      .from("campaigns")
-      .insert({ name: name.trim(), user_id: u.user.id, status: "draft" })
-      .select("id")
-      .single();
-    setCreating(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Campaign created");
-    setOpen(false);
-    setName("");
-    navigate({ to: "/campaigns/$id", params: { id: data.id } });
-  };
-
   const remove = async (c: Campaign) => {
-    // Best-effort cascade: sequences, emails, leads (no FKs in schema)
     await supabase.from("sequences").delete().eq("campaign_id", c.id);
     await supabase.from("emails").delete().eq("campaign_id", c.id);
     await supabase.from("leads").delete().eq("campaign_id", c.id);
@@ -90,24 +60,10 @@ function CampaignsPage() {
           <h1 className="text-3xl font-extrabold tracking-tight">Campaigns</h1>
           <p className="mt-1 text-muted-foreground">Design AI-powered outreach sequences.</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="gradient-primary text-white"><Plus className="mr-2 size-4" />New campaign</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Create campaign</DialogTitle></DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="name">Campaign name</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Q2 Outbound — SaaS founders" autoFocus />
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button onClick={create} disabled={creating || !name.trim()} className="gradient-primary text-white">
-                {creating && <Loader2 className="mr-2 size-4 animate-spin" />} Create
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button className="gradient-primary text-white" onClick={() => setModeOpen(true)}>
+          <Plus className="mr-2 size-4" />New campaign
+        </Button>
+        <CampaignModeDialog open={modeOpen} onOpenChange={setModeOpen} />
       </div>
 
       <div className="mt-8">
@@ -153,7 +109,14 @@ function CampaignsPage() {
                   </AlertDialogContent>
                 </AlertDialog>
                 <Link to="/campaigns/$id" params={{ id: c.id }} className="block pr-8">
-                  <h3 className="font-semibold">{c.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold">{c.name}</h3>
+                    {c.agent_managed && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                        <Sparkles className="size-3" /> AI
+                      </span>
+                    )}
+                  </div>
                   <Badge variant={c.status === "active" ? "default" : "secondary"} className="mt-2">{c.status}</Badge>
                   <p className="mt-3 text-xs text-muted-foreground font-mono">
                     Limit {c.daily_send_limit}/day · {new Date(c.created_at).toLocaleDateString()}

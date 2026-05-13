@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect, Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -30,9 +30,29 @@ function AuthLayout() {
   const router = useRouter();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
+  const [pendingReplies, setPendingReplies] = useState<number>(0);
+
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/login" });
   }, [user, loading, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const fetchCount = async () => {
+      const { count } = await supabase
+        .from("reply_drafts")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending");
+      if (!cancelled) setPendingReplies(count ?? 0);
+    };
+    fetchCount();
+    const channel = supabase
+      .channel("reply_drafts_count")
+      .on("postgres_changes", { event: "*", schema: "public", table: "reply_drafts" }, fetchCount)
+      .subscribe();
+    return () => { cancelled = true; supabase.removeChannel(channel); };
+  }, [user]);
 
   if (loading || !user) {
     return (
@@ -69,6 +89,11 @@ function AuthLayout() {
                         <Link to={item.url}>
                           <item.icon />
                           <span>{item.title}</span>
+                          {item.url === "/replies" && pendingReplies > 0 && (
+                            <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground group-data-[collapsible=icon]:hidden">
+                              {pendingReplies}
+                            </span>
+                          )}
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

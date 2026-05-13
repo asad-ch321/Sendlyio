@@ -20,6 +20,8 @@ type Campaign = {
   daily_send_limit: number | null;
   schedule_start_hour: number | null; schedule_end_hour: number | null;
   schedule_timezone: string | null;
+  agent_managed?: boolean;
+  agent_brief?: Record<string, any> | null;
 };
 
 type Sequence = {
@@ -106,7 +108,32 @@ function CampaignDetail() {
         </Link>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">{campaign.name}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-3xl font-extrabold tracking-tight">{campaign.name}</h1>
+              {campaign.agent_managed && (
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <button className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20">
+                      <Sparkles className="size-3" /> Managed by AI
+                    </button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Agent brief</DialogTitle>
+                      <DialogDescription>What the agent built this campaign around.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3 text-sm">
+                      {campaign.agent_brief ? Object.entries(campaign.agent_brief).map(([k, v]) => (
+                        <div key={k}>
+                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{k.replace(/_/g, " ")}</div>
+                          <div className="mt-0.5 whitespace-pre-wrap">{typeof v === "string" ? v : JSON.stringify(v, null, 2)}</div>
+                        </div>
+                      )) : <p className="text-muted-foreground">No brief recorded.</p>}
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              )}
+            </div>
             <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
               <Badge variant={campaign.status === "active" ? "default" : "secondary"}>{campaign.status}</Badge>
               <span className="font-mono">{leadCount} leads · {steps.length} steps</span>
