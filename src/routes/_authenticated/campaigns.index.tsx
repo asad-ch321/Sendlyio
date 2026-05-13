@@ -67,6 +67,17 @@ function CampaignsPage() {
     navigate({ to: "/campaigns/$id", params: { id: data.id } });
   };
 
+  const remove = async (c: Campaign) => {
+    // Best-effort cascade: sequences, emails, leads (no FKs in schema)
+    await supabase.from("sequences").delete().eq("campaign_id", c.id);
+    await supabase.from("emails").delete().eq("campaign_id", c.id);
+    await supabase.from("leads").delete().eq("campaign_id", c.id);
+    const { error } = await supabase.from("campaigns").delete().eq("id", c.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Deleted "${c.name}"`);
+    setCampaigns((prev) => prev.filter((x) => x.id !== c.id));
+  };
+
   return (
     <div className="mx-auto max-w-7xl">
       <div className="flex items-center justify-between">
