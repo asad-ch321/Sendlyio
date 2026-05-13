@@ -6,7 +6,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2 } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_authenticated")({
 const nav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Campaigns", url: "/campaigns", icon: Send },
+  { title: "Replies", url: "/replies", icon: MessageSquare },
   { title: "Leads", url: "/leads", icon: Users },
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
