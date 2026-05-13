@@ -9,7 +9,12 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Send, Loader2, ArrowRight } from "lucide-react";
+import { Plus, Send, Loader2, ArrowRight, Trash2 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type Campaign = {
   id: string;
@@ -62,6 +67,17 @@ function CampaignsPage() {
     navigate({ to: "/campaigns/$id", params: { id: data.id } });
   };
 
+  const remove = async (c: Campaign) => {
+    // Best-effort cascade: sequences, emails, leads (no FKs in schema)
+    await supabase.from("sequences").delete().eq("campaign_id", c.id);
+    await supabase.from("emails").delete().eq("campaign_id", c.id);
+    await supabase.from("leads").delete().eq("campaign_id", c.id);
+    const { error } = await supabase.from("campaigns").delete().eq("id", c.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Deleted "${c.name}"`);
+    setCampaigns((prev) => prev.filter((x) => x.id !== c.id));
+  };
+
   return (
     <div className="mx-auto max-w-7xl">
       <div className="flex items-center justify-between">
@@ -101,18 +117,47 @@ function CampaignsPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {campaigns.map((c) => (
-              <Link key={c.id} to="/campaigns/$id" params={{ id: c.id }} className="glass rounded-2xl p-5 transition hover:shadow-elegant">
-                <div className="flex items-start justify-between">
+              <div key={c.id} className="glass relative rounded-2xl p-5 transition hover:shadow-elegant">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-2 top-2 size-8 text-muted-foreground hover:text-destructive"
+                      aria-label="Delete campaign"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete "{c.name}"?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete the campaign along with its sequence steps, leads, and email history. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={() => remove(c)}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      >
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+                <Link to="/campaigns/$id" params={{ id: c.id }} className="block pr-8">
                   <h3 className="font-semibold">{c.name}</h3>
-                  <Badge variant={c.status === "active" ? "default" : "secondary"}>{c.status}</Badge>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground font-mono">
-                  Limit {c.daily_send_limit}/day · {new Date(c.created_at).toLocaleDateString()}
-                </p>
-                <div className="mt-4 flex items-center text-sm text-primary">
-                  Open <ArrowRight className="ml-1 size-4" />
-                </div>
-              </Link>
+                  <Badge variant={c.status === "active" ? "default" : "secondary"} className="mt-2">{c.status}</Badge>
+                  <p className="mt-3 text-xs text-muted-foreground font-mono">
+                    Limit {c.daily_send_limit}/day · {new Date(c.created_at).toLocaleDateString()}
+                  </p>
+                  <div className="mt-4 flex items-center text-sm text-primary">
+                    Open <ArrowRight className="ml-1 size-4" />
+                  </div>
+                </Link>
+              </div>
             ))}
           </div>
         )}
