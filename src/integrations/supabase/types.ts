@@ -305,7 +305,15 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          warmup_current_volume: number
+          warmup_daily_target: number
           warmup_enabled: boolean
+          warmup_external_id: string | null
+          warmup_last_sync_at: string | null
+          warmup_provider: string | null
+          warmup_reputation_score: number | null
+          warmup_started_at: string | null
+          warmup_status: string
         }
         Insert: {
           created_at?: string
@@ -335,7 +343,15 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          warmup_current_volume?: number
+          warmup_daily_target?: number
           warmup_enabled?: boolean
+          warmup_external_id?: string | null
+          warmup_last_sync_at?: string | null
+          warmup_provider?: string | null
+          warmup_reputation_score?: number | null
+          warmup_started_at?: string | null
+          warmup_status?: string
         }
         Update: {
           created_at?: string
@@ -365,7 +381,15 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          warmup_current_volume?: number
+          warmup_daily_target?: number
           warmup_enabled?: boolean
+          warmup_external_id?: string | null
+          warmup_last_sync_at?: string | null
+          warmup_provider?: string | null
+          warmup_reputation_score?: number | null
+          warmup_started_at?: string | null
+          warmup_status?: string
         }
         Relationships: []
       }
@@ -730,6 +754,56 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      warmup_stats: {
+        Row: {
+          created_at: string
+          date: string
+          id: string
+          inbox_id: string
+          landed_inbox: number
+          landed_spam: number
+          received: number
+          reputation_score: number | null
+          saved_from_spam: number
+          sent: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          id?: string
+          inbox_id: string
+          landed_inbox?: number
+          landed_spam?: number
+          received?: number
+          reputation_score?: number | null
+          saved_from_spam?: number
+          sent?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          id?: string
+          inbox_id?: string
+          landed_inbox?: number
+          landed_spam?: number
+          received?: number
+          reputation_score?: number | null
+          saved_from_spam?: number
+          sent?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warmup_stats_inbox_id_fkey"
+            columns: ["inbox_id"]
+            isOneToOne: false
+            referencedRelation: "inboxes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
