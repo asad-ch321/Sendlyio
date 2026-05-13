@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTheme, type Theme } from "@/components/theme-provider";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
@@ -34,6 +35,7 @@ const TIMEZONES: string[] =
 function SettingsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState({
@@ -133,6 +135,7 @@ function SettingsPage() {
         <TabsList className="glass">
           <TabsTrigger value="profile"><User className="mr-2 size-4" />Profile</TabsTrigger>
           <TabsTrigger value="security"><Lock className="mr-2 size-4" />Security</TabsTrigger>
+          <TabsTrigger value="appearance"><Palette className="mr-2 size-4" />Appearance</TabsTrigger>
           <TabsTrigger value="notifications"><Bell className="mr-2 size-4" />Notifications</TabsTrigger>
         </TabsList>
 
@@ -256,6 +259,39 @@ function SettingsPage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="appearance" className="mt-4">
+          <div className="glass rounded-2xl p-6 space-y-4">
+            <div>
+              <h3 className="font-semibold">Theme</h3>
+              <p className="text-sm text-muted-foreground">Choose how Sendlyio looks. System matches your device.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {([
+                { value: "light", label: "Light", icon: Sun },
+                { value: "dark", label: "Dark", icon: Moon },
+                { value: "system", label: "System", icon: Monitor },
+              ] as { value: Theme; label: string; icon: typeof Sun }[]).map(({ value, label, icon: Icon }) => {
+                const active = theme === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => { setTheme(value); toast.success(`Theme: ${label}`); }}
+                    className={cn(
+                      "relative flex flex-col items-center gap-2 rounded-xl border-2 p-5 transition-all hover:bg-muted/50",
+                      active ? "border-primary bg-primary/5" : "border-border",
+                    )}
+                  >
+                    {active && <Check className="absolute right-2 top-2 size-4 text-primary" />}
+                    <Icon className="size-6" />
+                    <span className="text-sm font-medium">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </TabsContent>
 
