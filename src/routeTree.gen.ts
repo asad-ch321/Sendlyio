@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticated/roadmap'
 import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedInboxesRouteImport } from './routes/_authenticated/inboxes'
@@ -24,6 +25,7 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCampaignsIndexRouteImport } from './routes/_authenticated/campaigns.index'
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
+import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
@@ -52,6 +54,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedRoadmapRoute = AuthenticatedRoadmapRouteImport.update({
+  id: '/roadmap',
+  path: '/roadmap',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedRepliesRoute = AuthenticatedRepliesRouteImport.update({
@@ -102,6 +109,12 @@ const AuthenticatedCampaignsIdRoute =
     path: '/campaigns/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAdminRoadmapRoute =
+  AuthenticatedAdminRoadmapRouteImport.update({
+    id: '/admin/roadmap',
+    path: '/admin/roadmap',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -114,7 +127,9 @@ export interface FileRoutesByFullPath {
   '/inboxes': typeof AuthenticatedInboxesRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
+  '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns/': typeof AuthenticatedCampaignsIndexRoute
@@ -130,7 +145,9 @@ export interface FileRoutesByTo {
   '/inboxes': typeof AuthenticatedInboxesRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
+  '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns': typeof AuthenticatedCampaignsIndexRoute
@@ -148,7 +165,9 @@ export interface FileRoutesById {
   '/_authenticated/inboxes': typeof AuthenticatedInboxesRoute
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
+  '/_authenticated/roadmap': typeof AuthenticatedRoadmapRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/_authenticated/campaigns/': typeof AuthenticatedCampaignsIndexRoute
@@ -166,7 +185,9 @@ export interface FileRouteTypes {
     | '/inboxes'
     | '/leads'
     | '/replies'
+    | '/roadmap'
     | '/settings'
+    | '/admin/roadmap'
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns/'
@@ -182,7 +203,9 @@ export interface FileRouteTypes {
     | '/inboxes'
     | '/leads'
     | '/replies'
+    | '/roadmap'
     | '/settings'
+    | '/admin/roadmap'
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns'
@@ -199,7 +222,9 @@ export interface FileRouteTypes {
     | '/_authenticated/inboxes'
     | '/_authenticated/leads'
     | '/_authenticated/replies'
+    | '/_authenticated/roadmap'
     | '/_authenticated/settings'
+    | '/_authenticated/admin/roadmap'
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
     | '/_authenticated/campaigns/'
@@ -255,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/roadmap': {
+      id: '/_authenticated/roadmap'
+      path: '/roadmap'
+      fullPath: '/roadmap'
+      preLoaderRoute: typeof AuthenticatedRoadmapRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/replies': {
@@ -320,6 +352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCampaignsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/admin/roadmap': {
+      id: '/_authenticated/admin/roadmap'
+      path: '/admin/roadmap'
+      fullPath: '/admin/roadmap'
+      preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -330,7 +369,9 @@ interface AuthenticatedRouteChildren {
   AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRoute
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
+  AuthenticatedRoadmapRoute: typeof AuthenticatedRoadmapRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedAdminRoadmapRoute: typeof AuthenticatedAdminRoadmapRoute
   AuthenticatedCampaignsIdRoute: typeof AuthenticatedCampaignsIdRoute
   AuthenticatedCampaignsNewRoute: typeof AuthenticatedCampaignsNewRoute
   AuthenticatedCampaignsIndexRoute: typeof AuthenticatedCampaignsIndexRoute
@@ -343,7 +384,9 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedInboxesRoute: AuthenticatedInboxesRoute,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
+  AuthenticatedRoadmapRoute: AuthenticatedRoadmapRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedAdminRoadmapRoute: AuthenticatedAdminRoadmapRoute,
   AuthenticatedCampaignsIdRoute: AuthenticatedCampaignsIdRoute,
   AuthenticatedCampaignsNewRoute: AuthenticatedCampaignsNewRoute,
   AuthenticatedCampaignsIndexRoute: AuthenticatedCampaignsIndexRoute,

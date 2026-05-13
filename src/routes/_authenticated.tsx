@@ -6,7 +6,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare, Map, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -21,6 +21,7 @@ const nav = [
   { title: "Leads", url: "/leads", icon: Users },
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Roadmap", url: "/roadmap", icon: Map },
   { title: "Settings", url: "/settings", icon: Settings },
   { title: "Billing", url: "/billing", icon: CreditCard },
 ];
@@ -31,6 +32,7 @@ function AuthLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   const [pendingReplies, setPendingReplies] = useState<number>(0);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/login" });
@@ -47,6 +49,9 @@ function AuthLayout() {
       if (!cancelled) setPendingReplies(count ?? 0);
     };
     fetchCount();
+    supabase.from("user_roles").select("role").eq("user_id", user.id).then(({ data }) => {
+      if (!cancelled) setIsAdmin((data ?? []).some((r: any) => r.role === "admin"));
+    });
     const channel = supabase
       .channel("reply_drafts_count")
       .on("postgres_changes", { event: "*", schema: "public", table: "reply_drafts" }, fetchCount)
@@ -98,6 +103,16 @@ function AuthLayout() {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
+                  {isAdmin && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild isActive={path.startsWith("/admin/roadmap")}>
+                        <Link to="/admin/roadmap">
+                          <ShieldCheck />
+                          <span>Manage Roadmap</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

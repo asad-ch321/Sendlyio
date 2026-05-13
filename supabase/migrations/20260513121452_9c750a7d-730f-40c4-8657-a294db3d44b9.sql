@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.update_roadmap_vote_count() FROM PUBLIC, anon, authenticated;
