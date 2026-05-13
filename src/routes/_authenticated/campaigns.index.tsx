@@ -19,7 +19,7 @@ type Campaign = {
   daily_send_limit: number | null;
 };
 
-export const Route = createFileRoute("/_authenticated/campaigns")({
+export const Route = createFileRoute("/_authenticated/campaigns/")({
   component: CampaignsPage,
 });
 
