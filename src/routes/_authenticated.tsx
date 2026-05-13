@@ -77,9 +77,9 @@ function AuthLayout() {
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
-            <div className="px-2 pb-2 text-xs text-muted-foreground truncate">{user.email}</div>
+            <div className="px-2 pb-2 text-xs text-muted-foreground truncate group-data-[collapsible=icon]:hidden">{user.email}</div>
             <Button variant="ghost" size="sm" className="justify-start" onClick={signOut}>
-              <LogOut className="mr-2 size-4" /> Sign out
+              <LogOut className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Sign out</span>
             </Button>
           </SidebarFooter>
         </Sidebar>
