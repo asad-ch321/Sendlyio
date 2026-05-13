@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/campaigns/")({
 });
 
 function CampaignsPage() {
+  const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -58,8 +59,7 @@ function CampaignsPage() {
     toast.success("Campaign created");
     setOpen(false);
     setName("");
-    // Navigate to detail
-    window.location.href = `/campaigns/${data.id}`;
+    navigate({ to: "/campaigns/$id", params: { id: data.id } });
   };
 
   return (
