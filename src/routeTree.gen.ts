@@ -26,6 +26,7 @@ import { Route as AuthenticatedCampaignsIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
+import { Route as ApiPublicHooksSyncWarmupStatsRouteImport } from './routes/api/public/hooks/sync-warmup-stats'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
@@ -115,6 +116,12 @@ const AuthenticatedAdminRoadmapRoute =
     path: '/admin/roadmap',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiPublicHooksSyncWarmupStatsRoute =
+  ApiPublicHooksSyncWarmupStatsRouteImport.update({
+    id: '/api/public/hooks/sync-warmup-stats',
+    path: '/api/public/hooks/sync-warmup-stats',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns/': typeof AuthenticatedCampaignsIndexRoute
+  '/api/public/hooks/sync-warmup-stats': typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -151,6 +159,7 @@ export interface FileRoutesByTo {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns': typeof AuthenticatedCampaignsIndexRoute
+  '/api/public/hooks/sync-warmup-stats': typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -171,6 +180,7 @@ export interface FileRoutesById {
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/_authenticated/campaigns/': typeof AuthenticatedCampaignsIndexRoute
+  '/api/public/hooks/sync-warmup-stats': typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns/'
+    | '/api/public/hooks/sync-warmup-stats'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns'
+    | '/api/public/hooks/sync-warmup-stats'
   id:
     | '__root__'
     | '/'
@@ -228,6 +240,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
     | '/_authenticated/campaigns/'
+    | '/api/public/hooks/sync-warmup-stats'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -236,6 +249,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   SignupRoute: typeof SignupRoute
+  ApiPublicHooksSyncWarmupStatsRoute: typeof ApiPublicHooksSyncWarmupStatsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -359,6 +373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/public/hooks/sync-warmup-stats': {
+      id: '/api/public/hooks/sync-warmup-stats'
+      path: '/api/public/hooks/sync-warmup-stats'
+      fullPath: '/api/public/hooks/sync-warmup-stats'
+      preLoaderRoute: typeof ApiPublicHooksSyncWarmupStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -402,7 +423,18 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   SignupRoute: SignupRoute,
+  ApiPublicHooksSyncWarmupStatsRoute: ApiPublicHooksSyncWarmupStatsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
