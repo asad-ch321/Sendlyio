@@ -21,8 +21,8 @@ const nav = [
   { title: "Leads", url: "/leads", icon: Users },
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Roadmap", url: "/roadmap", icon: Map },
   { title: "Settings", url: "/settings", icon: Settings },
+  { title: "Roadmap", url: "/roadmap", icon: Map },
   { title: "Billing", url: "/billing", icon: CreditCard },
 ];
 
