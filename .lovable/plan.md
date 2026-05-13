@@ -1,150 +1,155 @@
-## Phase 2 — Multi-Provider Inbox Sending (Gmail + Outlook + Custom SMTP/IMAP)
+## Campaign Wizard with AI Agent Mode
 
-User koi bhi inbox connect kar sake: Gmail, Outlook/Microsoft 365, ya apni custom domain ka SMTP/IMAP (e.g. Zoho, Namecheap, cPanel, GoDaddy etc.).
+Naya campaign create karne par 2 modes:
+1. **Manual** — current flow (sirf naam, baqi user setup kare)
+2. **AI Agent** — chat conversation, agent puri campaign banaye + replies draft kare
 
-## Architecture
+## Flow
 
 ```text
-"Connect inbox" → 3 options:
-   ├─ Gmail        → Google OAuth     → refresh_token
-   ├─ Outlook      → Microsoft OAuth  → refresh_token
-   └─ Custom SMTP  → form (host/port/user/pass + IMAP for replies)
-                     ↓
-              All saved (encrypted) in `inboxes` table
-                     ↓
-Campaign launch → leads queued
-                     ↓
-pg_cron (every 1 min) → /api/public/cron/send-emails
-   For each pending lead+step:
-      pick inbox → check daily_limit, schedule window
-      render template + tracking pixel + link rewrite
-      send via correct provider adapter:
-         - Gmail   → Gmail API (users.messages.send)
-         - Outlook → Microsoft Graph (/me/sendMail)
-         - SMTP    → nodemailer over SMTP
-      log message_id + thread_id → emails table
-                     ↓
-Reply / bounce polling (every 5 min):
-   - Gmail   → history API
-   - Outlook → Graph delta query on inbox
-   - IMAP    → IDLE / poll inbox folder
-                     ↓
-Tracking opens/clicks → /api/public/track/*
+"+ New campaign" click
+        ↓
+  Mode picker dialog
+   ┌──────────┬──────────┐
+   │  Manual  │   Agent  │
+   └────┬─────┴─────┬────┘
+        │           │
+   (current)   Chat wizard (full-screen route)
+                    ↓
+       Agent → user conversation:
+        1. "Tumhare product ka URL?"  (website analyze)
+        2. "Goal? (demo / signup / reply / sale)"
+        3. "Ideal customer kaun? (industry / role / size)"
+        4. "Pain point jo tumhara product solve karta hai?"
+        5. "Tone: friendly / professional / direct?"
+        6. "Kitne follow-ups? (default 3)"
+        7. "Schedule: timezone + working hours?"
+        (agent jitne sawal zaroori samjhe, dynamic — pichle answer ke
+         hisaab se next sawal customize)
+                    ↓
+       Agent generates ICP summary + shows preview:
+        ┌─ Campaign: "Q2 SaaS founders outreach"     ─┐
+        │  ICP: Seed-Series B SaaS, 20-200 employees   │
+        │  Schedule: 9am-5pm PT, Mon-Fri, 50/day       │
+        │  Step 1 (Day 0): Subject: "...", Body: "..." │
+        │  Step 2 (Day 3): "..."                       │
+        │  Step 3 (Day 7): "..."                       │
+        │  Step 4 (Day 14): "..."                      │
+        │  [✓ Looks good, create]  [✏ Edit step]       │
+        └──────────────────────────────────────────────┘
+                    ↓
+       Campaign created in `draft` with `agent_managed = true`
+                    ↓
+       User uploads leads → launch (existing flow)
+                    ↓
+       When reply arrives → agent classifies + drafts response
+                    ↓
+       "Inbox" tab shows pending drafts → user approves/edits/sends
 ```
 
-## Provider abstraction
+## Database changes
 
-Single interface `EmailProvider` with 3 implementations. Campaign sender doesn't care which one — it just calls `provider.send(message)`, `provider.fetchReplies(since)`.
+New columns on `campaigns`:
+- `agent_managed` boolean default false
+- `agent_brief` jsonb — stores ICP, goal, tone, value_prop, audience for context
 
-```ts
-interface EmailProvider {
-  send(msg): Promise<{ messageId, threadId }>
-  fetchNewReplies(since): Promise<Reply[]>
-  fetchBounces(since): Promise<Bounce[]>
-}
+New table `agent_sessions`:
+- `id`, `user_id`, `campaign_id` (nullable until campaign created)
+- `messages` jsonb[] — full chat history
+- `status` text (`gathering` | `proposed` | `committed`)
+- `created_at`, `updated_at`
+
+New table `reply_drafts`:
+- `id`, `user_id`, `campaign_id`, `lead_id`, `email_id` (the inbound email it replies to)
+- `category` text (`interested` | `not_interested` | `question` | `ooo` | `unsubscribe` | `other`)
+- `inbound_subject`, `inbound_body`
+- `draft_subject`, `draft_body`
+- `status` text (`pending` | `approved` | `sent` | `dismissed` | `edited`)
+- `confidence` numeric(3,2)
+- `created_at`, `sent_at`
+
+## Server functions (`src/lib/agent.functions.ts`)
+
+- **`agentChat`** — input: `{ sessionId?, userMessage }` → returns next agent message + extracted brief fields. Uses Lovable AI Gateway, `google/gemini-2.5-pro` (deep reasoning). System prompt teaches agent the structured intake (goal → ICP → tone → schedule → follow-ups) and tells it when to stop and call `propose_campaign` tool.
+- **`agentProposeCampaign`** — agent calls this internally via tool-calling. Input: full brief. Output: structured campaign + sequence steps JSON.
+- **`agentCommitCampaign`** — input: `{ sessionId }` → creates `campaigns` + `sequences` rows from the proposed plan, marks session `committed`.
+- **`fetchWebsiteContext`** — fetches user's product URL, extracts text (title, meta, h1-h3, body up to 5KB), returns to agent for ICP suggestion.
+- **`classifyAndDraftReply`** — input: `{ emailId }` → calls AI to classify reply + generate draft. Inserts row in `reply_drafts`. Trigger: hooked to inbound reply detection (Phase 2 polling, for now triggered manually from UI).
+- **`approveDraft`** / **`dismissDraft`** / **`updateDraft`** — manage queue.
+
+## Frontend
+
+- **`src/components/campaign-mode-dialog.tsx`** — replaces current "name only" dialog. Two big cards:
+  - Manual (current behavior)
+  - AI Agent (new) — opens wizard
+- **`src/routes/_authenticated/campaigns.new.tsx`** — chat wizard:
+  - Left: chat interface (user/agent bubbles, markdown)
+  - Right: live "campaign preview" panel — fills in as agent extracts fields (ICP, schedule, steps appearing one by one)
+  - Bottom: when agent says ready → big "Create campaign" CTA
+- **`src/routes/_authenticated/inbox.tsx`** — new "Inbox" tab in sidebar:
+  - List of pending reply drafts (badge with count)
+  - Each row: lead name + company, inbound preview, AI category chip, draft preview
+  - Click → split view: original on left, editable draft on right, [Approve & send] / [Edit] / [Dismiss]
+- Sidebar gets new "Inbox" item between "Campaigns" and "Analytics"
+- Campaign detail page: if `agent_managed`, show "Managed by AI" badge + link to view agent brief
+
+## AI prompt strategy
+
+System prompt for agent (concise version):
+```
+You are a cold-email campaign strategist for Sendlyio.
+Goal: collect just enough info from the user (in their language —
+English/Urdu/Roman Urdu) to build a complete outbound campaign.
+
+Required fields before proposing:
+- product_url (you'll fetch + summarize)
+- goal (one of: book_demo, free_trial_signup, reply, purchase)
+- icp: industry, role/title, company_size, pain_point
+- tone: professional|friendly|direct|casual
+- value_prop: 1-2 sentence pitch
+- followup_count: 1-5
+- schedule: timezone, working_hours
+
+Ask ONE question at a time. Don't be robotic — react to answers.
+After each user reply, decide: ask next question OR call
+`propose_campaign` tool with full brief.
+
+When proposing: write 3-5 steps with subject + body using merge tags
+{{first_name}}, {{company}}. Step 1 day 0, follow-ups spread 3-7 days.
 ```
 
-## Tasks
-
-### 1. Credentials needed from user
-- **`GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`** — Google Cloud Console (Gmail API + OAuth consent screen). I'll guide step-by-step.
-- **`MICROSOFT_CLIENT_ID` + `MICROSOFT_CLIENT_SECRET`** — Microsoft Entra (Azure) app registration. I'll guide step-by-step.
-- **`OAUTH_ENCRYPTION_KEY`** — random 32-byte key (I'll generate it for you) to encrypt all stored tokens & SMTP passwords at rest.
-
-SMTP/IMAP needs no API setup — user just enters host/port/user/password in the form.
-
-### 2. Database changes (migration)
-Existing `inboxes` table needs more columns:
-- `provider` enum: `gmail | outlook | smtp`
-- `oauth_refresh_token_encrypted`, `oauth_access_token_encrypted`, `oauth_expires_at`
-- `smtp_host`, `smtp_port`, `smtp_user`, `smtp_password_encrypted`, `smtp_secure`
-- `imap_host`, `imap_port`, `imap_user`, `imap_password_encrypted`, `imap_secure`
-- `sent_today`, `last_reset_date`, `last_sync_at`
-
-Existing `emails` table extend:
-- `tracking_token` (unique, for pixel/link), `open_count`, `click_count`
-
-New table `email_events`:
-- `email_id`, `event_type` (open/click/reply/bounce), `created_at`, `ip`, `user_agent`, `metadata`
-
-pg_cron jobs (3):
-- `send-emails` every 1 min
-- `poll-replies` every 5 min
-- `reset-daily-counters` daily 00:00 UTC
-
-### 3. Server routes (`src/routes/api/public/`)
-- `oauth/google/start` + `oauth/google/callback`
-- `oauth/microsoft/start` + `oauth/microsoft/callback`
-- `cron/send-emails` (HMAC header check)
-- `cron/poll-replies`
-- `cron/reset-counters`
-- `track/open/[token]` → 1×1 gif + log open
-- `track/click/[token]` → log click + 302 redirect
-
-### 4. Server functions (`createServerFn`)
-- `connectGmail` / `connectOutlook` → return OAuth URL
-- `connectSmtp` → validate creds (test SMTP login + IMAP login), save encrypted
-- `disconnectInbox`
-- `testInbox` → manually trigger SMTP/IMAP login test
-- `assignLeadsToCampaign` (bulk)
-- `launchCampaign` (gating: ≥1 inbox, ≥1 step, ≥1 lead)
-
-### 5. Provider adapters (`src/lib/email-providers/`)
-- `gmail.server.ts` — refresh token, send via Gmail API, history poll
-- `outlook.server.ts` — refresh token, send via Graph `/me/sendMail`, delta poll
-- `smtp.server.ts` — nodemailer for send, `imapflow` for replies
-- `index.ts` — `getProvider(inbox)` factory returning unified `EmailProvider`
-
-### 6. Frontend updates
-- **Inboxes page**: 3 big cards on "Connect new inbox" → Gmail / Outlook / Custom SMTP
-  - SMTP form: host, port, SSL toggle, user, password + IMAP section + "Test connection" button
-  - Inbox list: provider icon, email, daily limit (editable), sent today / limit, health, status, disconnect
-- **Campaign detail**: "Assign leads" dialog (multi-select pending leads), Launch button gating + helpful tooltip when disabled, inbox selector (which inboxes this campaign uses — multi-select rotation)
-- **Lead row**: status badges (sent/opened/replied/bounced), expand → send history
-- **Analytics**: switch from mock to real queries on `emails` + `email_events`
-
-### 7. Tracking
-- Generate random 32-char `tracking_token` per email
-- Inject `<img src=".../track/open/{token}" width="1" height="1">` before `</body>`
-- Rewrite `<a href="X">` → `.../track/click/{token}?u=base64(X)`
-- Dedupe opens within 1 hour to avoid Gmail-proxy false positives
-
-## Out of scope (Phase 3)
-
-- Inbox warmup automation
-- A/B variant testing
-- Paddle billing + plan-limit enforcement
-- Custom tracking domain (uses default `*.lovable.app` — no DNS setup needed for users)
-- Microsoft 365 shared mailbox / delegated send
-
-## Verification checklist
-
-- Connect 1 Gmail + 1 Outlook + 1 SMTP inbox → all show green health
-- Create campaign with 2 steps, 3 leads, assign 2 inboxes → launch
-- Within 1 min: emails sent (round-robin between assigned inboxes), DB rows = `sent`
-- Open email → opened_at set within 30s, analytics counter goes up
-- Click link → redirects + clicked_at logged
-- Reply from any provider → within 5 min lead = `replied`, sequence pauses
-- Bounce → marked correctly per provider
+Reply classifier system prompt (separate call):
+```
+Classify the inbound reply into ONE category:
+interested, not_interested, question, ooo, unsubscribe, other.
+Then draft a context-aware reply matching original campaign tone.
+Output via `classify_and_draft` tool with: category, confidence,
+draft_subject, draft_body, reasoning.
+```
 
 ## Order of implementation
 
-1. Migration (schema + cron job placeholders)
-2. Provider adapters + crypto helper
-3. OAuth routes (Gmail + Outlook)
-4. SMTP/IMAP connect form + validation
-5. Inboxes page redesign
-6. Cron send-emails route
-7. Tracking routes
-8. Reply polling + bounce handling
-9. Analytics live data
-10. Campaign launch gating + lead assignment UI
+1. Migration: `agent_managed`, `agent_brief`, `agent_sessions`, `reply_drafts` tables
+2. `agent.functions.ts` — all server functions with AI Gateway calls
+3. Mode picker dialog on campaigns list (replaces current)
+4. Wizard route `/campaigns/new` — chat UI + preview panel
+5. `agentCommitCampaign` integration → redirect to campaign detail
+6. Inbox route + sidebar entry
+7. Reply draft cards + approve/edit/send flow (uses existing Phase 1 send infra; for Phase 1 it just marks as "sent" since real send is Phase 2)
+8. Campaign detail "Managed by AI" badge + brief viewer
 
-## Required from user before I start
+## Out of scope (later)
 
-1. **Confirm**: Gmail + Outlook + SMTP/IMAP — sahi hai? (no other providers like Yahoo/SendGrid API for now)
-2. **Google OAuth credentials** — main step-by-step setup guide bhejunga
-3. **Microsoft OAuth credentials** — main step-by-step setup guide bhejunga
-4. **Encryption key** — main random generate karke add kar dunga, aap kuch nahi karenge
+- Lead enrichment via Apollo/Hunter (v2 — user said abhi manual upload)
+- Auto-send drafts without approval (user chose draft-and-approve)
+- Multi-language sentiment in classifier (English first, agent itself supports Urdu)
+- Real-time agent streaming (Phase 1 = request/response chat, streaming later)
 
-Approve karen to start karta hun. Pehla step migration + crypto helper hoga, phir credentials ke liye guides bhejunga parallelly.
+## Verification
+
+- "+ New campaign" → mode picker shows
+- Pick "AI Agent" → wizard opens, agent greets in user's language
+- Answer 5-7 questions → preview panel fills with ICP + 4 steps
+- Click "Create campaign" → redirects to campaign detail with all steps populated, badge shows "Managed by AI"
+- Manual mode still works exactly like before
+- (When Phase 2 lands) Reply arrives → Inbox shows draft within 30s → Approve sends correctly

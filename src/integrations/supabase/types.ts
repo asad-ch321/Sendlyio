@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_sessions: {
+        Row: {
+          brief: Json
+          campaign_id: string | null
+          created_at: string
+          id: string
+          messages: Json
+          proposal: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          brief?: Json
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          messages?: Json
+          proposal?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brief?: Json
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          messages?: Json
+          proposal?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       analytics_events: {
         Row: {
           created_at: string
@@ -51,6 +87,8 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          agent_brief: Json | null
+          agent_managed: boolean
           created_at: string
           daily_send_limit: number | null
           id: string
@@ -65,6 +103,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          agent_brief?: Json | null
+          agent_managed?: boolean
           created_at?: string
           daily_send_limit?: number | null
           id?: string
@@ -79,6 +119,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          agent_brief?: Json | null
+          agent_managed?: boolean
           created_at?: string
           daily_send_limit?: number | null
           id?: string
@@ -458,6 +500,60 @@ export type Database = {
           sender_name?: string | null
           timezone?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      reply_drafts: {
+        Row: {
+          campaign_id: string | null
+          category: string
+          confidence: number
+          created_at: string
+          draft_body: string | null
+          draft_subject: string | null
+          email_id: string | null
+          id: string
+          inbound_body: string | null
+          inbound_subject: string | null
+          lead_id: string | null
+          reasoning: string | null
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          category: string
+          confidence?: number
+          created_at?: string
+          draft_body?: string | null
+          draft_subject?: string | null
+          email_id?: string | null
+          id?: string
+          inbound_body?: string | null
+          inbound_subject?: string | null
+          lead_id?: string | null
+          reasoning?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          category?: string
+          confidence?: number
+          created_at?: string
+          draft_body?: string | null
+          draft_subject?: string | null
+          email_id?: string | null
+          id?: string
+          inbound_body?: string | null
+          inbound_subject?: string | null
+          lead_id?: string | null
+          reasoning?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id?: string
         }
         Relationships: []
       }
