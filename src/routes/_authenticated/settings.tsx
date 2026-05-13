@@ -135,6 +135,7 @@ function SettingsPage() {
         <TabsList className="glass">
           <TabsTrigger value="profile"><User className="mr-2 size-4" />Profile</TabsTrigger>
           <TabsTrigger value="security"><Lock className="mr-2 size-4" />Security</TabsTrigger>
+          <TabsTrigger value="appearance"><Palette className="mr-2 size-4" />Appearance</TabsTrigger>
           <TabsTrigger value="notifications"><Bell className="mr-2 size-4" />Notifications</TabsTrigger>
         </TabsList>
 
