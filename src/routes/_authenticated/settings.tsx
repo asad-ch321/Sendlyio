@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTheme, type Theme } from "@/components/theme-provider";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
