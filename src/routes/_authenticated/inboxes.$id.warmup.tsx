@@ -84,12 +84,12 @@ function WarmupDetailPage() {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis dataKey="date" className="text-xs" tickFormatter={(d) => d.slice(5)} />
               <YAxis className="text-xs" />
-              <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8 }} />
+              <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
               <Legend />
-              <Line type="monotone" dataKey="sent" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} name="Sent" />
-              <Line type="monotone" dataKey="landed_inbox" stroke="hsl(var(--success))" strokeWidth={2} dot={false} name="Inbox" />
-              <Line type="monotone" dataKey="landed_spam" stroke="hsl(var(--destructive))" strokeWidth={2} dot={false} name="Spam" />
-              <Line type="monotone" dataKey="saved_from_spam" stroke="hsl(var(--warning))" strokeWidth={2} dot={false} name="Saved" />
+              <Line type="monotone" dataKey="sent" stroke="var(--primary)" strokeWidth={2} dot={false} name="Sent" />
+              <Line type="monotone" dataKey="landed_inbox" stroke="var(--success)" strokeWidth={2} dot={false} name="Inbox" />
+              <Line type="monotone" dataKey="landed_spam" stroke="var(--destructive)" strokeWidth={2} dot={false} name="Spam" />
+              <Line type="monotone" dataKey="saved_from_spam" stroke="var(--warning)" strokeWidth={2} dot={false} name="Saved" />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -103,8 +103,8 @@ function WarmupDetailPage() {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis dataKey="date" className="text-xs" tickFormatter={(d) => d.slice(5)} />
               <YAxis domain={[0, 100]} className="text-xs" />
-              <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8 }} />
-              <Line type="monotone" dataKey="reputation_score" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} name="Reputation" />
+              <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
+              <Line type="monotone" dataKey="reputation_score" stroke="var(--primary)" strokeWidth={2} dot={false} name="Reputation" />
             </LineChart>
           </ResponsiveContainer>
         </div>
