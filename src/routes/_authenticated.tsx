@@ -53,9 +53,9 @@ function AuthLayout() {
       <div className="relative z-10 flex min-h-screen w-full">
         <Sidebar collapsible="icon">
           <SidebarHeader>
-            <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1">
+            <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1 overflow-hidden">
               <div className="grid size-8 place-items-center rounded-lg gradient-primary shrink-0"><div className="size-3 rounded-full bg-white" /></div>
-              <span className="text-base font-extrabold tracking-tight">Sendlyio</span>
+              <span className="text-base font-extrabold tracking-tight truncate group-data-[collapsible=icon]:hidden">Sendlyio</span>
             </Link>
           </SidebarHeader>
           <SidebarContent>
@@ -77,9 +77,9 @@ function AuthLayout() {
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
-            <div className="px-2 pb-2 text-xs text-muted-foreground truncate">{user.email}</div>
+            <div className="px-2 pb-2 text-xs text-muted-foreground truncate group-data-[collapsible=icon]:hidden">{user.email}</div>
             <Button variant="ghost" size="sm" className="justify-start" onClick={signOut}>
-              <LogOut className="mr-2 size-4" /> Sign out
+              <LogOut className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Sign out</span>
             </Button>
           </SidebarFooter>
         </Sidebar>
