@@ -29,7 +29,7 @@ type Item = {
   vote_count: number;
 };
 
-const blank = { title: "", description: "", category: "general", status: "planned" as const, target_quarter: "" };
+const blank = { title: "", description: "", category: "general", status: "planned" as "planned" | "in_progress" | "shipped", target_quarter: "" };
 
 function AdminRoadmapPage() {
   const { user, loading: authLoading } = useAuth();
