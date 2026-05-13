@@ -262,6 +262,39 @@ function SettingsPage() {
           </div>
         </TabsContent>
 
+        <TabsContent value="appearance" className="mt-4">
+          <div className="glass rounded-2xl p-6 space-y-4">
+            <div>
+              <h3 className="font-semibold">Theme</h3>
+              <p className="text-sm text-muted-foreground">Choose how Sendlyio looks. System matches your device.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {([
+                { value: "light", label: "Light", icon: Sun },
+                { value: "dark", label: "Dark", icon: Moon },
+                { value: "system", label: "System", icon: Monitor },
+              ] as { value: Theme; label: string; icon: typeof Sun }[]).map(({ value, label, icon: Icon }) => {
+                const active = theme === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => { setTheme(value); toast.success(`Theme: ${label}`); }}
+                    className={cn(
+                      "relative flex flex-col items-center gap-2 rounded-xl border-2 p-5 transition-all hover:bg-muted/50",
+                      active ? "border-primary bg-primary/5" : "border-border",
+                    )}
+                  >
+                    {active && <Check className="absolute right-2 top-2 size-4 text-primary" />}
+                    <Icon className="size-6" />
+                    <span className="text-sm font-medium">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </TabsContent>
+
         <TabsContent value="notifications" className="mt-4">
           <div className="glass rounded-2xl p-6">
             <h3 className="font-semibold">Email notifications</h3>
