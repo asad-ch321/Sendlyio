@@ -47,6 +47,7 @@ function SettingsPage() {
   const [tzOpen, setTzOpen] = useState(false);
 
   // Password
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwSaving, setPwSaving] = useState(false);

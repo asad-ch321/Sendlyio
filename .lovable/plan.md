@@ -1,31 +1,25 @@
-## Theme Switcher in Settings
+## Settings → Security: Require Old Password
 
-Add a theme preference (Light / Dark / System) so users can control app appearance.
+Password change ke liye user ko pehle apna current password dalna zaroori karna hai (extra security layer).
 
-### 1. Theme provider (`src/components/theme-provider.tsx`)
-- Lightweight React context (`useTheme`, `ThemeProvider`)
-- State: `'light' | 'dark' | 'system'`, persisted to `localStorage` (`ui-theme`)
-- On mount + change: toggle `.dark` class on `<html>` based on resolved theme
-- For `system`, listen to `matchMedia('(prefers-color-scheme: dark)')` and react to OS changes
-- Default: `system`
+### Changes — `src/routes/_authenticated/settings.tsx`
 
-### 2. Mount provider in `src/routes/__root.tsx`
-- Wrap app inside `<ThemeProvider>` so theme applies everywhere (auth + public)
-- Add inline `<script>` in `<head>` to set initial `.dark` class **before** React hydrates — prevents flash of wrong theme on reload
+**Security tab → Change password section** mein update:
 
-### 3. Settings page (`src/routes/_authenticated/settings.tsx`)
-- Add new `Appearance` tab (icon: `Palette` from lucide) next to Profile / Security / Notifications
-- Inside tab: 3 selectable cards (Light / Dark / System) with icons (`Sun`, `Moon`, `Monitor`)
-  - Click = `setTheme(value)` + toast "Theme updated"
-  - Active card highlighted with `border-primary` + check mark
-- Already-themed via design tokens, so no extra color work needed
+1. **Naya field add karein** (top): "Current password" — `currentPassword` state
+2. **Existing fields**: New password, Confirm password (no change)
+3. **`updatePassword` function update**:
+   - Validate `currentPassword` non-empty
+   - Re-authenticate using `supabase.auth.signInWithPassword({ email: user.email, password: currentPassword })`
+   - Agar error → toast "Current password is incorrect" aur return
+   - Verify ho jaye to existing `supabase.auth.updateUser({ password: newPassword })` chalao
+   - Success par teeno fields clear karo
+4. **Button disabled state**: jab tak teeno fields filled na ho aur match na karein
 
 ### Out of scope
-- Per-device or per-account sync to backend (localStorage only — works across reloads on same device)
-- Custom accent colors / additional themes
-- Auth pages theme toggle button (only via settings for now)
+- Password strength meter
+- 2FA / OTP
+- Email change flow
 
 ### Files touched
-- **New**: `src/components/theme-provider.tsx`
-- **Edit**: `src/routes/__root.tsx` (wrap + flash-prevention script)
-- **Edit**: `src/routes/_authenticated/settings.tsx` (4th tab)
+- **Edit**: `src/routes/_authenticated/settings.tsx` (Security tab only)
