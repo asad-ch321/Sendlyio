@@ -1,41 +1,36 @@
-# Sendlyio Branding Kit — Plan
+# Sendlyio Logo Design — 5 Concepts
 
-Aapke liye complete branding package banaunga: ek polished PDF guidelines + 6 ready-to-share social media posts. Sab kuch `/mnt/documents/` mein deliver hoga, aap directly download karke use kar sakte hain.
+Pehle 5 distinct logo directions banaunga (PNG previews, transparent + dark BG versions). Aap jo approve karein, uske basis pe **pura branding kit (PDF + 6 social posts)** dubara generate karunga us logo ke saath.
 
-## Deliverables
+## 5 Logo Concepts
 
-### 1. Brand Guidelines PDF (`Sendlyio-Brand-Guidelines.pdf`)
-Ek 8-page magazine-style PDF jisme:
-- **Cover** — Sendlyio logo + gradient hero
-- **Brand Story** — 1-line manifesto ("Cold email that actually replies")
-- **Logo System** — mark + wordmark, clear space rules, do/don'ts
-- **Color Palette** — swatches with hex/oklch values (Electric Violet, Plasma Purple, Deep Indigo, Midnight, Cloud White, Soft Lavender, Mint Reply, Warm Coral) + signature gradient
-- **Typography** — Space Grotesk (headlines) + Inter (body) + JetBrains Mono (stats), with hierarchy samples
-- **Visual Style** — glassmorphism, purple bloom glow, geometric shapes, grid patterns
-- **Voice & Tone** — short list of brand voice principles
-- **Application Examples** — preview tiles of social posts
+**1. Spark Mark — "Send Spark"**
+Gradient violet rounded square with a white paper-plane spark inside. Modern SaaS feel, works at favicon size. Wordmark "Sendlyio" in Space Grotesk Bold next to it.
 
-### 2. Social Media Post Pack (1080×1080 PNG, Instagram/LinkedIn ready)
-6 distinct posts covering the most common content types:
+**2. Orbit S — "AI Loop"**
+Lowercase "s" formed by two interlocking orbital arcs (violet → plasma purple gradient). Suggests AI loop + reply automation. Minimal, geometric.
 
-1. **Hero/Launch Post** — Big "Cold email that actually replies" headline on midnight gradient with violet glow
-2. **Stat Post** — Huge "3.2×" number in JetBrains Mono with "more replies" subtitle
-3. **Feature Highlight** — Glass card showing "AI Personalization" with icon + short description
-4. **Tip/Quote Post** — White text on dark bg with gradient accent line ("Personalization > Volume")
-5. **Carousel Cover** — "5 cold email mistakes killing your reply rate" hook style
-6. **Testimonial Template** — Quote card with avatar placeholder + gradient border
+**3. Pulse Wave — "Reply Signal"**
+Abstract sound/signal wave curving into an envelope shape. Electric violet on midnight. Tech-forward, signals "live email intelligence."
 
-Har post mein consistent: Sendlyio logo bottom-left, signature gradient accent, Space Grotesk headline, midnight/violet background palette.
+**4. Glyph S — "Monogram"**
+Custom geometric "S" letterform with a sharp diagonal cut and gradient fill. Premium, brandable, scales beautifully. Pairs with full wordmark.
 
-## Technical Approach
+**5. Dot Node — "Network"**
+Single bold dot with three radiating connection lines forming an abstract send icon. Soft glow aura. Friendly + technical, feels like a network/AI node.
 
-- **PDF**: Generate via `reportlab` (Python) using exact hex values from Sendlyio's existing `src/styles.css` so guidelines match the live app
-- **Posts**: Generate via `Pillow` (Python) — programmatic canvas with gradient backgrounds, embedded fonts (Space Grotesk + Inter from Google Fonts), and Sendlyio logo mark drawn as gradient square
-- **QA**: Render every PDF page + post to JPG and visually inspect for overflow/contrast/alignment before delivering
-- **Output**: Sab files `/mnt/documents/` mein, aapko `<presentation-artifact>` tags ke through download links milenge
+## Deliverable for this step
 
-## What I Won't Touch
+- 5 PNG files (1024×1024, transparent background) — `sendlyio-logo-concept-1.png` through `-5.png`
+- Each shown with mark + wordmark lockup
+- Saved to `/mnt/documents/`
 
-Aapki app code (src/) bilkul untouched rahegi — yeh purely standalone branding assets hain jo aap social media, pitch decks, ya marketing kahin bhi use kar sakte hain.
+## After your approval
 
-Approve karein toh main banana shuru kar dunga.
+Chosen logo lock ho jaaye to:
+1. Final logo files: full color, mono white, mono black, favicon (4 PNGs)
+2. **Brand Guidelines PDF rebuild** with real logo on cover + logo usage page
+3. **6 Social media posts rebuild** with real logo placement
+4. All delivered as a complete kit
+
+Approve karein to 5 logo concepts generate karta hoon.
