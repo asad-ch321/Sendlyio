@@ -67,15 +67,15 @@ function Landing() {
           </nav>
           <div className="flex items-center gap-3">
             <Link to="/login"><Button variant="ghost" size="sm">Sign in</Button></Link>
-            <Link to="/signup"><Button size="sm" className="gradient-primary text-primary-foreground border-0">Get started</Button></Link>
+            <span className="hidden sm:inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">Launching Aug 1, 2026</span>
           </div>
         </header>
 
         {/* Hero */}
         <section className="mx-auto max-w-4xl px-6 pt-16 pb-20 text-center md:pt-24">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs backdrop-blur">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs backdrop-blur">
             <Sparkles className="size-3 text-primary" />
-            <span className="text-muted-foreground">AI-native cold outreach platform</span>
+            <span className="font-medium text-primary">Coming Soon — Launching August 1, 2026</span>
           </div>
           <h1 className="text-balance text-5xl font-extrabold tracking-tight md:text-7xl">
             Cold email that <span className="text-gradient">actually replies</span>.
@@ -83,12 +83,10 @@ function Landing() {
           <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg text-muted-foreground">
             Connect unlimited inboxes, generate hyper-personalized sequences with AI, and book meetings on autopilot — without burning your domains.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/signup">
-              <Button size="lg" className="gradient-primary text-primary-foreground border-0 shadow-[var(--shadow-glow)]">
-                Start free
-              </Button>
-            </Link>
+          <div className="mt-8 flex flex-col items-center gap-3">
+            <div className="rounded-2xl border border-border bg-card/60 px-5 py-3 text-sm text-muted-foreground backdrop-blur">
+              Signups open on <span className="font-semibold text-foreground">August 1, 2026</span>. Stay tuned!
+            </div>
             <Link to="/login"><Button size="lg" variant="outline">Sign in</Button></Link>
           </div>
         </section>
@@ -118,11 +116,8 @@ function Landing() {
         {/* CTA */}
         <section className="mx-auto max-w-4xl px-6 pb-24 text-center">
           <div className="glass-strong rounded-3xl p-12">
-            <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">Ready to fill your pipeline?</h2>
-            <p className="mt-3 text-muted-foreground">Start free. No credit card needed.</p>
-            <Link to="/signup">
-              <Button size="lg" className="mt-6 gradient-primary text-primary-foreground border-0">Create your account</Button>
-            </Link>
+            <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">We're launching soon</h2>
+            <p className="mt-3 text-muted-foreground">Sendlyio opens to everyone on <span className="font-semibold text-foreground">August 1, 2026</span>.</p>
           </div>
         </section>
       </div>

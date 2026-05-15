@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 import { AuthShell } from "./login";
+import { isAllowedEmail, COMING_SOON_MESSAGE } from "@/lib/signup-allowlist";
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
@@ -33,6 +34,9 @@ function SignupPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isAllowedEmail(email)) {
+      return toast.error(COMING_SOON_MESSAGE);
+    }
     if (password !== confirmPassword) {
       return toast.error("Passwords do not match");
     }
