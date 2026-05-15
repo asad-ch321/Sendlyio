@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { listInboxes, connectSmtpInbox, deleteInbox } from "@/lib/inboxes.functions";
+import { startGoogleOAuth } from "@/lib/google-oauth.functions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -162,10 +163,44 @@ function ConnectDialog() {
   );
 }
 
+function ConnectGoogleButton() {
+  const startFn = useServerFn(startGoogleOAuth);
+  const [loading, setLoading] = useState(false);
+  const onClick = async () => {
+    setLoading(true);
+    try {
+      const { url } = await startFn();
+      window.location.href = url;
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not start Google sign-in");
+      setLoading(false);
+    }
+  };
+  return (
+    <Button variant="outline" onClick={onClick} disabled={loading}>
+      {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4" />}
+      Connect Gmail
+    </Button>
+  );
+}
+
 function InboxesPage() {
   const qc = useQueryClient();
   const fetchInboxes = useServerFn(listInboxes);
   const removeFn = useServerFn(deleteInbox);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("connected") === "gmail") {
+      toast.success("Gmail connected successfully");
+      window.history.replaceState({}, "", "/inboxes");
+    }
+    const err = params.get("oauth_error");
+    if (err) {
+      toast.error(`Gmail connection failed: ${err}`);
+      window.history.replaceState({}, "", "/inboxes");
+    }
+  }, []);
 
   const { data: inboxes, isLoading } = useQuery({
     queryKey: ["inboxes"], queryFn: () => fetchInboxes(),
@@ -184,7 +219,10 @@ function InboxesPage() {
           <h1 className="text-3xl font-extrabold tracking-tight">Inboxes</h1>
           <p className="mt-1 text-muted-foreground">Connect SMTP/IMAP accounts to send and detect replies.</p>
         </div>
-        <ConnectDialog />
+        <div className="flex flex-wrap items-center gap-2">
+          <ConnectGoogleButton />
+          <ConnectDialog />
+        </div>
       </div>
 
       <div className="mt-6 space-y-3">
