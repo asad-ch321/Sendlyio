@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import logoUrl from "@/assets/sendlyio-logo.png";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -80,7 +81,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
           <Link to="/" className="mb-8 flex items-center justify-center gap-2">
-            <div className="grid size-8 place-items-center rounded-lg gradient-primary"><div className="size-3 rounded-full bg-white" /></div>
+            <img src={logoUrl} alt="Sendlyio" className="h-9 w-auto" />
             <span className="text-lg font-extrabold tracking-tight">Sendlyio</span>
           </Link>
           <div className="glass-strong rounded-2xl p-8">

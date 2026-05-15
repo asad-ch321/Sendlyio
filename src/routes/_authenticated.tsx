@@ -9,6 +9,7 @@ import {
 import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import logoUrl from "@/assets/sendlyio-logo.png";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
@@ -81,7 +82,7 @@ function AuthLayout() {
         <Sidebar collapsible="icon">
           <SidebarHeader>
             <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1 overflow-hidden">
-              <div className="grid size-8 place-items-center rounded-lg gradient-primary shrink-0"><div className="size-3 rounded-full bg-white" /></div>
+              <img src={logoUrl} alt="Sendlyio" className="h-8 w-8 shrink-0 object-contain" />
               <span className="text-base font-extrabold tracking-tight truncate group-data-[collapsible=icon]:hidden">Sendlyio</span>
             </Link>
           </SidebarHeader>
