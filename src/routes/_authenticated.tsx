@@ -10,6 +10,7 @@ import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, L
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
+import { isAllowedEmail, COMING_SOON_MESSAGE } from "@/lib/signup-allowlist";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
@@ -37,7 +38,15 @@ function AuthLayout() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) router.navigate({ to: "/login" });
+    if (loading) return;
+    if (!user) {
+      router.navigate({ to: "/login" });
+      return;
+    }
+    if (!isAllowedEmail(user.email)) {
+      toast.error(COMING_SOON_MESSAGE);
+      supabase.auth.signOut().finally(() => router.navigate({ to: "/" }));
+    }
   }, [user, loading, router]);
 
   useEffect(() => {
