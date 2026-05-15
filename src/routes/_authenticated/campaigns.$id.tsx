@@ -160,15 +160,49 @@ function CampaignDetail() {
               onChange={(e) => updateCampaign({ daily_send_limit: Number(e.target.value) })} />
           </div>
           <div className="space-y-1">
-            <Label>Start hour</Label>
+            <Label>Start hour (24h)</Label>
             <Input type="number" min={0} max={23} value={campaign.schedule_start_hour ?? 9}
               onChange={(e) => updateCampaign({ schedule_start_hour: Number(e.target.value) })} />
           </div>
           <div className="space-y-1">
-            <Label>End hour</Label>
+            <Label>End hour (24h)</Label>
             <Input type="number" min={0} max={23} value={campaign.schedule_end_hour ?? 17}
               onChange={(e) => updateCampaign({ schedule_end_hour: Number(e.target.value) })} />
           </div>
+        </div>
+        <div className="mt-4 space-y-1">
+          <Label>Timezone</Label>
+          <Input value={campaign.schedule_timezone ?? "UTC"}
+            onChange={(e) => updateCampaign({ schedule_timezone: e.target.value })}
+            placeholder="UTC, America/New_York, Asia/Karachi…" />
+        </div>
+        <div className="mt-4 space-y-2">
+          <Label>Sending days</Label>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { v: 0, l: "Sun" }, { v: 1, l: "Mon" }, { v: 2, l: "Tue" }, { v: 3, l: "Wed" },
+              { v: 4, l: "Thu" }, { v: 5, l: "Fri" }, { v: 6, l: "Sat" },
+            ].map(({ v, l }) => {
+              const days = ((campaign as any).schedule_days as number[] | null) ?? [1, 2, 3, 4, 5];
+              const active = days.includes(v);
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => {
+                    const next = active ? days.filter((d) => d !== v) : [...days, v].sort();
+                    updateCampaign({ schedule_days: next } as any);
+                  }}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                    active ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  {l}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">Emails will only be sent on selected days, between the start and end hours of the chosen timezone.</p>
         </div>
       </section>
 
