@@ -100,7 +100,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
-          <Outlet />
+          <main><Outlet /></main>
           <Toaster richColors position="top-right" />
         </TooltipProvider>
       </ThemeProvider>
