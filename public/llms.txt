@@ -1,0 +1,23 @@
+# Sendlyio
+
+> AI-powered cold email outreach platform that connects unlimited inboxes, generates hyper-personalized sequences, and books meetings on autopilot.
+
+Sendlyio is an AI-native cold outreach SaaS built for sales teams, agencies, and founders who want to scale their pipeline without burning domains. It combines multi-inbox rotation, AI personalization, smart scheduling, and deliverability protection in one dashboard.
+
+## Pages
+
+- [Home](/): Overview of Sendlyio's cold outreach platform with features and CTA.
+- [Sign Up](/signup): Create a free account to start sending campaigns.
+- [Login](/login): Sign in to your existing Sendlyio account.
+- [Dashboard](/dashboard): Campaign overview, analytics, and quick actions.
+- [Campaigns](/campaigns): Manage cold email campaigns, create new sequences, and edit drafts.
+- [New Campaign](/campaigns/new): Build a new AI-personalized email campaign with lead lists and schedule settings.
+- [Inboxes](/inboxes): Connect and manage Gmail, Outlook, and SMTP inboxes with warmup and health scoring.
+- [Leads](/leads): Import, organize, and segment lead lists for targeting.
+- [Replies](/replies): View and manage prospect replies across all connected inboxes.
+- [Analytics](/analytics): Open rates, reply rates, bounce rates, and pipeline performance per campaign.
+- [Suppressions](/suppressions): Manage unsubscribes and suppression lists to stay compliant.
+- [Settings](/settings): Account settings, team preferences, and platform configuration.
+- [Billing](/billing): Subscription plans, usage, and invoices.
+- [Roadmap](/roadmap): Public feature roadmap and upcoming releases.
+- [Unsubscribe](/unsubscribe): Public unsubscribe page for recipients.
