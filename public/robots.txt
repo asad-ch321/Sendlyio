@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /campaigns
+Disallow: /inboxes
+Disallow: /leads
+Disallow: /replies
+Disallow: /analytics
+Disallow: /suppressions
+Disallow: /settings
+Disallow: /billing
+Disallow: /onboarding
+Disallow: /admin
+
+Sitemap: https://sendly-ai-spark.lovable.app/sitemap.xml
