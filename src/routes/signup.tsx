@@ -10,6 +10,16 @@ import { AuthShell } from "./login";
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
+  head: () => ({
+    meta: [
+      { title: "Create your free account — Sendlyio" },
+      { name: "description", content: "Start sending AI-personalized cold email campaigns with Sendlyio. Free signup, no credit card required." },
+      { property: "og:title", content: "Create your free account — Sendlyio" },
+      { property: "og:description", content: "Start sending AI-personalized cold email campaigns with Sendlyio. Free signup, no credit card required." },
+      { property: "og:url", content: "https://sendly-ai-spark.lovable.app/signup" },
+    ],
+    links: [{ rel: "canonical", href: "https://sendly-ai-spark.lovable.app/signup" }],
+  }),
 });
 
 function SignupPage() {

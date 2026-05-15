@@ -9,6 +9,16 @@ import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
+  head: () => ({
+    meta: [
+      { title: "Sign in — Sendlyio" },
+      { name: "description", content: "Sign in to Sendlyio to manage your AI cold email campaigns, connected inboxes, and pipeline analytics." },
+      { property: "og:title", content: "Sign in — Sendlyio" },
+      { property: "og:description", content: "Sign in to Sendlyio to manage your AI cold email campaigns, connected inboxes, and pipeline analytics." },
+      { property: "og:url", content: "https://sendly-ai-spark.lovable.app/login" },
+    ],
+    links: [{ rel: "canonical", href: "https://sendly-ai-spark.lovable.app/login" }],
+  }),
 });
 
 function LoginPage() {

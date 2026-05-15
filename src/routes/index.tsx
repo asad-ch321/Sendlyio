@@ -4,6 +4,12 @@ import { Sparkles, Inbox, Shield, Zap, Mail, BarChart3 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   component: Landing,
+  head: () => ({
+    meta: [
+      { property: "og:url", content: "https://sendly-ai-spark.lovable.app/" },
+    ],
+    links: [{ rel: "canonical", href: "https://sendly-ai-spark.lovable.app/" }],
+  }),
 });
 
 function Landing() {
