@@ -57,9 +57,9 @@ function Landing() {
       <div className="ambient-bg" aria-hidden />
       <div className="relative z-10">
         {/* Nav */}
-        <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
-          <Link to="/" className="flex items-center">
-            <img src={logoUrl} alt="Sendlyio" className="h-7 sm:h-8 md:h-10 w-auto" />
+        <header className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Link to="/" className="flex min-w-0 items-center">
+            <img src={logoUrl} alt="Sendlyio" className="h-6 sm:h-8 md:h-10 w-auto max-w-[140px] sm:max-w-none object-contain" />
           </Link>
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#features" className="text-sm text-muted-foreground hover:text-foreground">Features</a>
