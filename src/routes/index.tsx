@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Inbox, Shield, Zap, Mail, BarChart3 } from "lucide-react";
+import logoUrl from "@/assets/sendlyio-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -58,9 +59,7 @@ function Landing() {
         {/* Nav */}
         <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
           <Link to="/" className="flex items-center gap-2">
-            <div className="grid size-8 place-items-center rounded-lg gradient-primary shadow-[var(--shadow-glow)]">
-              <div className="size-3 rounded-full bg-white" />
-            </div>
+            <img src={logoUrl} alt="Sendlyio" className="h-8 w-auto" />
             <span className="text-lg font-extrabold tracking-tight">Sendlyio</span>
           </Link>
           <nav className="hidden items-center gap-8 md:flex">
