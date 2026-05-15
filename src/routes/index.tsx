@@ -67,15 +67,15 @@ function Landing() {
           </nav>
           <div className="flex items-center gap-3">
             <Link to="/login"><Button variant="ghost" size="sm">Sign in</Button></Link>
-            <Link to="/signup"><Button size="sm" className="gradient-primary text-primary-foreground border-0">Get started</Button></Link>
+            <span className="hidden sm:inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">Launching Aug 1, 2026</span>
           </div>
         </header>
 
         {/* Hero */}
         <section className="mx-auto max-w-4xl px-6 pt-16 pb-20 text-center md:pt-24">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs backdrop-blur">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs backdrop-blur">
             <Sparkles className="size-3 text-primary" />
-            <span className="text-muted-foreground">AI-native cold outreach platform</span>
+            <span className="font-medium text-primary">Coming Soon — Launching August 1, 2026</span>
           </div>
           <h1 className="text-balance text-5xl font-extrabold tracking-tight md:text-7xl">
             Cold email that <span className="text-gradient">actually replies</span>.
