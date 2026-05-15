@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { generateEmail } from "@/lib/ai-email.functions";
+import { checkSpamScore, type SpamCheckResult } from "@/lib/spam-check.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,13 +14,14 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck } from "lucide-react";
 
 type Campaign = {
   id: string; name: string; status: string;
   daily_send_limit: number | null;
   schedule_start_hour: number | null; schedule_end_hour: number | null;
   schedule_timezone: string | null;
+  schedule_days: number[] | null;
   agent_managed?: boolean;
   agent_brief?: Record<string, any> | null;
 };
