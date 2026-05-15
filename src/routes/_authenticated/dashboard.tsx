@@ -1,45 +1,134 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Send, Inbox, Users, MailOpen } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getDashboardStats } from "@/lib/dashboard.functions";
+import { Send, Inbox, Users, MailOpen, MessageSquare, Sparkles, ArrowUpRight } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
 function Dashboard() {
+  const fetchStats = useServerFn(getDashboardStats);
+  const { data, isLoading } = useQuery({
+    queryKey: ["dashboard-stats"],
+    queryFn: () => fetchStats(),
+    refetchInterval: 60_000,
+  });
+
+  const fmt = (n: number | undefined) => (isLoading ? "—" : (n ?? 0).toLocaleString());
+  const pct = (n: number | undefined) => (isLoading ? "—" : `${n ?? 0}%`);
+
   const kpis = [
-    { label: "Emails Sent", value: "0", change: "—", icon: Send },
-    { label: "Open Rate", value: "0%", change: "—", icon: MailOpen },
-    { label: "Replies", value: "0", change: "—", icon: Users },
-    { label: "Active Inboxes", value: "0", change: "—", icon: Inbox },
+    { label: "Emails sent (30d)", value: fmt(data?.emailsSent), icon: Send },
+    { label: "Open rate", value: pct(data?.openRate), icon: MailOpen },
+    { label: "Reply rate", value: pct(data?.replyRate), icon: MessageSquare },
+    { label: "Active inboxes", value: fmt(data?.activeInboxes), icon: Inbox },
   ];
+
+  const empty = !isLoading && (data?.emailsSent ?? 0) === 0 && (data?.totalLeads ?? 0) === 0;
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">Outreach Intelligence</h1>
-        <p className="text-muted-foreground">Welcome to Sendlyio. Let's get your first campaign running.</p>
+        <p className="text-muted-foreground">Welcome back. Here's how your pipeline is performing.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {kpis.map(({ label, value, change, icon: Icon }) => (
+        {kpis.map(({ label, value, icon: Icon }) => (
           <div key={label} className="glass rounded-2xl p-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-sm text-muted-foreground">{label}</span>
               <Icon className="size-4 text-primary" />
             </div>
             <div className="font-mono text-2xl font-bold">{value}</div>
-            <div className="mt-1 text-xs text-muted-foreground">{change}</div>
           </div>
         ))}
       </div>
 
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="p-5 md:col-span-1">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Total leads</span>
+            <Users className="size-4 text-primary" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold">{fmt(data?.totalLeads)}</div>
+          <Link to="/leads" className="mt-3 inline-flex text-xs text-primary hover:underline">
+            Manage leads <ArrowUpRight className="ml-1 size-3" />
+          </Link>
+        </Card>
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Active campaigns</span>
+            <Send className="size-4 text-primary" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold">{fmt(data?.activeCampaigns)}</div>
+          <Link to="/campaigns" className="mt-3 inline-flex text-xs text-primary hover:underline">
+            View campaigns <ArrowUpRight className="ml-1 size-3" />
+          </Link>
+        </Card>
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Replies (30d)</span>
+            <MessageSquare className="size-4 text-primary" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold">{fmt(data?.replies)}</div>
+          <Link to="/replies" className="mt-3 inline-flex text-xs text-primary hover:underline">
+            Review replies <ArrowUpRight className="ml-1 size-3" />
+          </Link>
+        </Card>
+      </div>
+
       <div className="grid gap-6 md:grid-cols-3">
         <div className="glass rounded-2xl p-6 md:col-span-2">
-          <h2 className="font-semibold">Active Campaigns</h2>
-          <p className="mt-3 text-sm text-muted-foreground">No campaigns yet. Create your first to start sending.</p>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Recent activity</h2>
+            <Link to="/analytics" className="text-xs text-primary hover:underline">All analytics →</Link>
+          </div>
+          {isLoading ? (
+            <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+          ) : (data?.recentEmails?.length ?? 0) === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">No emails yet. Launch a campaign to get started.</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-border">
+              {(data?.recentEmails ?? []).map((e: any) => (
+                <li key={e.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <span className="truncate">{e.subject || "(no subject)"}</span>
+                  <Badge variant="outline" className="capitalize">{e.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
+
         <div className="glass rounded-2xl p-6">
-          <h2 className="font-semibold">Inbox Health</h2>
-          <p className="mt-3 text-sm text-muted-foreground">Connect an inbox to monitor deliverability.</p>
+          <div className="flex items-center gap-2">
+            <Sparkles className="size-4 text-primary" />
+            <h2 className="font-semibold">Quick start</h2>
+          </div>
+          {empty ? (
+            <div className="mt-3 space-y-3 text-sm">
+              <p className="text-muted-foreground">Three steps to your first send:</p>
+              <ol className="space-y-2">
+                <li><Link to="/inboxes" className="text-primary hover:underline">1. Connect an inbox →</Link></li>
+                <li><Link to="/leads" className="text-primary hover:underline">2. Import leads →</Link></li>
+                <li><Link to="/campaigns" className="text-primary hover:underline">3. Build a campaign →</Link></li>
+              </ol>
+            </div>
+          ) : (
+            <div className="mt-3 space-y-2 text-sm">
+              <Button asChild size="sm" className="w-full gradient-primary text-white">
+                <Link to="/campaigns">New campaign</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline" className="w-full">
+                <Link to="/leads">Import leads</Link>
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
