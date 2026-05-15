@@ -353,10 +353,67 @@ function StepCard({
             placeholder="Hi {{first_name}}, ..." className="font-mono text-sm" />
           <p className="text-xs text-muted-foreground">Merge tags: {"{{first_name}}"}, {"{{last_name}}"}, {"{{company}}"}</p>
         </div>
+        <SpamCheckPanel subject={step.subject} body={step.body} />
         <div className="flex justify-end">
           <Button onClick={onSave} size="sm"><Save className="mr-2 size-4" />Save step</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SpamCheckPanel({ subject, body }: { subject: string; body: string }) {
+  const callCheck = useServerFn(checkSpamScore);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<SpamCheckResult | null>(null);
+
+  const run = async () => {
+    if (!body.trim()) { toast.error("Write the email body first"); return; }
+    setLoading(true);
+    try {
+      const r = await callCheck({ data: { subject, body } });
+      setResult(r);
+    } catch (e: any) { toast.error(e?.message ?? "Spam check failed"); }
+    finally { setLoading(false); }
+  };
+
+  const ratingColor = result?.rating === "great" ? "text-success"
+    : result?.rating === "good" ? "text-success"
+    : result?.rating === "warning" ? "text-warning" : "text-destructive";
+
+  return (
+    <div className="rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Spam score</div>
+        <Button size="sm" variant="outline" onClick={run} disabled={loading}>
+          {loading ? <Loader2 className="mr-2 size-3 animate-spin" /> : null}Check
+        </Button>
+      </div>
+      {result && (
+        <div className="mt-3 space-y-2 text-sm">
+          <div className="flex items-center gap-3">
+            <span className={`text-2xl font-bold ${ratingColor}`}>{result.score}</span>
+            <span className={`text-xs uppercase font-semibold ${ratingColor}`}>{result.rating}</span>
+            <span className="text-xs text-muted-foreground">/ 100 (lower is better)</span>
+          </div>
+          {result.issues.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground">Issues</div>
+              <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground space-y-0.5">
+                {result.issues.map((i, k) => <li key={k}>{i}</li>)}
+              </ul>
+            </div>
+          )}
+          {result.suggestions.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground">Suggestions</div>
+              <ul className="mt-1 list-disc pl-5 text-xs space-y-0.5">
+                {result.suggestions.map((s, k) => <li key={k}>{s}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
