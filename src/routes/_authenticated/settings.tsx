@@ -47,6 +47,7 @@ function SettingsPage() {
   const [tzOpen, setTzOpen] = useState(false);
 
   // Password
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwSaving, setPwSaving] = useState(false);
@@ -88,13 +89,26 @@ function SettingsPage() {
   };
 
   const updatePassword = async () => {
-    if (newPassword.length < 8) return toast.error("Password must be at least 8 characters");
+    if (!user?.email) return toast.error("Not signed in");
+    if (!currentPassword) return toast.error("Enter your current password");
+    if (newPassword.length < 8) return toast.error("New password must be at least 8 characters");
     if (newPassword !== confirmPassword) return toast.error("Passwords do not match");
+    if (newPassword === currentPassword) return toast.error("New password must be different from current");
     setPwSaving(true);
+    // Re-authenticate with current password
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    if (signInError) {
+      setPwSaving(false);
+      return toast.error("Current password is incorrect");
+    }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setPwSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Password updated");
+    setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
   };
@@ -205,21 +219,29 @@ function SettingsPage() {
           <div className="glass rounded-2xl p-6 space-y-5">
             <div>
               <h3 className="font-semibold">Change password</h3>
-              <p className="text-sm text-muted-foreground">Use 8+ characters.</p>
+              <p className="text-sm text-muted-foreground">Verify your current password, then choose a new one (8+ characters).</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="op">Current password</Label>
+              <Input id="op" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="np">New password</Label>
-              <Input id="np" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              <Input id="np" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cp">Confirm password</Label>
-              <Input id="cp" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+              <Input id="cp" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
               {confirmPassword && newPassword !== confirmPassword && (
                 <p className="text-xs text-destructive">Passwords do not match.</p>
               )}
             </div>
             <div className="flex justify-end">
-              <Button onClick={updatePassword} disabled={pwSaving || !newPassword} className="gradient-primary text-white">
+              <Button
+                onClick={updatePassword}
+                disabled={pwSaving || !currentPassword || !newPassword || newPassword !== confirmPassword}
+                className="gradient-primary text-white"
+              >
                 {pwSaving && <Loader2 className="mr-2 size-4 animate-spin" />}Update password
               </Button>
             </div>
