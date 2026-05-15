@@ -6,7 +6,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare, Map, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -20,6 +20,7 @@ const nav = [
   { title: "Replies", url: "/replies", icon: MessageSquare },
   { title: "Leads", url: "/leads", icon: Users },
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
+  { title: "Suppressions", url: "/suppressions", icon: MailX },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Settings", url: "/settings", icon: Settings },
   { title: "Roadmap", url: "/roadmap", icon: Map },

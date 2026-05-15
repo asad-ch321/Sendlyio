@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { generateEmail } from "@/lib/ai-email.functions";
+import { checkSpamScore, type SpamCheckResult } from "@/lib/spam-check.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,13 +14,14 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck } from "lucide-react";
 
 type Campaign = {
   id: string; name: string; status: string;
   daily_send_limit: number | null;
   schedule_start_hour: number | null; schedule_end_hour: number | null;
   schedule_timezone: string | null;
+  schedule_days: number[] | null;
   agent_managed?: boolean;
   agent_brief?: Record<string, any> | null;
 };
@@ -160,15 +162,49 @@ function CampaignDetail() {
               onChange={(e) => updateCampaign({ daily_send_limit: Number(e.target.value) })} />
           </div>
           <div className="space-y-1">
-            <Label>Start hour</Label>
+            <Label>Start hour (24h)</Label>
             <Input type="number" min={0} max={23} value={campaign.schedule_start_hour ?? 9}
               onChange={(e) => updateCampaign({ schedule_start_hour: Number(e.target.value) })} />
           </div>
           <div className="space-y-1">
-            <Label>End hour</Label>
+            <Label>End hour (24h)</Label>
             <Input type="number" min={0} max={23} value={campaign.schedule_end_hour ?? 17}
               onChange={(e) => updateCampaign({ schedule_end_hour: Number(e.target.value) })} />
           </div>
+        </div>
+        <div className="mt-4 space-y-1">
+          <Label>Timezone</Label>
+          <Input value={campaign.schedule_timezone ?? "UTC"}
+            onChange={(e) => updateCampaign({ schedule_timezone: e.target.value })}
+            placeholder="UTC, America/New_York, Asia/Karachi…" />
+        </div>
+        <div className="mt-4 space-y-2">
+          <Label>Sending days</Label>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { v: 0, l: "Sun" }, { v: 1, l: "Mon" }, { v: 2, l: "Tue" }, { v: 3, l: "Wed" },
+              { v: 4, l: "Thu" }, { v: 5, l: "Fri" }, { v: 6, l: "Sat" },
+            ].map(({ v, l }) => {
+              const days = ((campaign as any).schedule_days as number[] | null) ?? [1, 2, 3, 4, 5];
+              const active = days.includes(v);
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => {
+                    const next = active ? days.filter((d) => d !== v) : [...days, v].sort();
+                    updateCampaign({ schedule_days: next } as any);
+                  }}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                    active ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  {l}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">Emails will only be sent on selected days, between the start and end hours of the chosen timezone.</p>
         </div>
       </section>
 
@@ -317,10 +353,67 @@ function StepCard({
             placeholder="Hi {{first_name}}, ..." className="font-mono text-sm" />
           <p className="text-xs text-muted-foreground">Merge tags: {"{{first_name}}"}, {"{{last_name}}"}, {"{{company}}"}</p>
         </div>
+        <SpamCheckPanel subject={step.subject} body={step.body} />
         <div className="flex justify-end">
           <Button onClick={onSave} size="sm"><Save className="mr-2 size-4" />Save step</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SpamCheckPanel({ subject, body }: { subject: string; body: string }) {
+  const callCheck = useServerFn(checkSpamScore);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<SpamCheckResult | null>(null);
+
+  const run = async () => {
+    if (!body.trim()) { toast.error("Write the email body first"); return; }
+    setLoading(true);
+    try {
+      const r = await callCheck({ data: { subject, body } });
+      setResult(r);
+    } catch (e: any) { toast.error(e?.message ?? "Spam check failed"); }
+    finally { setLoading(false); }
+  };
+
+  const ratingColor = result?.rating === "great" ? "text-success"
+    : result?.rating === "good" ? "text-success"
+    : result?.rating === "warning" ? "text-warning" : "text-destructive";
+
+  return (
+    <div className="rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="size-4 text-primary" />Spam score</div>
+        <Button size="sm" variant="outline" onClick={run} disabled={loading}>
+          {loading ? <Loader2 className="mr-2 size-3 animate-spin" /> : null}Check
+        </Button>
+      </div>
+      {result && (
+        <div className="mt-3 space-y-2 text-sm">
+          <div className="flex items-center gap-3">
+            <span className={`text-2xl font-bold ${ratingColor}`}>{result.score}</span>
+            <span className={`text-xs uppercase font-semibold ${ratingColor}`}>{result.rating}</span>
+            <span className="text-xs text-muted-foreground">/ 100 (lower is better)</span>
+          </div>
+          {result.issues.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground">Issues</div>
+              <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground space-y-0.5">
+                {result.issues.map((i, k) => <li key={k}>{i}</li>)}
+              </ul>
+            </div>
+          )}
+          {result.suggestions.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground">Suggestions</div>
+              <ul className="mt-1 list-disc pl-5 text-xs space-y-0.5">
+                {result.suggestions.map((s, k) => <li key={k}>{s}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
