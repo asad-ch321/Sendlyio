@@ -14,7 +14,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Plus, Trash2, Inbox as InboxIcon, Mail, Server } from "lucide-react";
+import { Loader2, Plus, Trash2, Inbox as InboxIcon, Mail, Server, Flame } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/inboxes")({
   component: InboxesPage,
@@ -216,6 +217,11 @@ function InboxesPage() {
                   Today: <span className="font-semibold text-foreground">{ibx.sent_today}</span> / {ibx.daily_limit}
                 </div>
               </div>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/inboxes/$id/warmup" params={{ id: ibx.id }}>
+                  <Flame className="mr-2 size-4 text-primary" />Warmup
+                </Link>
+              </Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate(ibx.id)}>
                 <Trash2 className="size-4" />
               </Button>

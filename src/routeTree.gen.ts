@@ -28,6 +28,7 @@ import { Route as AuthenticatedCampaignsIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
+import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
@@ -128,6 +129,12 @@ const AuthenticatedAdminRoadmapRoute =
     path: '/admin/roadmap',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedInboxesIdWarmupRoute =
+  AuthenticatedInboxesIdWarmupRouteImport.update({
+    id: '/$id/warmup',
+    path: '/$id/warmup',
+    getParentRoute: () => AuthenticatedInboxesRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -138,7 +145,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/inboxes': typeof AuthenticatedInboxesRoute
+  '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns/': typeof AuthenticatedCampaignsIndexRoute
+  '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -158,7 +166,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/inboxes': typeof AuthenticatedInboxesRoute
+  '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
@@ -168,6 +176,7 @@ export interface FileRoutesByTo {
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/campaigns': typeof AuthenticatedCampaignsIndexRoute
+  '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -180,7 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/inboxes': typeof AuthenticatedInboxesRoute
+  '/_authenticated/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
   '/_authenticated/roadmap': typeof AuthenticatedRoadmapRoute
@@ -190,6 +199,7 @@ export interface FileRoutesById {
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
   '/_authenticated/campaigns/': typeof AuthenticatedCampaignsIndexRoute
+  '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns/'
+    | '/inboxes/$id/warmup'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/campaigns/$id'
     | '/campaigns/new'
     | '/campaigns'
+    | '/inboxes/$id/warmup'
   id:
     | '__root__'
     | '/'
@@ -253,6 +265,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
     | '/_authenticated/campaigns/'
+    | '/_authenticated/inboxes/$id/warmup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -399,14 +412,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/inboxes/$id/warmup': {
+      id: '/_authenticated/inboxes/$id/warmup'
+      path: '/$id/warmup'
+      fullPath: '/inboxes/$id/warmup'
+      preLoaderRoute: typeof AuthenticatedInboxesIdWarmupRouteImport
+      parentRoute: typeof AuthenticatedInboxesRoute
+    }
   }
 }
+
+interface AuthenticatedInboxesRouteChildren {
+  AuthenticatedInboxesIdWarmupRoute: typeof AuthenticatedInboxesIdWarmupRoute
+}
+
+const AuthenticatedInboxesRouteChildren: AuthenticatedInboxesRouteChildren = {
+  AuthenticatedInboxesIdWarmupRoute: AuthenticatedInboxesIdWarmupRoute,
+}
+
+const AuthenticatedInboxesRouteWithChildren =
+  AuthenticatedInboxesRoute._addFileChildren(AuthenticatedInboxesRouteChildren)
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRoute
+  AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRouteWithChildren
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
   AuthenticatedRoadmapRoute: typeof AuthenticatedRoadmapRoute
@@ -422,7 +453,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedInboxesRoute: AuthenticatedInboxesRoute,
+  AuthenticatedInboxesRoute: AuthenticatedInboxesRouteWithChildren,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
   AuthenticatedRoadmapRoute: AuthenticatedRoadmapRoute,
