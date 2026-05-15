@@ -59,7 +59,7 @@ function Landing() {
         {/* Nav */}
         <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
           <Link to="/" className="flex items-center">
-            <img src={logoUrl} alt="Sendlyio" className="h-16 md:h-20 w-auto" />
+            <img src={logoUrl} alt="Sendlyio" className="h-7 sm:h-8 md:h-10 w-auto" />
           </Link>
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#features" className="text-sm text-muted-foreground hover:text-foreground">Features</a>
