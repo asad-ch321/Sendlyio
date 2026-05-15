@@ -81,7 +81,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
           <Link to="/" className="mb-8 flex items-center justify-center gap-2">
-            <img src={logoUrl} alt="Sendlyio" className="h-9 w-auto" />
+            <img src={logoUrl} alt="Sendlyio" className="h-14 w-auto" />
             <span className="text-lg font-extrabold tracking-tight">Sendlyio</span>
           </Link>
           <div className="glass-strong rounded-2xl p-8">

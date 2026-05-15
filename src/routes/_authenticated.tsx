@@ -82,7 +82,7 @@ function AuthLayout() {
         <Sidebar collapsible="icon">
           <SidebarHeader>
             <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1 overflow-hidden">
-              <img src={logoUrl} alt="Sendlyio" className="h-8 w-8 shrink-0 object-contain" />
+              <img src={logoUrl} alt="Sendlyio" className="h-11 w-11 shrink-0 object-contain" />
               <span className="text-base font-extrabold tracking-tight truncate group-data-[collapsible=icon]:hidden">Sendlyio</span>
             </Link>
           </SidebarHeader>
