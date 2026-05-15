@@ -6,9 +6,47 @@ export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
+      { title: "Sendlyio — AI cold email that actually replies" },
+      { name: "description", content: "Sendlyio is the AI-native cold outreach platform. Connect unlimited inboxes, generate hyper-personalized sequences, and book meetings on autopilot." },
+      { property: "og:title", content: "Sendlyio — AI cold email that actually replies" },
+      { property: "og:description", content: "Connect unlimited inboxes, generate AI-personalized sequences, and book meetings on autopilot — without burning your domains." },
       { property: "og:url", content: "https://sendly-ai-spark.lovable.app/" },
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Sendlyio" },
     ],
     links: [{ rel: "canonical", href: "https://sendly-ai-spark.lovable.app/" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "Sendlyio",
+          url: "https://sendly-ai-spark.lovable.app/",
+          description: "AI-native cold outreach platform for sending hyper-personalized email campaigns at scale.",
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "Sendlyio",
+          url: "https://sendly-ai-spark.lovable.app/",
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "Sendlyio",
+          applicationCategory: "Cold Email Outreach",
+          operatingSystem: "Web",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        }),
+      },
+    ],
   }),
 });
 
