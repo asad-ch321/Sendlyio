@@ -89,13 +89,26 @@ function SettingsPage() {
   };
 
   const updatePassword = async () => {
-    if (newPassword.length < 8) return toast.error("Password must be at least 8 characters");
+    if (!user?.email) return toast.error("Not signed in");
+    if (!currentPassword) return toast.error("Enter your current password");
+    if (newPassword.length < 8) return toast.error("New password must be at least 8 characters");
     if (newPassword !== confirmPassword) return toast.error("Passwords do not match");
+    if (newPassword === currentPassword) return toast.error("New password must be different from current");
     setPwSaving(true);
+    // Re-authenticate with current password
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    if (signInError) {
+      setPwSaving(false);
+      return toast.error("Current password is incorrect");
+    }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setPwSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Password updated");
+    setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
   };
