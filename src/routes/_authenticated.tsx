@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
 import { isAllowedEmail, COMING_SOON_MESSAGE } from "@/lib/signup-allowlist";
+import { enforceSignupAllowlist } from "@/lib/allowlist.functions";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
@@ -45,7 +46,14 @@ function AuthLayout() {
     }
     if (!isAllowedEmail(user.email)) {
       toast.error(COMING_SOON_MESSAGE);
-      supabase.auth.signOut().finally(() => router.navigate({ to: "/" }));
+      // Server-side enforcement: deletes the auth user via admin client so
+      // the account doesn't persist even if signup/oauth was used to bypass
+      // the client-side allowlist check.
+      enforceSignupAllowlist()
+        .catch((err) => console.error("Allowlist enforcement failed", err))
+        .finally(() => {
+          supabase.auth.signOut().finally(() => router.navigate({ to: "/" }));
+        });
     }
   }, [user, loading, router]);
 
