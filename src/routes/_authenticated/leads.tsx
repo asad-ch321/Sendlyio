@@ -567,7 +567,8 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
       inserted += chunk.length;
     }
     setImporting(false);
-    toast.success(`Imported ${inserted} leads`);
+    const skipped = preview.length - valid.length;
+    toast.success(`Imported ${inserted} leads${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
     setOpen(false);
     setPreview([]);
     setExtraColumns([]);
