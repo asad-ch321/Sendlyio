@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setCookie, getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
+import { setCookie } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { signState } from "@/lib/oauth-crypto.server";
+import { getGoogleOAuthRedirectUri } from "@/lib/oauth-origin.server";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
@@ -16,11 +17,8 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
     const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
     if (!clientId) throw new Error("Google OAuth not configured");
 
-    const host = getRequestHost({ xForwardedHost: true });
-    const proto = host.includes("localhost")
-      ? "http"
-      : getRequestProtocol({ xForwardedProto: true }) || "https";
-    const redirectUri = `${proto}://${host}/api/oauth/google/callback`;
+    const redirectUri = getGoogleOAuthRedirectUri();
+    const proto = redirectUri.startsWith("http://") ? "http" : "https";
 
     const state = signState(context.userId);
     setCookie("g_oauth_state", state, {
