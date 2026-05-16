@@ -1,11 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getCookie, deleteCookie, getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
+import { getCookie, deleteCookie } from "@tanstack/react-start/server";
 import { verifyState } from "@/lib/oauth-crypto.server";
 import { encryptToken } from "@/lib/oauth-crypto.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getGoogleOAuthRedirectUri } from "@/lib/oauth-origin.server";
 
 function redirect(to: string) {
   return new Response(null, { status: 302, headers: { Location: to } });
+}
+
+function redirectToInbox(returnOrigin: string | undefined, params: string) {
+  return redirect(`${returnOrigin ?? ""}/inboxes?${params}`);
 }
 
 export const Route = createFileRoute("/api/oauth/google/callback")({
@@ -21,23 +26,19 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
         if (!code || !state) return redirect("/inboxes?oauth_error=missing_params");
 
         const cookieState = getCookie("g_oauth_state");
-        if (!cookieState || cookieState !== state) {
+        if (cookieState && cookieState !== state) {
           return redirect("/inboxes?oauth_error=state_mismatch");
         }
-        deleteCookie("g_oauth_state", { path: "/" });
+        if (cookieState) deleteCookie("g_oauth_state", { path: "/" });
 
         const verified = verifyState(state);
         if (!verified) return redirect("/inboxes?oauth_error=invalid_state");
 
         const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
         const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
-        if (!clientId || !clientSecret) return redirect("/inboxes?oauth_error=not_configured");
+        if (!clientId || !clientSecret) return redirectToInbox(verified.returnOrigin, "oauth_error=not_configured");
 
-        const host = getRequestHost({ xForwardedHost: true });
-        const proto = host.includes("localhost")
-          ? "http"
-          : getRequestProtocol({ xForwardedProto: true }) || "https";
-        const redirectUri = `${proto}://${host}/api/oauth/google/callback`;
+        const redirectUri = getGoogleOAuthRedirectUri();
 
         // Exchange code for tokens
         const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
@@ -54,7 +55,7 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
         if (!tokenRes.ok) {
           const t = await tokenRes.text();
           console.error("Google token exchange failed:", t);
-          return redirect("/inboxes?oauth_error=token_exchange");
+          return redirectToInbox(verified.returnOrigin, "oauth_error=token_exchange");
         }
         const tokens = (await tokenRes.json()) as {
           access_token: string;
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
         const uiRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
           headers: { Authorization: `Bearer ${tokens.access_token}` },
         });
-        if (!uiRes.ok) return redirect("/inboxes?oauth_error=userinfo");
+        if (!uiRes.ok) return redirectToInbox(verified.returnOrigin, "oauth_error=userinfo");
         const userinfo = (await uiRes.json()) as { email: string; name?: string };
 
         const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
@@ -109,11 +110,11 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
           });
           if (insErr) {
             console.error("Failed to save inbox:", insErr);
-            return redirect("/inboxes?oauth_error=db_save");
+            return redirectToInbox(verified.returnOrigin, "oauth_error=db_save");
           }
         }
 
-        return redirect("/inboxes?connected=gmail");
+        return redirectToInbox(verified.returnOrigin, "connected=gmail");
       },
     },
   },
