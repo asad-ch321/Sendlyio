@@ -1,27 +1,28 @@
-## Forgot Password Flow
+## Roadmap simplify karna
 
-Add a complete forgot-password / reset-password experience to the existing auth system.
+**Public roadmap page (`/roadmap`)** me changes:
 
-### What will be built
+1. **Shipped tab hata do** — sirf 2 tabs rahenge:
+   - **Planned** (users vote kar sakte hain)
+   - **In Progress** (users vote kar sakte hain)
 
-1. **"Forgot password?" link on login page**
-   - Add a link below the password field on `/login` that navigates to `/forgot-password`.
+2. **Voting enable on In Progress** — abhi sirf Planned items pe vote hota hai (shipped pe disabled tha). Ab dono tabs pe vote enabled hoga.
 
-2. **`/forgot-password` page**
-   - Reuses the existing `AuthShell` layout.
-   - Shows an email input field.
-   - Calls `supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/reset-password' })`.
-   - Shows a success message after sending the link.
+3. **Shipped items list se filter out** — agar koi item shipped status me hai, woh public roadmap pe show hi nahi hoga.
 
-3. **`/reset-password` page**
-   - Public route (not behind auth middleware).
-   - On mount, checks the URL hash for `type=recovery` (Supabase password-recovery flow).
-   - Shows a form with "New password" + "Confirm password" fields.
-   - Calls `supabase.auth.updateUser({ password })` to set the new password.
-   - On success, redirects the user to `/login` with a toast confirmation.
+4. **Default tab** "Planned" hi rahega.
 
-### Technical details
-- Two new route files: `src/routes/forgot-password.tsx` and `src/routes/reset-password.tsx`.
-- Both reuse the existing `AuthShell` component exported from `login.tsx` to keep styling consistent.
-- No database changes required — Supabase Auth handles the email delivery and token verification.
-- Uses existing UI components (`Input`, `Button`, `Label`) and `sonner` toast notifications.
+### Admin page pe kya hoga?
+
+`/admin/roadmap` page pe **Shipped status option rakhna hai ya nahi?**
+
+- **Option A:** Admin pe "Shipped" option rehne do (taake admin item ko shipped mark karke public se hide kar de — soft archive ki tarah).
+- **Option B:** Admin se bhi Shipped hata do, sirf Planned/In Progress — shipped items ke liye admin direct delete kare.
+
+Mera suggestion: **Option A** — kyunki shipped items ka record rehna chahiye database me (kab build hua, kitne votes the), bas public se hidden.
+
+### Files affected
+- `src/routes/_authenticated/roadmap.tsx` — Shipped tab remove, items filter, vote button shipped check hatao
+- `src/routes/_authenticated/admin.roadmap.tsx` — Option A me koi change nahi; Option B me Shipped option hatao
+
+Confirm karo Option A ya B, phir implement kar deta hoon.
