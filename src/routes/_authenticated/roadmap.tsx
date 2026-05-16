@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronUp, Loader2, Sparkles, Rocket, CheckCircle2 } from "lucide-react";
+import { ChevronUp, Loader2, Sparkles, Rocket } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/roadmap")({
@@ -27,7 +27,6 @@ type Item = {
 const STATUS_META = {
   planned: { label: "Planned", icon: Sparkles, cls: "bg-muted-foreground/10 text-muted-foreground border-border" },
   in_progress: { label: "In Progress", icon: Rocket, cls: "bg-primary/15 text-primary border-primary/30" },
-  shipped: { label: "Shipped", icon: CheckCircle2, cls: "bg-success/15 text-success border-success/30" },
 } as const;
 
 function RoadmapPage() {
@@ -44,7 +43,7 @@ function RoadmapPage() {
       supabase.from("roadmap_votes").select("roadmap_item_id"),
     ]);
     if (itemsErr) { toast.error(itemsErr.message); return; }
-    setItems((itemsData ?? []) as Item[]);
+    setItems(((itemsData ?? []) as Item[]).filter((i) => i.status !== "shipped"));
     setMyVotes(new Set((votesData ?? []).map((v: any) => v.roadmap_item_id)));
     setLoading(false);
   };
@@ -116,12 +115,11 @@ function RoadmapPage() {
         </Card>
       ) : (
         <Tabs defaultValue="planned" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="planned">Planned ({grouped("planned").length})</TabsTrigger>
             <TabsTrigger value="in_progress">In Progress ({grouped("in_progress").length})</TabsTrigger>
-            <TabsTrigger value="shipped">Shipped ({grouped("shipped").length})</TabsTrigger>
           </TabsList>
-          {(["planned", "in_progress", "shipped"] as const).map((s) => (
+          {(["planned", "in_progress"] as const).map((s) => (
             <TabsContent key={s} value={s} className="mt-4 space-y-3">
               {grouped(s).length === 0 ? (
                 <p className="text-center text-sm text-muted-foreground py-8">Nothing here yet.</p>
@@ -135,10 +133,10 @@ function RoadmapPage() {
                       <CardContent className="flex gap-4 p-4">
                         <button
                           onClick={() => toggleVote(item)}
-                          disabled={busy === item.id || item.status === "shipped"}
+                          disabled={busy === item.id}
                           className={`flex flex-col items-center justify-center min-w-[60px] rounded-lg border px-3 py-2 transition-all ${
                             voted ? "bg-primary/15 border-primary text-primary" : "bg-card border-border hover:border-primary/40"
-                          } ${item.status === "shipped" ? "opacity-60 cursor-not-allowed" : ""}`}
+                          }`}
                           aria-label={voted ? "Remove vote" : "Upvote"}
                         >
                           <ChevronUp className={`size-5 ${voted ? "" : "text-muted-foreground"}`} />
