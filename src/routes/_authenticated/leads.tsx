@@ -513,7 +513,7 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
     let rows: Record<string, string>[] = [];
     try {
       if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-        rows = parseXlsx(await file.arrayBuffer());
+        rows = await parseXlsx(await file.arrayBuffer());
       } else {
         rows = parseCsv(await file.text());
       }
