@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getCookie, deleteCookie, getRequestHost } from "@tanstack/react-start/server";
+import { getCookie, deleteCookie, getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
 import { verifyState } from "@/lib/oauth-crypto.server";
 import { encryptToken } from "@/lib/oauth-crypto.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -33,8 +33,10 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
         const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
         if (!clientId || !clientSecret) return redirect("/inboxes?oauth_error=not_configured");
 
-        const host = getRequestHost();
-        const proto = host.includes("localhost") ? "http" : "https";
+        const host = getRequestHost({ xForwardedHost: true });
+        const proto = host.includes("localhost")
+          ? "http"
+          : getRequestProtocol({ xForwardedProto: true }) || "https";
         const redirectUri = `${proto}://${host}/api/oauth/google/callback`;
 
         // Exchange code for tokens
