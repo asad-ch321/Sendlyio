@@ -126,7 +126,7 @@ function RoadmapPage() {
               ) : (
                 grouped(s).map((item) => {
                   const voted = myVotes.has(item.id);
-                  const meta = STATUS_META[item.status];
+                  const meta = STATUS_META[item.status as "planned" | "in_progress"];
                   const StatusIcon = meta.icon;
                   return (
                     <Card key={item.id} className="transition-all hover:border-primary/40">
