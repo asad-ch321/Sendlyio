@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Upload, Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, X } from "lucide-react";
 import { z } from "zod";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const normalizeUrl = (v: string): string => {
@@ -461,19 +461,42 @@ function parseCsv(text: string): Record<string, string>[] {
   });
 }
 
-function parseXlsx(buffer: ArrayBuffer): Record<string, string>[] {
-  const wb = XLSX.read(buffer, { type: "array" });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  if (!sheet) return [];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false });
-  return rows.map((r) => {
-    const obj: Record<string, string> = {};
-    for (const k of Object.keys(r)) {
-      const key = k.toLowerCase().replace(/^\ufeff/, "").trim().replace(/\s+/g, "_");
-      obj[key] = String(r[k] ?? "").trim();
-    }
-    return obj;
+async function parseXlsx(buffer: ArrayBuffer): Promise<Record<string, string>[]> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const ws = wb.worksheets[0];
+  if (!ws) return [];
+  const headerRow = ws.getRow(1);
+  const headers: string[] = [];
+  headerRow.eachCell({ includeEmpty: true }, (cell, col) => {
+    headers[col - 1] = String(cell.value ?? "").toLowerCase().replace(/^\ufeff/, "").trim().replace(/\s+/g, "_");
   });
+  const out: Record<string, string>[] = [];
+  const cellToString = (v: unknown): string => {
+    if (v == null) return "";
+    if (typeof v === "object") {
+      const o = v as { text?: string; result?: unknown; richText?: { text: string }[]; hyperlink?: string };
+      if (Array.isArray(o.richText)) return o.richText.map((r) => r.text).join("");
+      if (o.text) return o.text;
+      if (o.result != null) return String(o.result);
+      if (o.hyperlink) return o.hyperlink;
+      if (v instanceof Date) return v.toISOString();
+    }
+    return String(v);
+  };
+  for (let i = 2; i <= ws.rowCount; i++) {
+    const row = ws.getRow(i);
+    const obj: Record<string, string> = {};
+    let hasAny = false;
+    headers.forEach((h, idx) => {
+      if (!h) return;
+      const val = cellToString(row.getCell(idx + 1).value).trim();
+      obj[h] = val;
+      if (val) hasAny = true;
+    });
+    if (hasAny) out.push(obj);
+  }
+  return out;
 }
 
 function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: () => void }) {
@@ -490,7 +513,7 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
     let rows: Record<string, string>[] = [];
     try {
       if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-        rows = parseXlsx(await file.arrayBuffer());
+        rows = await parseXlsx(await file.arrayBuffer());
       } else {
         rows = parseCsv(await file.text());
       }
