@@ -20,3 +20,12 @@ export function getGoogleOAuthRedirectUri() {
 
   return `${proto}://${host}/api/oauth/google/callback`;
 }
+
+export function getCurrentRequestOrigin() {
+  const host = getRequestHost({ xForwardedHost: true });
+  const proto = host.includes("localhost")
+    ? "http"
+    : getRequestProtocol({ xForwardedProto: true }) || "https";
+
+  return `${proto}://${host}`;
+}

@@ -29,15 +29,30 @@ export function decryptToken(payload: string): string {
   return pt.toString("utf8");
 }
 
-export function signState(userId: string): string {
-  const nonce = randomBytes(16).toString("base64url");
-  const payload = `${userId}.${nonce}`;
+export function signState(userId: string, returnOrigin?: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({ userId, nonce: randomBytes(16).toString("base64url"), returnOrigin }),
+    "utf8"
+  ).toString("base64url");
   const sig = createHmac("sha256", getHmacKey()).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
-export function verifyState(state: string): { userId: string } | null {
+export function verifyState(state: string): { userId: string; returnOrigin?: string } | null {
   const parts = state.split(".");
+  if (parts.length === 2) {
+    const [payload, sig] = parts;
+    const expected = createHmac("sha256", getHmacKey()).update(payload).digest("base64url");
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      userId?: string;
+      returnOrigin?: string;
+    };
+    return decoded.userId ? { userId: decoded.userId, returnOrigin: decoded.returnOrigin } : null;
+  }
+
   if (parts.length !== 3) return null;
   const [userId, nonce, sig] = parts;
   const expected = createHmac("sha256", getHmacKey()).update(`${userId}.${nonce}`).digest("base64url");

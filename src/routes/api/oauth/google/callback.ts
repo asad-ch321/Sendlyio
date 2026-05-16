@@ -9,6 +9,10 @@ function redirect(to: string) {
   return new Response(null, { status: 302, headers: { Location: to } });
 }
 
+function redirectToInbox(returnOrigin: string | undefined, params: string) {
+  return redirect(`${returnOrigin ?? ""}/inboxes?${params}`);
+}
+
 export const Route = createFileRoute("/api/oauth/google/callback")({
   server: {
     handlers: {
@@ -32,7 +36,7 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
 
         const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
         const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
-        if (!clientId || !clientSecret) return redirect("/inboxes?oauth_error=not_configured");
+        if (!clientId || !clientSecret) return redirectToInbox(verified.returnOrigin, "oauth_error=not_configured");
 
         const redirectUri = getGoogleOAuthRedirectUri();
 
@@ -51,7 +55,7 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
         if (!tokenRes.ok) {
           const t = await tokenRes.text();
           console.error("Google token exchange failed:", t);
-          return redirect("/inboxes?oauth_error=token_exchange");
+          return redirectToInbox(verified.returnOrigin, "oauth_error=token_exchange");
         }
         const tokens = (await tokenRes.json()) as {
           access_token: string;
@@ -64,7 +68,7 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
         const uiRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
           headers: { Authorization: `Bearer ${tokens.access_token}` },
         });
-        if (!uiRes.ok) return redirect("/inboxes?oauth_error=userinfo");
+        if (!uiRes.ok) return redirectToInbox(verified.returnOrigin, "oauth_error=userinfo");
         const userinfo = (await uiRes.json()) as { email: string; name?: string };
 
         const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
@@ -106,11 +110,11 @@ export const Route = createFileRoute("/api/oauth/google/callback")({
           });
           if (insErr) {
             console.error("Failed to save inbox:", insErr);
-            return redirect("/inboxes?oauth_error=db_save");
+            return redirectToInbox(verified.returnOrigin, "oauth_error=db_save");
           }
         }
 
-        return redirect("/inboxes?connected=gmail");
+        return redirectToInbox(verified.returnOrigin, "connected=gmail");
       },
     },
   },

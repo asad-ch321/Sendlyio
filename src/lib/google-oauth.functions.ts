@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setCookie } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { signState } from "@/lib/oauth-crypto.server";
-import { getGoogleOAuthRedirectUri } from "@/lib/oauth-origin.server";
+import { getCurrentRequestOrigin, getGoogleOAuthRedirectUri } from "@/lib/oauth-origin.server";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
@@ -20,7 +20,7 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
     const redirectUri = getGoogleOAuthRedirectUri();
     const proto = redirectUri.startsWith("http://") ? "http" : "https";
 
-    const state = signState(context.userId);
+    const state = signState(context.userId, getCurrentRequestOrigin());
     setCookie("g_oauth_state", state, {
       httpOnly: true,
       secure: proto === "https",
