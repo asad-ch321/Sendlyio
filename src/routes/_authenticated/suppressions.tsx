@@ -28,7 +28,7 @@ function SuppressionsPage() {
 
   const add = useMutation({
     mutationFn: () => addFn({ data: { email, reason: "manual" } }),
-    onSuccess: () => { toast.success("Added to suppression list"); setEmail(""); qc.invalidateQueries({ queryKey: ["suppressions"] }); },
+    onSuccess: () => { toast.success("Contact excluded"); setEmail(""); qc.invalidateQueries({ queryKey: ["suppressions"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const remove = useMutation({
@@ -46,8 +46,8 @@ function SuppressionsPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Suppressions</h1>
-        <p className="mt-1 text-muted-foreground">Email addresses that will never receive your campaigns.</p>
+        <h1 className="text-3xl font-extrabold tracking-tight">Excluded Contacts</h1>
+        <p className="mt-1 text-muted-foreground">Email addresses that will never receive your campaigns. The reason badge shows why each contact was excluded.</p>
       </div>
 
       <Card className="mt-6 p-4">
@@ -70,7 +70,7 @@ function SuppressionsPage() {
         {!isLoading && (data?.length ?? 0) === 0 && (
           <Card className="p-12 text-center">
             <MailX className="mx-auto size-10 text-muted-foreground" />
-            <h3 className="mt-3 font-semibold">No suppressed emails yet</h3>
+            <h3 className="mt-3 font-semibold">No excluded contacts yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">Unsubscribes, bounces, and complaints will land here automatically.</p>
           </Card>
         )}

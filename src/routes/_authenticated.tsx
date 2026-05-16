@@ -22,7 +22,7 @@ const nav = [
   { title: "Replies", url: "/replies", icon: MessageSquare },
   { title: "Leads", url: "/leads", icon: Users },
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
-  { title: "Suppressions", url: "/suppressions", icon: MailX },
+  { title: "Excluded Contacts", url: "/suppressions", icon: MailX },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Settings", url: "/settings", icon: Settings },
   { title: "Roadmap", url: "/roadmap", icon: Map },
