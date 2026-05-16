@@ -1,64 +1,18 @@
-## Problem
+I found the root cause: the app is generating the Google OAuth URL with `redirect_uri=http://localhost:8080/api/oauth/google/callback` even though you clicked it from the Lovable preview/custom domain. Google then redirects to the wrong callback URL, so the app receives an incomplete callback and shows `missing_params`.
 
-"Connect Gmail" button calls `startGoogleOAuth` (in `src/lib/google-oauth.functions.ts`), which builds this URL and redirects you to Google:
+Plan:
 
-```
-https://accounts.google.com/o/oauth2/v2/auth
-  ?client_id=$GOOGLE_OAUTH_CLIENT_ID
-  &redirect_uri=https://<current-host>/api/oauth/google/callback
-  &scope=...gmail.send gmail.readonly...
-```
+1. Update the Gmail OAuth start function
+   - In `src/lib/google-oauth.functions.ts`, derive the redirect origin from forwarded/public request headers instead of the internal dev host.
+   - Expected redirect URI after fix: `https://<current-preview-or-domain>/api/oauth/google/callback`.
 
-Google shows a 404 / "Error 400: redirect_uri_mismatch" / "The OAuth client was not found" page in two cases:
+2. Update the Gmail OAuth callback route
+   - In `src/routes/api/oauth/google/callback.ts`, use the same public-origin logic when exchanging the Google code for tokens.
+   - This is required because Google checks that the token-exchange `redirect_uri` exactly matches the one used at the start.
 
-1. The `redirect_uri` is not in the **Authorized redirect URIs** list of the OAuth client.
-2. `GOOGLE_OAUTH_CLIENT_ID` is wrong / belongs to a deleted client.
+3. Improve the user-facing error
+   - Keep the current `missing_params` handling, but make the toast more helpful for OAuth callback problems instead of showing only the raw code.
 
-Because this flow needs Gmail scopes (`gmail.send`, `gmail.readonly`), it must keep using your own Google Cloud OAuth client — Lovable's managed Google sign-in only covers `email/profile` and can't replace this.
-
-## Fix
-
-### 1. Add redirect URIs in Google Cloud Console
-
-Google Cloud Console → APIs & Services → Credentials → your OAuth 2.0 Client ID (Web application) → **Authorized redirect URIs**, add all of these (one per environment you use):
-
-```
-https://sendlyio.com/api/oauth/google/callback
-https://www.sendlyio.com/api/oauth/google/callback
-https://sendly-ai-spark.lovable.app/api/oauth/google/callback
-https://id-preview--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app/api/oauth/google/callback
-http://localhost:3000/api/oauth/google/callback
-```
-
-Also under **Authorized JavaScript origins**, add the same hosts without the path.
-
-Save and wait ~1 min for Google to propagate.
-
-### 2. Verify OAuth consent screen
-
-Same project → OAuth consent screen:
-- App is **not deleted**, publishing status is **Testing** or **In production**.
-- If **Testing**, add the email you're signing in with to **Test users** (otherwise Google blocks with "access_denied" / a 403-style page).
-- Scopes include: `.../auth/userinfo.email`, `.../auth/userinfo.profile`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/gmail.readonly`.
-
-### 3. Verify the secrets match
-
-In Lovable Cloud → Secrets, confirm:
-- `GOOGLE_OAUTH_CLIENT_ID` = the **Client ID** shown for that OAuth client (ends in `.apps.googleusercontent.com`).
-- `GOOGLE_OAUTH_CLIENT_SECRET` = the matching secret from the same client.
-
-If the client was recreated, the old ID/secret will give "The OAuth client was not found" — re-paste the current values.
-
-### 4. Retry
-
-Open `/inboxes`, click **Connect Gmail**. You should now land on Google's account chooser, grant scopes, and get redirected back to `/inboxes?connected=gmail`.
-
----
-
-## What I will NOT do in code
-
-The OAuth flow itself is correct — the failure is purely Google-side configuration (redirect URI allowlist / client ID). No code changes are needed unless, after the steps above, the callback hits `/api/oauth/google/callback` and fails there — in which case I'd inspect server logs and adjust.
-
-## Tell me when ready
-
-Reply once you've added the redirect URIs (and confirmed the client ID matches), and I'll verify the flow end-to-end and check server logs if anything still errors.
+4. Verify
+   - Confirm the generated Google OAuth URL no longer contains `localhost:8080`.
+   - You may still need to add the final callback URLs in Google Cloud Console, but this code fix removes the current wrong localhost redirect.

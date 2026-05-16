@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setCookie, getRequestHost } from "@tanstack/react-start/server";
+import { setCookie, getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { signState } from "@/lib/oauth-crypto.server";
 
@@ -16,8 +16,10 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
     const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
     if (!clientId) throw new Error("Google OAuth not configured");
 
-    const host = getRequestHost();
-    const proto = host.includes("localhost") ? "http" : "https";
+    const host = getRequestHost({ xForwardedHost: true });
+    const proto = host.includes("localhost")
+      ? "http"
+      : getRequestProtocol({ xForwardedProto: true }) || "https";
     const redirectUri = `${proto}://${host}/api/oauth/google/callback`;
 
     const state = signState(context.userId);
