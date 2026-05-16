@@ -1,52 +1,64 @@
-# Gmail OAuth — User Inbox Connection
+## Problem
 
-Users apne Gmail accounts connect kar sakenge taake unke behalf se cold emails bhejne aur replies read karne ka access mil jaye.
+"Connect Gmail" button calls `startGoogleOAuth` (in `src/lib/google-oauth.functions.ts`), which builds this URL and redirects you to Google:
 
-## Kya banega
+```
+https://accounts.google.com/o/oauth2/v2/auth
+  ?client_id=$GOOGLE_OAUTH_CLIENT_ID
+  &redirect_uri=https://<current-host>/api/oauth/google/callback
+  &scope=...gmail.send gmail.readonly...
+```
 
-### 1. OAuth flow (3 endpoints)
-- **`/api/oauth/google/start`** — User ko Google consent screen pe bhejta hai (state token + scopes ke saath)
-- **`/api/oauth/google/callback`** — Google se code receive karta hai, access + refresh token exchange karta hai, DB mein save karta hai
-- **Disconnect** server function — token revoke + DB row delete
+Google shows a 404 / "Error 400: redirect_uri_mismatch" / "The OAuth client was not found" page in two cases:
 
-### 2. Database changes
-`inboxes` table mein columns add honge (agar already nahi hain):
-- `provider` (`gmail` | `outlook` | `smtp`)
-- `oauth_access_token` (encrypted)
-- `oauth_refresh_token` (encrypted)
-- `oauth_expires_at` (timestamp)
-- `oauth_scope` (text)
-- `email_address` (Gmail se fetch hoke)
+1. The `redirect_uri` is not in the **Authorized redirect URIs** list of the OAuth client.
+2. `GOOGLE_OAUTH_CLIENT_ID` is wrong / belongs to a deleted client.
 
-RLS: sirf owner read/write kar sake.
+Because this flow needs Gmail scopes (`gmail.send`, `gmail.readonly`), it must keep using your own Google Cloud OAuth client — Lovable's managed Google sign-in only covers `email/profile` and can't replace this.
 
-### 3. Token refresh helper
-Server-side helper jo expired access token automatically refresh kare using refresh token — har Gmail API call se pehle check.
+## Fix
 
-### 4. UI updates (`/inboxes` page)
-- "Connect Gmail" button → `/api/oauth/google/start` pe redirect
-- Connected inbox card → email address, status (active/expired), disconnect button
-- Success/error toast callback ke baad
+### 1. Add redirect URIs in Google Cloud Console
 
-### 5. Test endpoint
-Ek simple server function jo connected inbox se profile fetch kare (`gmail.users.getProfile`) — verify karne ke liye ki connection working hai.
+Google Cloud Console → APIs & Services → Credentials → your OAuth 2.0 Client ID (Web application) → **Authorized redirect URIs**, add all of these (one per environment you use):
 
-## Technical notes (developer-facing)
+```
+https://sendlyio.com/api/oauth/google/callback
+https://www.sendlyio.com/api/oauth/google/callback
+https://sendly-ai-spark.lovable.app/api/oauth/google/callback
+https://id-preview--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app/api/oauth/google/callback
+http://localhost:3000/api/oauth/google/callback
+```
 
-- **Scopes requested**: `userinfo.email`, `userinfo.profile`, `gmail.send`, `gmail.readonly`
-- **State parameter**: Random nonce + user ID, stored in HTTP-only cookie, validated on callback (CSRF protection)
-- **Token encryption**: Use `crypto` module with a key derived from a new `OAUTH_TOKEN_ENCRYPTION_KEY` secret (will be added if needed)
-- **Server routes**: `src/routes/api/oauth/google/start.ts` and `callback.ts` (TanStack server routes, not edge functions)
-- **Refresh logic**: Helper in `src/lib/gmail.server.ts`, called by any server fn before Gmail API request
-- **Send email**: New server fn `sendCampaignEmail` will use `messages.send` with base64url RFC2822 message
+Also under **Authorized JavaScript origins**, add the same hosts without the path.
 
-## Out of scope (later phase)
+Save and wait ~1 min for Google to propagate.
 
-- Actually sending campaign emails (just connection setup for now)
-- Reply detection / IMAP polling
-- Microsoft/Outlook OAuth (separate phase)
-- Production Google verification submission
+### 2. Verify OAuth consent screen
 
-## Confirm before I build
+Same project → OAuth consent screen:
+- App is **not deleted**, publishing status is **Testing** or **In production**.
+- If **Testing**, add the email you're signing in with to **Test users** (otherwise Google blocks with "access_denied" / a 403-style page).
+- Scopes include: `.../auth/userinfo.email`, `.../auth/userinfo.profile`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/gmail.readonly`.
 
-Kya aap ready ho ki main ye sab implement karun? Ek baar "haan" bolo to main step-by-step build start karunga.
+### 3. Verify the secrets match
+
+In Lovable Cloud → Secrets, confirm:
+- `GOOGLE_OAUTH_CLIENT_ID` = the **Client ID** shown for that OAuth client (ends in `.apps.googleusercontent.com`).
+- `GOOGLE_OAUTH_CLIENT_SECRET` = the matching secret from the same client.
+
+If the client was recreated, the old ID/secret will give "The OAuth client was not found" — re-paste the current values.
+
+### 4. Retry
+
+Open `/inboxes`, click **Connect Gmail**. You should now land on Google's account chooser, grant scopes, and get redirected back to `/inboxes?connected=gmail`.
+
+---
+
+## What I will NOT do in code
+
+The OAuth flow itself is correct — the failure is purely Google-side configuration (redirect URI allowlist / client ID). No code changes are needed unless, after the steps above, the callback hits `/api/oauth/google/callback` and fails there — in which case I'd inspect server logs and adjust.
+
+## Tell me when ready
+
+Reply once you've added the redirect URIs (and confirmed the client ID matches), and I'll verify the flow end-to-end and check server logs if anything still errors.
