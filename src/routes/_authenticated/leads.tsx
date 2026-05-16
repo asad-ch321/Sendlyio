@@ -580,22 +580,22 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline"><Upload className="mr-2 size-4" />Import CSV</Button>
+        <Button variant="outline"><Upload className="mr-2 size-4" />Import</Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Import leads from CSV</DialogTitle>
+          <DialogTitle>Import leads</DialogTitle>
           <DialogDescription>
-            Required: <code className="rounded bg-muted px-1">email</code>. Recognized: first_name, last_name, company, title, website, linkedin. Any other column becomes a custom field.
+            Upload a <code className="rounded bg-muted px-1">.csv</code> or <code className="rounded bg-muted px-1">.xlsx</code> file. Required column: <code className="rounded bg-muted px-1">email</code>. Recognized: first_name, last_name, company, title, website, linkedin. Other columns become custom fields.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>CSV file</Label>
+            <Label>File (CSV or Excel)</Label>
             <Input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
             />
           </div>
