@@ -1,18 +1,27 @@
-I found the root cause: the app is generating the Google OAuth URL with `redirect_uri=http://localhost:8080/api/oauth/google/callback` even though you clicked it from the Lovable preview/custom domain. Google then redirects to the wrong callback URL, so the app receives an incomplete callback and shows `missing_params`.
+## Forgot Password Flow
 
-Plan:
+Add a complete forgot-password / reset-password experience to the existing auth system.
 
-1. Update the Gmail OAuth start function
-   - In `src/lib/google-oauth.functions.ts`, derive the redirect origin from forwarded/public request headers instead of the internal dev host.
-   - Expected redirect URI after fix: `https://<current-preview-or-domain>/api/oauth/google/callback`.
+### What will be built
 
-2. Update the Gmail OAuth callback route
-   - In `src/routes/api/oauth/google/callback.ts`, use the same public-origin logic when exchanging the Google code for tokens.
-   - This is required because Google checks that the token-exchange `redirect_uri` exactly matches the one used at the start.
+1. **"Forgot password?" link on login page**
+   - Add a link below the password field on `/login` that navigates to `/forgot-password`.
 
-3. Improve the user-facing error
-   - Keep the current `missing_params` handling, but make the toast more helpful for OAuth callback problems instead of showing only the raw code.
+2. **`/forgot-password` page**
+   - Reuses the existing `AuthShell` layout.
+   - Shows an email input field.
+   - Calls `supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/reset-password' })`.
+   - Shows a success message after sending the link.
 
-4. Verify
-   - Confirm the generated Google OAuth URL no longer contains `localhost:8080`.
-   - You may still need to add the final callback URLs in Google Cloud Console, but this code fix removes the current wrong localhost redirect.
+3. **`/reset-password` page**
+   - Public route (not behind auth middleware).
+   - On mount, checks the URL hash for `type=recovery` (Supabase password-recovery flow).
+   - Shows a form with "New password" + "Confirm password" fields.
+   - Calls `supabase.auth.updateUser({ password })` to set the new password.
+   - On success, redirects the user to `/login` with a toast confirmation.
+
+### Technical details
+- Two new route files: `src/routes/forgot-password.tsx` and `src/routes/reset-password.tsx`.
+- Both reuse the existing `AuthShell` component exported from `login.tsx` to keep styling consistent.
+- No database changes required — Supabase Auth handles the email delivery and token verification.
+- Uses existing UI components (`Input`, `Button`, `Label`) and `sonner` toast notifications.
