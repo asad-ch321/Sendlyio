@@ -1,24 +1,15 @@
 import { getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
 
-const LOVABLE_PREVIEW_PROXY_SUFFIX = ".lovableproject.com";
-
-function getPublicOAuthHost(host: string) {
-  if (host.endsWith(LOVABLE_PREVIEW_PROXY_SUFFIX)) {
-    const projectId = host.slice(0, -LOVABLE_PREVIEW_PROXY_SUFFIX.length);
-    return `id-preview--${projectId}.lovable.app`;
-  }
-
-  return host;
-}
+const STABLE_OAUTH_ORIGIN = "https://sendly-ai-spark.lovable.app";
 
 export function getGoogleOAuthRedirectUri() {
   const requestHost = getRequestHost({ xForwardedHost: true });
-  const host = getPublicOAuthHost(requestHost);
-  const proto = host.includes("localhost")
-    ? "http"
-    : getRequestProtocol({ xForwardedProto: true }) || "https";
+  if (requestHost.includes("localhost")) {
+    const proto = getRequestProtocol({ xForwardedProto: true }) || "http";
+    return `${proto}://${requestHost}/api/oauth/google/callback`;
+  }
 
-  return `${proto}://${host}/api/oauth/google/callback`;
+  return `${STABLE_OAUTH_ORIGIN}/api/oauth/google/callback`;
 }
 
 export function getCurrentRequestOrigin() {
