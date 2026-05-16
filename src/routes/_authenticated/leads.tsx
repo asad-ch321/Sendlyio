@@ -486,10 +486,28 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
 
   const onFile = async (file: File) => {
     if (file.size > 5 * 1024 * 1024) return toast.error("Max file size 5MB");
-    const text = await file.text();
-    const rows = parseCsv(text);
-    if (rows.length === 0) return toast.error("Empty CSV");
-    if (!rows[0].email) return toast.error("CSV must have an 'email' column");
+    const name = file.name.toLowerCase();
+    let rows: Record<string, string>[] = [];
+    try {
+      if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+        rows = parseXlsx(await file.arrayBuffer());
+      } else {
+        rows = parseCsv(await file.text());
+      }
+    } catch (e) {
+      return toast.error(`Could not read file: ${(e as Error).message}`);
+    }
+    if (rows.length === 0) return toast.error("File is empty");
+    const headerKeys = Object.keys(rows[0]);
+    // accept common header variants for email
+    const emailKey = headerKeys.find((k) => ["email", "email_address", "e-mail", "emailaddress"].includes(k));
+    if (!emailKey) {
+      return toast.error(`No 'email' column found. Headers: ${headerKeys.slice(0, 6).join(", ")}`);
+    }
+    // normalize: always expose as 'email'
+    if (emailKey !== "email") {
+      rows = rows.map((r) => ({ ...r, email: r[emailKey] }));
+    }
     setPreview(rows.slice(0, 1000));
     const extras = Object.keys(rows[0]).filter((k) => !RESERVED.has(k));
     setExtraColumns(extras);
@@ -501,31 +519,28 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
     setImporting(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) { setImporting(false); return; }
+    let skippedNoEmail = 0;
+    let skippedBadEmail = 0;
     const valid = preview
       .map((r) => {
-        const parsed = leadSchema.safeParse({
-          email: r.email,
-          first_name: r.first_name ?? r.firstname ?? "",
-          last_name: r.last_name ?? r.lastname ?? "",
-          company: r.company ?? "",
-          title: r.title ?? "",
-          website: r.website ?? r.url ?? "",
-          linkedin: r.linkedin ?? "",
-        });
-        if (!parsed.success) return null;
+        const email = (r.email ?? "").trim().toLowerCase();
+        if (!email) { skippedNoEmail++; return null; }
+        if (!EMAIL_RE.test(email) || email.length > 255) { skippedBadEmail++; return null; }
         const custom: Record<string, string> = {};
         for (const k of extraColumns) {
           if (r[k]) custom[k] = r[k];
         }
+        const firstName = (r.first_name ?? r.firstname ?? "").trim().slice(0, 100);
+        const lastName = (r.last_name ?? r.lastname ?? "").trim().slice(0, 100);
         return {
           user_id: u.user!.id,
-          email: parsed.data.email,
-          first_name: parsed.data.first_name || null,
-          last_name: parsed.data.last_name || null,
-          company: parsed.data.company || null,
-          title: parsed.data.title || null,
-          website: parsed.data.website || null,
-          linkedin: parsed.data.linkedin || null,
+          email,
+          first_name: firstName || null,
+          last_name: lastName || null,
+          company: (r.company ?? "").trim().slice(0, 150) || null,
+          title: (r.title ?? "").trim().slice(0, 150) || null,
+          website: normalizeUrl(r.website ?? r.url ?? "") || null,
+          linkedin: normalizeUrl(r.linkedin ?? "") || null,
           custom_fields: custom,
           campaign_id: campaignId === "none" ? null : campaignId,
           status: "pending",
@@ -535,7 +550,12 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
 
     if (valid.length === 0) {
       setImporting(false);
-      return toast.error("No valid rows");
+      const parts: string[] = [];
+      if (skippedNoEmail) parts.push(`${skippedNoEmail} rows had empty email`);
+      if (skippedBadEmail) parts.push(`${skippedBadEmail} rows had invalid email`);
+      return toast.error(
+        parts.length ? `No valid rows · ${parts.join(", ")}` : "No valid rows · check your 'email' column"
+      );
     }
 
     const chunkSize = 200;
