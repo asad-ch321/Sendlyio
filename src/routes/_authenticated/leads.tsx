@@ -15,6 +15,15 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Upload, Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, X } from "lucide-react";
 import { z } from "zod";
+import * as XLSX from "xlsx";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const normalizeUrl = (v: string): string => {
+  const s = v.trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s.slice(0, 500);
+  return ("https://" + s).slice(0, 500);
+};
 
 type Lead = {
   id: string;
