@@ -46,11 +46,15 @@ export function verifyState(state: string): { userId: string; returnOrigin?: str
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
-      userId?: string;
-      returnOrigin?: string;
-    };
-    return decoded.userId ? { userId: decoded.userId, returnOrigin: decoded.returnOrigin } : null;
+    try {
+      const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+        userId?: string;
+        returnOrigin?: string;
+      };
+      return decoded.userId ? { userId: decoded.userId, returnOrigin: decoded.returnOrigin } : null;
+    } catch {
+      return null;
+    }
   }
 
   if (parts.length !== 3) return null;
