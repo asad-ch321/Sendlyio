@@ -422,6 +422,15 @@ function AddLeadDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: (
 }
 
 function parseCsv(text: string): Record<string, string>[] {
+  // strip UTF-8 BOM
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  // auto-detect delimiter (comma, semicolon, tab)
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const delim = firstLine.includes(";") && !firstLine.includes(",")
+    ? ";"
+    : firstLine.includes("\t") && !firstLine.includes(",")
+    ? "\t"
+    : ",";
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return [];
   const splitRow = (row: string): string[] => {
@@ -436,18 +445,33 @@ function parseCsv(text: string): Record<string, string>[] {
         else { cur += ch; }
       } else {
         if (ch === '"') inQ = true;
-        else if (ch === ",") { out.push(cur); cur = ""; }
+        else if (ch === delim) { out.push(cur); cur = ""; }
         else cur += ch;
       }
     }
     out.push(cur);
     return out.map((c) => c.trim());
   };
-  const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, "_"));
+  const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/^\ufeff/, "").replace(/\s+/g, "_"));
   return lines.slice(1).map((line) => {
     const cells = splitRow(line);
     const obj: Record<string, string> = {};
     headers.forEach((h, i) => { obj[h] = cells[i] ?? ""; });
+    return obj;
+  });
+}
+
+function parseXlsx(buffer: ArrayBuffer): Record<string, string>[] {
+  const wb = XLSX.read(buffer, { type: "array" });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) return [];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false });
+  return rows.map((r) => {
+    const obj: Record<string, string> = {};
+    for (const k of Object.keys(r)) {
+      const key = k.toLowerCase().replace(/^\ufeff/, "").trim().replace(/\s+/g, "_");
+      obj[key] = String(r[k] ?? "").trim();
+    }
     return obj;
   });
 }
