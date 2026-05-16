@@ -15,6 +15,15 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Upload, Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, X } from "lucide-react";
 import { z } from "zod";
+import * as XLSX from "xlsx";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const normalizeUrl = (v: string): string => {
+  const s = v.trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s.slice(0, 500);
+  return ("https://" + s).slice(0, 500);
+};
 
 type Lead = {
   id: string;
@@ -413,6 +422,15 @@ function AddLeadDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone: (
 }
 
 function parseCsv(text: string): Record<string, string>[] {
+  // strip UTF-8 BOM
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  // auto-detect delimiter (comma, semicolon, tab)
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const delim = firstLine.includes(";") && !firstLine.includes(",")
+    ? ";"
+    : firstLine.includes("\t") && !firstLine.includes(",")
+    ? "\t"
+    : ",";
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return [];
   const splitRow = (row: string): string[] => {
@@ -427,18 +445,33 @@ function parseCsv(text: string): Record<string, string>[] {
         else { cur += ch; }
       } else {
         if (ch === '"') inQ = true;
-        else if (ch === ",") { out.push(cur); cur = ""; }
+        else if (ch === delim) { out.push(cur); cur = ""; }
         else cur += ch;
       }
     }
     out.push(cur);
     return out.map((c) => c.trim());
   };
-  const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, "_"));
+  const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/^\ufeff/, "").replace(/\s+/g, "_"));
   return lines.slice(1).map((line) => {
     const cells = splitRow(line);
     const obj: Record<string, string> = {};
     headers.forEach((h, i) => { obj[h] = cells[i] ?? ""; });
+    return obj;
+  });
+}
+
+function parseXlsx(buffer: ArrayBuffer): Record<string, string>[] {
+  const wb = XLSX.read(buffer, { type: "array" });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) return [];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false });
+  return rows.map((r) => {
+    const obj: Record<string, string> = {};
+    for (const k of Object.keys(r)) {
+      const key = k.toLowerCase().replace(/^\ufeff/, "").trim().replace(/\s+/g, "_");
+      obj[key] = String(r[k] ?? "").trim();
+    }
     return obj;
   });
 }
@@ -453,10 +486,28 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
 
   const onFile = async (file: File) => {
     if (file.size > 5 * 1024 * 1024) return toast.error("Max file size 5MB");
-    const text = await file.text();
-    const rows = parseCsv(text);
-    if (rows.length === 0) return toast.error("Empty CSV");
-    if (!rows[0].email) return toast.error("CSV must have an 'email' column");
+    const name = file.name.toLowerCase();
+    let rows: Record<string, string>[] = [];
+    try {
+      if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+        rows = parseXlsx(await file.arrayBuffer());
+      } else {
+        rows = parseCsv(await file.text());
+      }
+    } catch (e) {
+      return toast.error(`Could not read file: ${(e as Error).message}`);
+    }
+    if (rows.length === 0) return toast.error("File is empty");
+    const headerKeys = Object.keys(rows[0]);
+    // accept common header variants for email
+    const emailKey = headerKeys.find((k) => ["email", "email_address", "e-mail", "emailaddress"].includes(k));
+    if (!emailKey) {
+      return toast.error(`No 'email' column found. Headers: ${headerKeys.slice(0, 6).join(", ")}`);
+    }
+    // normalize: always expose as 'email'
+    if (emailKey !== "email") {
+      rows = rows.map((r) => ({ ...r, email: r[emailKey] }));
+    }
     setPreview(rows.slice(0, 1000));
     const extras = Object.keys(rows[0]).filter((k) => !RESERVED.has(k));
     setExtraColumns(extras);
@@ -468,31 +519,28 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
     setImporting(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) { setImporting(false); return; }
+    let skippedNoEmail = 0;
+    let skippedBadEmail = 0;
     const valid = preview
       .map((r) => {
-        const parsed = leadSchema.safeParse({
-          email: r.email,
-          first_name: r.first_name ?? r.firstname ?? "",
-          last_name: r.last_name ?? r.lastname ?? "",
-          company: r.company ?? "",
-          title: r.title ?? "",
-          website: r.website ?? r.url ?? "",
-          linkedin: r.linkedin ?? "",
-        });
-        if (!parsed.success) return null;
+        const email = (r.email ?? "").trim().toLowerCase();
+        if (!email) { skippedNoEmail++; return null; }
+        if (!EMAIL_RE.test(email) || email.length > 255) { skippedBadEmail++; return null; }
         const custom: Record<string, string> = {};
         for (const k of extraColumns) {
           if (r[k]) custom[k] = r[k];
         }
+        const firstName = (r.first_name ?? r.firstname ?? "").trim().slice(0, 100);
+        const lastName = (r.last_name ?? r.lastname ?? "").trim().slice(0, 100);
         return {
           user_id: u.user!.id,
-          email: parsed.data.email,
-          first_name: parsed.data.first_name || null,
-          last_name: parsed.data.last_name || null,
-          company: parsed.data.company || null,
-          title: parsed.data.title || null,
-          website: parsed.data.website || null,
-          linkedin: parsed.data.linkedin || null,
+          email,
+          first_name: firstName || null,
+          last_name: lastName || null,
+          company: (r.company ?? "").trim().slice(0, 150) || null,
+          title: (r.title ?? "").trim().slice(0, 150) || null,
+          website: normalizeUrl(r.website ?? r.url ?? "") || null,
+          linkedin: normalizeUrl(r.linkedin ?? "") || null,
           custom_fields: custom,
           campaign_id: campaignId === "none" ? null : campaignId,
           status: "pending",
@@ -502,7 +550,12 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
 
     if (valid.length === 0) {
       setImporting(false);
-      return toast.error("No valid rows");
+      const parts: string[] = [];
+      if (skippedNoEmail) parts.push(`${skippedNoEmail} rows had empty email`);
+      if (skippedBadEmail) parts.push(`${skippedBadEmail} rows had invalid email`);
+      return toast.error(
+        parts.length ? `No valid rows · ${parts.join(", ")}` : "No valid rows · check your 'email' column"
+      );
     }
 
     const chunkSize = 200;
@@ -514,7 +567,8 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
       inserted += chunk.length;
     }
     setImporting(false);
-    toast.success(`Imported ${inserted} leads`);
+    const skipped = preview.length - valid.length;
+    toast.success(`Imported ${inserted} leads${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
     setOpen(false);
     setPreview([]);
     setExtraColumns([]);
@@ -526,22 +580,22 @@ function ImportCsvDialog({ campaigns, onDone }: { campaigns: Campaign[]; onDone:
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline"><Upload className="mr-2 size-4" />Import CSV</Button>
+        <Button variant="outline"><Upload className="mr-2 size-4" />Import</Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Import leads from CSV</DialogTitle>
+          <DialogTitle>Import leads</DialogTitle>
           <DialogDescription>
-            Required: <code className="rounded bg-muted px-1">email</code>. Recognized: first_name, last_name, company, title, website, linkedin. Any other column becomes a custom field.
+            Upload a <code className="rounded bg-muted px-1">.csv</code> or <code className="rounded bg-muted px-1">.xlsx</code> file. Required column: <code className="rounded bg-muted px-1">email</code>. Recognized: first_name, last_name, company, title, website, linkedin. Other columns become custom fields.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>CSV file</Label>
+            <Label>File (CSV or Excel)</Label>
             <Input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
             />
           </div>
