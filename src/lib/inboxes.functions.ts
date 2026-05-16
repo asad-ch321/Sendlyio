@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { encryptToken } from "./oauth-crypto.server";
 
 const SmtpInput = z.object({
   email: z.string().email(),
@@ -31,12 +32,12 @@ export const connectSmtpInbox = createServerFn({ method: "POST" })
       smtp_host: data.smtp_host,
       smtp_port: data.smtp_port,
       smtp_user: data.smtp_user,
-      smtp_password_encrypted: data.smtp_password,
+      smtp_password_encrypted: encryptToken(data.smtp_password),
       smtp_secure: data.smtp_secure,
       imap_host: data.imap_host || null,
       imap_port: data.imap_port ?? null,
       imap_user: data.imap_user || null,
-      imap_password_encrypted: data.imap_password || null,
+      imap_password_encrypted: data.imap_password ? encryptToken(data.imap_password) : null,
       imap_secure: data.imap_secure,
       daily_limit: data.daily_limit,
       status: "active",
