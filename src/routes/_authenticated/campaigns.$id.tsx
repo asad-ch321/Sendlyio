@@ -18,6 +18,7 @@ import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck } from "l
 import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
 import { VerdictPanel } from "@/components/campaigns/VerdictPanel";
+import { GenerateEmailsPanel } from "@/components/campaigns/GenerateEmailsPanel";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -216,6 +217,8 @@ function CampaignDetail() {
       <EnrichLeadsPanel campaignId={id} />
 
       <VerdictPanel campaignId={id} />
+
+      <GenerateEmailsPanel campaignId={id} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
