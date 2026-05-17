@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck } from "lucide-react";
+import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -207,6 +208,8 @@ function CampaignDetail() {
           <p className="text-xs text-muted-foreground">Emails will only be sent on selected days, between the start and end hours of the chosen timezone.</p>
         </div>
       </section>
+
+      <VerifyLeadsPanel campaignId={id} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

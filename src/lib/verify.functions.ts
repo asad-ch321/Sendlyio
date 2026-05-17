@@ -1,0 +1,189 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  isReoonConfigured,
+  ReoonNotConfiguredError,
+  verifyEmail,
+  verifyEmailsBatch,
+  type ReoonStatus,
+} from "./reoon.server";
+
+const CampaignIdInput = z.object({ campaignId: z.string().uuid() });
+const LeadIdInput = z.object({ leadId: z.string().uuid() });
+
+export type VerificationProgress = {
+  total: number;
+  pending: number;
+  verified: number;
+  breakdown: Record<ReoonStatus, number>;
+  reoon_configured: boolean;
+};
+
+const EMPTY_BREAKDOWN: Record<ReoonStatus, number> = {
+  valid: 0,
+  invalid: 0,
+  risky: 0,
+  disposable: 0,
+  role: 0,
+  unknown: 0,
+};
+
+/**
+ * Verify all unverified leads in a campaign.
+ * - Concurrency: 5 parallel Reoon calls.
+ * - Batch DB writes: flush every 25 leads.
+ * - Marks the campaign as `verifying` while running, `verified` on completion.
+ */
+export const verifyCampaignLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => CampaignIdInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    if (!isReoonConfigured()) throw new ReoonNotConfiguredError();
+
+    // Confirm campaign ownership
+    const { data: camp, error: campErr } = await supabase
+      .from("campaigns")
+      .select("id, status")
+      .eq("id", data.campaignId)
+      .eq("user_id", userId)
+      .single();
+    if (campErr || !camp) throw new Error("Campaign not found");
+
+    // Pull unverified leads
+    const { data: leads, error: leadsErr } = await supabase
+      .from("leads")
+      .select("id, email")
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", userId)
+      .is("reoon_status", null);
+    if (leadsErr) throw new Error(leadsErr.message);
+
+    if (!leads || leads.length === 0) {
+      return { total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    }
+
+    // Move campaign to verifying state (best-effort)
+    await supabase
+      .from("campaigns")
+      .update({ status: "verifying" })
+      .eq("id", data.campaignId)
+      .eq("user_id", userId);
+
+    const emails = leads.map((l) => l.email);
+    const results = await verifyEmailsBatch(emails, 5);
+
+    const breakdown = { ...EMPTY_BREAKDOWN };
+    const nowIso = new Date().toISOString();
+
+    // Update each lead. Batched in chunks of 25 to limit roundtrips.
+    const CHUNK = 25;
+    for (let i = 0; i < leads.length; i += CHUNK) {
+      const chunk = leads.slice(i, i + CHUNK);
+      const chunkResults = results.slice(i, i + CHUNK);
+      await Promise.all(
+        chunk.map((lead, j) => {
+          const r = chunkResults[j];
+          breakdown[r.status] = (breakdown[r.status] ?? 0) + 1;
+          return supabase
+            .from("leads")
+            .update({
+              reoon_status: r.status,
+              verified_at: nowIso,
+              custom_fields: r.error
+                ? { reoon_error: r.error, reoon_raw: r.raw_status }
+                : { reoon_raw: r.raw_status },
+            })
+            .eq("id", lead.id)
+            .eq("user_id", userId);
+        }),
+      );
+    }
+
+    // Reset campaign back to draft after verification (so user can move to next phase)
+    await supabase
+      .from("campaigns")
+      .update({ status: "draft" })
+      .eq("id", data.campaignId)
+      .eq("user_id", userId);
+
+    return { total: leads.length, verified: results.length, breakdown };
+  });
+
+/**
+ * Returns current verification progress for the UI to poll.
+ */
+export const getVerificationProgress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => CampaignIdInput.parse(d))
+  .handler(async ({ data, context }): Promise<VerificationProgress> => {
+    const { supabase, userId } = context;
+
+    const { data: leads, error } = await supabase
+      .from("leads")
+      .select("reoon_status")
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+
+    const breakdown = { ...EMPTY_BREAKDOWN };
+    let pending = 0;
+    let verified = 0;
+    for (const lead of leads ?? []) {
+      const s = lead.reoon_status as ReoonStatus | null;
+      if (!s) {
+        pending++;
+      } else {
+        verified++;
+        breakdown[s] = (breakdown[s] ?? 0) + 1;
+      }
+    }
+
+    return {
+      total: (leads ?? []).length,
+      pending,
+      verified,
+      breakdown,
+      reoon_configured: isReoonConfigured(),
+    };
+  });
+
+/**
+ * Re-verify a single lead (manual retry for risky / unknown / error rows).
+ */
+export const reverifyLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => LeadIdInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (!isReoonConfigured()) throw new ReoonNotConfiguredError();
+
+    const { data: lead, error } = await supabase
+      .from("leads")
+      .select("id, email, custom_fields")
+      .eq("id", data.leadId)
+      .eq("user_id", userId)
+      .single();
+    if (error || !lead) throw new Error("Lead not found");
+
+    const result = await verifyEmail(lead.email);
+    const existingCustom = (lead.custom_fields ?? {}) as Record<string, unknown>;
+
+    await supabase
+      .from("leads")
+      .update({
+        reoon_status: result.status,
+        verified_at: new Date().toISOString(),
+        custom_fields: {
+          ...existingCustom,
+          reoon_raw: result.raw_status,
+          reoon_error: result.error ?? null,
+        },
+      })
+      .eq("id", lead.id)
+      .eq("user_id", userId);
+
+    return result;
+  });

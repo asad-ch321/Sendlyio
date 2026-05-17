@@ -19,9 +19,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme, type Theme } from "@/components/theme-provider";
+import { IntegrationsSection } from "@/components/settings/IntegrationsSection";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
@@ -148,6 +149,7 @@ function SettingsPage() {
       <Tabs defaultValue="profile" className="mt-6">
         <TabsList className="glass">
           <TabsTrigger value="profile"><User className="mr-2 size-4" />Profile</TabsTrigger>
+          <TabsTrigger value="integrations"><Plug className="mr-2 size-4" />Integrations</TabsTrigger>
           <TabsTrigger value="security"><Lock className="mr-2 size-4" />Security</TabsTrigger>
           <TabsTrigger value="appearance"><Palette className="mr-2 size-4" />Appearance</TabsTrigger>
           <TabsTrigger value="notifications"><Bell className="mr-2 size-4" />Notifications</TabsTrigger>
@@ -213,6 +215,10 @@ function SettingsPage() {
               </Button>
             </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="integrations" className="mt-4">
+          <IntegrationsSection />
         </TabsContent>
 
         <TabsContent value="security" className="mt-4 space-y-4">
