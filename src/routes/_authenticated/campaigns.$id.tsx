@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck } from "lucide-react";
 import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
+import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -210,6 +211,8 @@ function CampaignDetail() {
       </section>
 
       <VerifyLeadsPanel campaignId={id} />
+
+      <EnrichLeadsPanel campaignId={id} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
