@@ -85,6 +85,39 @@ export type Database = {
           },
         ]
       }
+      campaign_reports: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          generated_at: string
+          id: string
+          stats: Json
+          storage_path: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          generated_at?: string
+          id?: string
+          stats?: Json
+          storage_path: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          generated_at?: string
+          id?: string
+          stats?: Json
+          storage_path?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       campaigns: {
         Row: {
           agent_brief: Json | null
@@ -276,6 +309,75 @@ export type Database = {
           },
         ]
       }
+      inbound_replies: {
+        Row: {
+          campaign_id: string | null
+          classification: string | null
+          classification_reason: string | null
+          classified_at: string | null
+          created_at: string
+          email_id: string | null
+          from_email: string
+          from_name: string | null
+          id: string
+          in_reply_to: string | null
+          inbox_id: string | null
+          lead_id: string | null
+          message_id: string | null
+          raw_body: string | null
+          received_at: string
+          snippet: string | null
+          subject: string | null
+          thread_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          classification?: string | null
+          classification_reason?: string | null
+          classified_at?: string | null
+          created_at?: string
+          email_id?: string | null
+          from_email: string
+          from_name?: string | null
+          id?: string
+          in_reply_to?: string | null
+          inbox_id?: string | null
+          lead_id?: string | null
+          message_id?: string | null
+          raw_body?: string | null
+          received_at?: string
+          snippet?: string | null
+          subject?: string | null
+          thread_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          classification?: string | null
+          classification_reason?: string | null
+          classified_at?: string | null
+          created_at?: string
+          email_id?: string | null
+          from_email?: string
+          from_name?: string | null
+          id?: string
+          in_reply_to?: string | null
+          inbox_id?: string | null
+          lead_id?: string | null
+          message_id?: string | null
+          raw_body?: string | null
+          received_at?: string
+          snippet?: string | null
+          subject?: string | null
+          thread_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       inboxes: {
         Row: {
           created_at: string
@@ -395,51 +497,78 @@ export type Database = {
       }
       leads: {
         Row: {
+          ai_verdict: string | null
+          approved: boolean
           campaign_id: string | null
           company: string | null
           created_at: string
           custom_fields: Json | null
           email: string
+          enriched_at: string | null
+          enrichment: Json | null
+          excluded: boolean
           first_name: string | null
           id: string
           last_name: string | null
           linkedin: string | null
+          reoon_status: string | null
           status: string
           title: string | null
           updated_at: string
           user_id: string
+          verdict_at: string | null
+          verdict_reason: string | null
+          verified_at: string | null
           website: string | null
         }
         Insert: {
+          ai_verdict?: string | null
+          approved?: boolean
           campaign_id?: string | null
           company?: string | null
           created_at?: string
           custom_fields?: Json | null
           email: string
+          enriched_at?: string | null
+          enrichment?: Json | null
+          excluded?: boolean
           first_name?: string | null
           id?: string
           last_name?: string | null
           linkedin?: string | null
+          reoon_status?: string | null
           status?: string
           title?: string | null
           updated_at?: string
           user_id: string
+          verdict_at?: string | null
+          verdict_reason?: string | null
+          verified_at?: string | null
           website?: string | null
         }
         Update: {
+          ai_verdict?: string | null
+          approved?: boolean
           campaign_id?: string | null
           company?: string | null
           created_at?: string
           custom_fields?: Json | null
           email?: string
+          enriched_at?: string | null
+          enrichment?: Json | null
+          excluded?: boolean
           first_name?: string | null
           id?: string
           last_name?: string | null
           linkedin?: string | null
+          reoon_status?: string | null
           status?: string
           title?: string | null
           updated_at?: string
           user_id?: string
+          verdict_at?: string | null
+          verdict_reason?: string | null
+          verified_at?: string | null
           website?: string | null
         }
         Relationships: [
@@ -451,6 +580,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      mailbox_health_log: {
+        Row: {
+          bounce_rate: number
+          bounced_count: number
+          created_at: string
+          date: string
+          delivered_count: number
+          effective_daily_limit: number
+          health_score: number
+          id: string
+          inbox_id: string
+          replied_count: number
+          reply_rate: number
+          sent_count: number
+          spam_count: number
+          spam_rate: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bounce_rate?: number
+          bounced_count?: number
+          created_at?: string
+          date: string
+          delivered_count?: number
+          effective_daily_limit?: number
+          health_score?: number
+          id?: string
+          inbox_id: string
+          replied_count?: number
+          reply_rate?: number
+          sent_count?: number
+          spam_count?: number
+          spam_rate?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bounce_rate?: number
+          bounced_count?: number
+          created_at?: string
+          date?: string
+          delivered_count?: number
+          effective_daily_limit?: number
+          health_score?: number
+          id?: string
+          inbox_id?: string
+          replied_count?: number
+          reply_rate?: number
+          sent_count?: number
+          spam_count?: number
+          spam_rate?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       plans: {
         Row: {
