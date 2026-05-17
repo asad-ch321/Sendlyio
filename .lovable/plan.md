@@ -1,56 +1,48 @@
-# Phase 1 — Reoon Email Verification (code ready, key added later)
+# Phase 3.5 — AI Email Generation (per-lead, enrichment-aware)
 
-## Approach
-Pura Phase 1 code build kar dunga (server function, UI, progress tracking). `REOON_API_KEY` secret abhi add nahi karte — server function key check karega aur agar missing hai to clear error throw karega ("Reoon API key not configured. Add it in Settings."). Jab tum key add karoge, automatically kaam karne lagega — koi code change nahi.
+Goal: For every **approved** lead in a campaign, generate 3 personalized emails (initial + 2 follow-ups) using the lead's enrichment data + ICP + sender's company context, and save them as `draft` rows in the `emails` table. This feeds Phase 4 (Approval Gate).
 
-## Files to create
+## What gets built
 
-### 1. `src/lib/reoon.server.ts`
-Reoon API client wrapper. Reads `process.env.REOON_API_KEY` at call time. Uses Reoon's bulk verify endpoint (`POST /api/v1/verify/email` or bulk endpoint per their docs). Returns normalized status: `valid` | `invalid` | `risky` | `unknown` | `disposable` | `role`.
+### 1. `src/lib/generate.functions.ts` (new)
+Three server functions, all using `requireSupabaseAuth` + Lovable AI Gateway (`google/gemini-2.5-flash`):
 
-### 2. `src/lib/verify.functions.ts`
-Three server functions (all use `requireSupabaseAuth`):
+- **`generateCampaignEmails()`** — POST
+  - Loads campaign + ICP (from `campaigns.agent_brief`) + sender profile (`profiles.sender_name`, `company_website`, `company_description`)
+  - Picks all leads where `approved = true` AND no existing `draft`/`queued` emails for that lead in this campaign
+  - For each lead (concurrency 3), calls `generateEmailsForLead()`:
+    - Builds prompt with: ICP, sender context, lead name/title/company, enrichment markdown (truncated to ~2000 chars)
+    - Asks Gemini for structured JSON: `{ first: {subject, body}, followup1: {subject, body}, followup2: {subject, body} }`
+    - Inserts 3 rows into `emails` (status=`draft`, sequence_id=null, scheduled_at=null, lead_id, campaign_id, user_id)
+  - Handles 429/402 with clear error messages
+  - Returns `{ generated: N, skipped: N, failed: N }`
 
-- **`verifyCampaignLeads({ campaignId })`** — fetches all leads of campaign with `reoon_status IS NULL`, calls Reoon in batches of 100, updates each lead's `reoon_status` + `verified_at`. Returns `{ total, verified, valid, invalid, risky }`.
-- **`getVerificationProgress({ campaignId })`** — returns counts: `pending`, `verified`, by-status breakdown. Used by UI polling.
-- **`reverifyLead({ leadId })`** — single lead re-check (manual retry).
+- **`getGenerationProgress()`** — POST
+  - Returns `{ approved_leads, leads_with_drafts, leads_pending, total_drafts }`
 
-### 3. `src/components/campaigns/VerifyLeadsPanel.tsx`
-Campaign page mein "Verify Emails" tab/section:
-- Total leads + verified count + progress bar
-- Status breakdown badges (Valid 234 / Invalid 12 / Risky 8 / Unknown 4)
-- "Start Verification" button → triggers `verifyCampaignLeads`
-- Live progress (5-sec polling via `useQuery` refetchInterval while verifying)
-- If `REOON_API_KEY` missing → shows banner "Reoon API key not configured. [Add Key →]" linking to Settings
-- Per-lead retry button on risky/unknown
+- **`regenerateLeadEmails()`** — POST
+  - Deletes existing draft emails for one lead, regenerates fresh
 
-### 4. `src/components/settings/ApiKeysSection.tsx` (or extend existing settings)
-Settings page mein new section "API Keys & Integrations":
-- Card per integration (Reoon, future: Jina, Gmail OAuth)
-- Each card shows: status (Connected / Not configured), key masked (•••••abc12), "Update Key" button
-- "Update Key" button triggers Lovable's `add_secret` flow via a small server fn that reports key presence (not value)
-- Note: actual secret entry happens through Lovable secrets UI; this panel just shows status + instructions
+### 2. `src/components/campaigns/GenerateEmailsPanel.tsx` (new)
+- Shows count of approved leads + how many already have drafts
+- "Generate Emails for All Approved Leads" button → triggers `generateCampaignEmails`, polls progress
+- Progress bar + stats (generated / skipped / failed)
+- "All approved leads have drafts" state when complete
+- Lovable AI key setup flow (same pattern as `VerdictPanel`)
 
-### 5. `src/lib/integrations.functions.ts`
-Server fn `getIntegrationStatus()` → returns which secrets are configured (boolean per integration: `reoon`, `jina`, `gmail`, etc.). Used by ApiKeysSection to show connected status.
+### 3. `src/routes/_authenticated/campaigns.$id.tsx` (edit)
+- Import + mount `<GenerateEmailsPanel />` below `<VerdictPanel />`
+- Sits between Phase 3 (Verdict) and Phase 4 (Approval Gate — next phase)
 
-## UX flow
-1. User uploads leads → campaign status `draft`
-2. User clicks "Verify Emails" → campaign status → `verifying`
-3. Progress bar streams, results update live
-4. Done → campaign status → `verified`, next phase enabled (Enrichment in Phase 2)
-5. If key missing → friendly banner with link to Settings
+## Technical Notes
 
-## Tech notes
-- Concurrency: 5 parallel Reoon requests, batch size 100 leads
-- Rate limit handling: retry with exponential backoff on 429
-- Errors per-lead stored in `leads.custom_fields.reoon_error` for debugging
-- Use `Output.object` from AI SDK? No — Reoon is HTTP API, just `fetch` with key header
-- Status update batched (every 50 leads update DB to reduce writes)
+- **No DB migration needed** — `emails` table already has `subject`, `body`, `status='draft'`, `lead_id`, `campaign_id`, `user_id`. We just insert 3 rows per lead.
+- **Sequence_id stays null** for draft emails — they're per-lead generated, not template-driven. When user approves in Phase 4, scheduler picks them up using `scheduled_at`.
+- **Enrichment context**: pulled from `leads.enrichment` (markdown from Jina, set in Phase 2.5). If a lead has no enrichment, generation still works but with less personalization.
+- **ICP source**: `campaigns.agent_brief.icp` (saved by Phase 3 VerdictPanel) — if missing, panel shows "Run verdict first to set ICP".
+- **Model**: `google/gemini-2.5-flash` (same as verdict, fast + cheap for batch).
+- **Concurrency 3** — slower than verdict because each call generates more tokens.
 
-## What needs user input later
-- Add `REOON_API_KEY` secret (one-time, ~30 sec in Lovable Settings)
-- Then nothing — code already wired
-
-## After approval
-Build Phase 1 immediately. Once you confirm it works (or you add the key and we test together), Phase 2 (Jina enrichment) starts.
+## Out of scope (next phase)
+- Approval gate UI (Phase 4) — viewing/editing/approving the drafts
+- Send scheduling logic — that's Phase 5
