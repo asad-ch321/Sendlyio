@@ -88,11 +88,8 @@ function AuthLayout() {
     );
   }
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    toast.success("Signed out");
-    router.navigate({ to: "/" });
-  };
+
+
 
   return (
     <SidebarProvider>
