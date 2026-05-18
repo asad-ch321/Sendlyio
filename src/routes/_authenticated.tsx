@@ -160,6 +160,7 @@ function AuthLayout() {
           <main className="flex-1 p-6 md:p-8"><Outlet /></main>
         </div>
       </div>
+      <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
     </SidebarProvider>
   );
 }
