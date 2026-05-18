@@ -56,7 +56,19 @@ function AuthLayout() {
         .finally(() => {
           supabase.auth.signOut().finally(() => router.navigate({ to: "/" }));
         });
+      return;
     }
+    // Onboarding gate: send unfinished users to /onboarding
+    supabase
+      .from("profiles")
+      .select("onboarded")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data && data.onboarded === false) {
+          router.navigate({ to: "/onboarding" });
+        }
+      });
   }, [user, loading, router]);
 
   useEffect(() => {
