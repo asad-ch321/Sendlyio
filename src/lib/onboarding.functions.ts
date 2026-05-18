@@ -60,21 +60,22 @@ export const saveOnboardingStep = createServerFn({ method: "POST" })
   .inputValidator((d) => SaveInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    let update: Parameters<typeof supabase.from<"profiles">["prototype"]["update"]>[0] = { onboarding_step: data.step };
-    if (data.step === 1) {
-      update = {
-        onboarding_step: data.step,
-        business_info: data.data,
-        sender_name: data.sender_name,
-        timezone: data.timezone,
-        company_website: data.data.website || null,
-        company_description: data.data.description,
-      };
-    } else if (data.step === 2) {
-      update = { onboarding_step: data.step, icp: data.data };
-    } else if (data.step === 3) {
-      update = { onboarding_step: data.step, tone_preferences: data.data };
-    }
+    const base = { onboarding_step: data.step } as const;
+    const update =
+      data.step === 1
+        ? {
+            ...base,
+            business_info: data.data,
+            sender_name: data.sender_name,
+            timezone: data.timezone,
+            company_website: data.data.website || null,
+            company_description: data.data.description,
+          }
+        : data.step === 2
+          ? { ...base, icp: data.data }
+          : data.step === 3
+            ? { ...base, tone_preferences: data.data }
+            : base;
     const { error } = await supabase.from("profiles").update(update).eq("id", userId);
     if (error) throw new Error(error.message);
     return { success: true };
