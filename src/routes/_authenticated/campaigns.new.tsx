@@ -25,7 +25,7 @@ function AgentWizard() {
     {
       role: "assistant",
       content:
-        "Hi! Main aapka AI campaign strategist hun ✨ Ek perfect cold-email campaign banane mein madad karunga.\n\nShuru karte hain — aapke product ya company ka website kya hai?",
+        "Hi! I'm your AI campaign strategist ✨ I'll help you build the perfect cold-email campaign.\n\nLet's start — what's the website for your product or company?",
     },
   ]);
   const [input, setInput] = useState("");
