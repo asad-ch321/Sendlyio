@@ -6,7 +6,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
