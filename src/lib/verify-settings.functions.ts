@@ -46,7 +46,12 @@ export const updateVerificationSettings = createServerFn({ method: "POST" })
   .inputValidator((d) => UpdateSettingsInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const patch: Record<string, boolean> = {};
+    const patch: {
+      block_risky_sends?: boolean;
+      require_verification?: boolean;
+      auto_verify_on_import?: boolean;
+      default_enable_enrichment?: boolean;
+    } = {};
     if (data.block_risky_sends !== undefined)
       patch.block_risky_sends = data.block_risky_sends;
     if (data.require_verification !== undefined)
