@@ -1,61 +1,78 @@
-## Phase 6.9 — Analytics upgrades
 
-### Current state
+# Phase 6.10B — Onboarding 5-Step Wizard
 
-`/analytics` already renders KPIs (Sent / Open / Reply / Bounce rates), an activity-over-time area chart, top campaigns bar chart, and a funnel. It works, but has three real gaps:
+Replace the current 1-step `/onboarding` with a guided 5-step wizard. Last step generates a real 3-step email sequence preview using Gemini based on the user's inputs — the "wow moment" that drives activation.
 
-1. **Client-side query, 1000-row cap.** It uses the browser Supabase client with `.limit(1000)`. Any user past ~1k emails sees truncated numbers.
-2. **No reply-quality view.** We now have `reply_drafts` with `category` (interested / not_interested / question / ooo / unsubscribe / other) — nothing surfaces this.
-3. **No per-step / per-inbox view.** Can't tell if step 1 outperforms follow-ups, or if a specific inbox is dragging deliverability down.
+## Flow
 
-No CSV export, no inbox-health card — but those are nice-to-have, not blockers.
+```text
+Step 1: Business Info   → company name, website, one-line description, industry
+Step 2: Target Audience → ICP role, company size, geography, top 3 pain points
+Step 3: Tone & Style    → tone (formal / friendly / direct / playful), email length, language
+Step 4: Connect Mailbox → Gmail OAuth OR SMTP/IMAP (reuses existing /inboxes logic)
+Step 5: Strategy Preview→ Gemini-generated 3-step sequence (subject + body preview) + "Launch first campaign" CTA
+```
 
-### What ships in 6.9
+Progress bar + back/next buttons on every step. State persisted to DB on each "Next" so reload resumes from last completed step.
 
-**1. Move data fetch to a server fn (`getAnalytics` in `src/lib/dashboard.functions.ts`)**
-- Input: `{ rangeDays: 7 | 30 | 90, campaignId?: string }`.
-- Server-side aggregation using `count: 'exact', head: true` queries per metric — no 1000-row cap, much less data over the wire.
-- Returns: totals, daily series (sent/opened/replied per day), top campaigns, per-step breakdown, per-inbox breakdown, reply-category counts.
-- Use `requireSupabaseAuth` (RLS applies, scoped to `user_id`).
+## Database changes
 
-**2. Reply intelligence card (new)**
-- Pie / horizontal-bar of `reply_drafts.category` counts for the range.
-- Headline number: "X positive replies" (interested) vs total replies.
-- Empty state if no drafts yet.
+Add to `profiles`:
+- `onboarding_step` (int, default 0) — last completed step (0–5)
+- `business_info` (jsonb) — `{ company_name, website, description, industry }`
+- `icp` (jsonb) — `{ role, company_size, geography, pain_points: string[] }`
+- `tone_preferences` (jsonb) — `{ tone, length, language }`
+- `onboarding_completed_at` (timestamptz, nullable)
 
-**3. Per-step performance card (new)**
-- Group `emails` by `step_order` within selected campaign filter.
-- Show: step, sent, open %, reply %.
-- Helps users see which follow-up actually converts.
+Keep existing `onboarded` boolean — set true when wizard finishes.
 
-**4. Per-inbox health card (new)**
-- Group sent emails by `inbox_id` → join `inboxes.email` for label.
-- Columns: inbox, sent, bounce %, reply %.
-- Flags any inbox with bounce % > 5 in red (uses `--destructive`).
+## Routing & guard
 
-**5. Rewire `/analytics` page**
-- Replace the current `useEffect`+`supabase.from` block with `useServerFn(getAnalytics)` + `useQuery` (keyed on `[range, campaignFilter]`).
-- Keep existing KPI cards, activity chart, top-campaigns chart, funnel — they just consume the new aggregated payload.
-- Add the three new cards under the existing grid.
+- Replace `src/routes/_authenticated/onboarding.tsx` with the new wizard (single route, internal step state synced to `onboarding_step`).
+- Add `beforeLoad` check in `src/routes/_authenticated.tsx`: if `profiles.onboarded = false` AND current path ≠ `/onboarding`, redirect to `/onboarding`. Avoids users skipping the wizard by URL-hacking.
 
-### Out of scope
+## Server functions (new)
 
-- CSV export — defer.
-- Realtime updates — defer; user clicks Refresh.
-- A/B subject-line testing — separate phase.
-- Dashboard route changes — only `/analytics` touched.
+`src/lib/onboarding.functions.ts`:
+- `getOnboardingState()` — returns current step + saved data
+- `saveOnboardingStep({ step, data })` — upserts the relevant jsonb column, bumps `onboarding_step`
+- `generateStrategyPreview()` — reads profile data, calls Gemini, returns `{ sequence: [{ step, delay_days, subject, body }] }` (not persisted; user can regenerate)
+- `completeOnboarding()` — sets `onboarded = true`, `onboarding_completed_at = now()`
 
-### Files touched
+Gemini call uses existing Lovable AI Gateway pattern from `ai-email.functions.ts` with model `google/gemini-3-flash-preview`. System prompt feeds business + ICP + tone; returns structured JSON via `Output.object()`.
 
-- `src/lib/dashboard.functions.ts` — add `getAnalytics` server fn (keep `getDashboardStats` untouched; `/dashboard` keeps working).
-- `src/routes/_authenticated/analytics.tsx` — swap client query for server fn + add 3 new cards.
+## UI components (new)
 
-### Test plan
+Under `src/components/onboarding/`:
+- `WizardShell.tsx` — progress bar, step indicator, back/next, persists on next
+- `Step1BusinessInfo.tsx`
+- `Step2Audience.tsx` (pain points = dynamic chip input, max 5)
+- `Step3Tone.tsx` (radio cards for tone, slider for length)
+- `Step4Mailbox.tsx` — embeds existing Gmail OAuth button + SMTP form from `/inboxes`. "Skip for now" allowed (warning shown).
+- `Step5Preview.tsx` — calls `generateStrategyPreview`, shows 3 sequence cards in sender-eye preview style, "Regenerate" + "Looks good, finish" buttons
 
-1. Open `/analytics` with existing data → all KPIs match what `/dashboard` shows for the overlapping window.
-2. Switch range 7 / 30 / 90 + campaign filter → cards update, no client-side row cap.
-3. Use the sample-reply tool from `/replies` to seed a few drafts of different categories → reply-intelligence card reflects the mix.
-4. With a 3-step sequence that's been running, per-step card shows distinct rows for step 0/1/2 with their own open/reply rates.
-5. With ≥2 inboxes, per-inbox card lists both with separate counts.
+All styled with existing semantic tokens from `src/styles.css`. Mobile-first (484px viewport tested).
 
-Approve to proceed.
+## Edge cases
+
+- Step 4 skip → mark step complete but show banner on `/dashboard` ("Connect a mailbox to start sending")
+- Step 5 Gemini failure → show error + manual "Skip preview, finish setup" fallback
+- Returning user mid-wizard → resume at `onboarding_step`, prefill saved data
+- Already-onboarded user visiting `/onboarding` → redirect to `/dashboard`
+
+## Out of scope (saved for 6.10A / V1.1)
+
+- Hard-bounce UI surfacing
+- Configurable soft-bounce thresholds
+- Campaign PDF reports
+- CSV exports
+- Warmup loop
+
+## Verification
+
+After build:
+1. Fresh signup → lands on `/onboarding` step 1
+2. Walks through all 5 steps, Step 5 shows real Gemini output
+3. Reload mid-flow → resumes correct step
+4. After finish → `onboarded = true`, redirects to `/dashboard`
+5. Mobile viewport (484px) — all steps fit, no horizontal scroll

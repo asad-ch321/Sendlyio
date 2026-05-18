@@ -724,36 +724,51 @@ export type Database = {
       }
       profiles: {
         Row: {
+          business_info: Json
           company_description: string | null
           company_website: string | null
           created_at: string
           email: string | null
+          icp: Json
           id: string
           onboarded: boolean
+          onboarding_completed_at: string | null
+          onboarding_step: number
           sender_name: string | null
           timezone: string | null
+          tone_preferences: Json
           updated_at: string
         }
         Insert: {
+          business_info?: Json
           company_description?: string | null
           company_website?: string | null
           created_at?: string
           email?: string | null
+          icp?: Json
           id: string
           onboarded?: boolean
+          onboarding_completed_at?: string | null
+          onboarding_step?: number
           sender_name?: string | null
           timezone?: string | null
+          tone_preferences?: Json
           updated_at?: string
         }
         Update: {
+          business_info?: Json
           company_description?: string | null
           company_website?: string | null
           created_at?: string
           email?: string | null
+          icp?: Json
           id?: string
           onboarded?: boolean
+          onboarding_completed_at?: string | null
+          onboarding_step?: number
           sender_name?: string | null
           timezone?: string | null
+          tone_preferences?: Json
           updated_at?: string
         }
         Relationships: []
