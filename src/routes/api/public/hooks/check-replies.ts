@@ -27,6 +27,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
         let inboxesProcessed = 0;
         let repliesFound = 0;
         let followupsStopped = 0;
+        let bouncesHandled = 0;
 
         for (const inbox of inboxes ?? []) {
           try {
