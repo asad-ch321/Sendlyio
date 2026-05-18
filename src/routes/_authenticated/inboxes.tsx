@@ -285,3 +285,29 @@ function InboxesPage() {
     </div>
   );
 }
+
+function RampToggle({ inbox }: { inbox: any }) {
+  const qc = useQueryClient();
+  const update = useServerFn(updateInboxLimits);
+  const m = useMutation({
+    mutationFn: (override: boolean) =>
+      update({ data: { inboxId: inbox.id, daily_limit_override: override } }),
+    onSuccess: () => {
+      toast.success(inbox.daily_limit_override ? "Warmup ramp enabled" : "Warmup ramp skipped");
+      qc.invalidateQueries({ queryKey: ["inboxes"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <Switch
+        checked={!!inbox.daily_limit_override}
+        onCheckedChange={(v) => m.mutate(v)}
+        disabled={m.isPending}
+        aria-label="Skip warmup ramp"
+      />
+      <span className="text-muted-foreground">Skip ramp</span>
+    </div>
+  );
+}
+
