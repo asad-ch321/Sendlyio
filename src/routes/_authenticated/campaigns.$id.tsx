@@ -19,6 +19,7 @@ import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
 import { VerdictPanel } from "@/components/campaigns/VerdictPanel";
 import { GenerateEmailsPanel } from "@/components/campaigns/GenerateEmailsPanel";
+import { ApprovalGatePanel } from "@/components/campaigns/ApprovalGatePanel";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -219,6 +220,8 @@ function CampaignDetail() {
       <VerdictPanel campaignId={id} />
 
       <GenerateEmailsPanel campaignId={id} />
+
+      <ApprovalGatePanel campaignId={id} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

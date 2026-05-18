@@ -1,48 +1,62 @@
-# Phase 3.5 — AI Email Generation (per-lead, enrichment-aware)
+# Phase 4 — Approval Gate
 
-Goal: For every **approved** lead in a campaign, generate 3 personalized emails (initial + 2 follow-ups) using the lead's enrichment data + ICP + sender's company context, and save them as `draft` rows in the `emails` table. This feeds Phase 4 (Approval Gate).
+Goal: Phase 3.5 mein jo AI ne har approved lead ke liye 3 draft emails banaye, unhe user review kare — per-email approve / edit / reject / regenerate. Approved emails Phase 5 (scheduler) ke liye ready ho jayenge.
+
+## Decisions (confirmed)
+- **Granularity**: Per-email (har draft alag approve/reject)
+- **Regenerate**: Haan, per-lead regenerate button (teenon emails dobara)
+- **Rejected emails**: Database mein `status='rejected'` ke saath rakho (audit trail)
 
 ## What gets built
 
-### 1. `src/lib/generate.functions.ts` (new)
-Three server functions, all using `requireSupabaseAuth` + Lovable AI Gateway (`google/gemini-2.5-flash`):
+### 1. `src/lib/approval.functions.ts` (new)
+Server functions, sab `requireSupabaseAuth` protected:
 
-- **`generateCampaignEmails()`** — POST
-  - Loads campaign + ICP (from `campaigns.agent_brief`) + sender profile (`profiles.sender_name`, `company_website`, `company_description`)
-  - Picks all leads where `approved = true` AND no existing `draft`/`queued` emails for that lead in this campaign
-  - For each lead (concurrency 3), calls `generateEmailsForLead()`:
-    - Builds prompt with: ICP, sender context, lead name/title/company, enrichment markdown (truncated to ~2000 chars)
-    - Asks Gemini for structured JSON: `{ first: {subject, body}, followup1: {subject, body}, followup2: {subject, body} }`
-    - Inserts 3 rows into `emails` (status=`draft`, sequence_id=null, scheduled_at=null, lead_id, campaign_id, user_id)
-  - Handles 429/402 with clear error messages
-  - Returns `{ generated: N, skipped: N, failed: N }`
+- **`listCampaignDrafts({ campaignId })`** — GET
+  - Returns leads grouped with their drafts: `[{ lead: {id, first_name, last_name, email, company, title}, drafts: [{id, subject, body, status, created_at}] }]`
+  - Sirf woh leads jin ke paas `draft`/`approved`/`rejected` emails hain
+  - Stats: `{ totalDrafts, approved, rejected, pending }`
 
-- **`getGenerationProgress()`** — POST
-  - Returns `{ approved_leads, leads_with_drafts, leads_pending, total_drafts }`
+- **`updateDraftEmail({ id, subject, body })`** — POST
+  - User-edited subject/body save kare (sirf `draft` status pe allowed)
 
-- **`regenerateLeadEmails()`** — POST
-  - Deletes existing draft emails for one lead, regenerates fresh
+- **`setEmailStatus({ id, status })`** — POST
+  - `status` ∈ `'approved' | 'rejected' | 'draft'` (last for un-reject)
+  - Sirf draft/approved/rejected ke beech transitions allowed
 
-### 2. `src/components/campaigns/GenerateEmailsPanel.tsx` (new)
-- Shows count of approved leads + how many already have drafts
-- "Generate Emails for All Approved Leads" button → triggers `generateCampaignEmails`, polls progress
-- Progress bar + stats (generated / skipped / failed)
-- "All approved leads have drafts" state when complete
-- Lovable AI key setup flow (same pattern as `VerdictPanel`)
+- **`bulkSetStatus({ campaignId, status, filterStatus })`** — POST
+  - "Approve all pending drafts" type bulk action
+
+- **`regenerateLeadEmails({ campaignId, leadId })`** — POST
+  - Reuses logic from Phase 3.5 (`generate.functions.ts` mein already hai)
+  - Existing `draft`/`rejected` rows for that lead delete, fresh generate
+  - Approved emails ko touch nahi karta (warn user agar koi approved hai)
+
+### 2. `src/components/campaigns/ApprovalGatePanel.tsx` (new)
+- Header: stats row (Total / Pending / Approved / Rejected) + "Approve all pending" button
+- Lead list — har lead ek collapsible card:
+  - Lead name, title, company, email
+  - "Regenerate all 3" button (top-right)
+  - 3 email tabs/sections (Initial, Follow-up 1, Follow-up 2):
+    - Subject (inline editable input)
+    - Body (textarea, mono font, ~12 rows)
+    - Status badge (Draft / Approved / Rejected)
+    - Action buttons: **Save edits** (if dirty) / **Approve** / **Reject** / **Restore to Draft** (if rejected)
+  - Loading/disabled states while mutations in flight
+- Empty state: "No drafts yet — generate emails from the panel above"
 
 ### 3. `src/routes/_authenticated/campaigns.$id.tsx` (edit)
-- Import + mount `<GenerateEmailsPanel />` below `<VerdictPanel />`
-- Sits between Phase 3 (Verdict) and Phase 4 (Approval Gate — next phase)
+- Mount `<ApprovalGatePanel />` neeche `<GenerateEmailsPanel />`
+- Order: Verdict → Generate → **Approval Gate** → (Phase 5 Send)
 
 ## Technical Notes
 
-- **No DB migration needed** — `emails` table already has `subject`, `body`, `status='draft'`, `lead_id`, `campaign_id`, `user_id`. We just insert 3 rows per lead.
-- **Sequence_id stays null** for draft emails — they're per-lead generated, not template-driven. When user approves in Phase 4, scheduler picks them up using `scheduled_at`.
-- **Enrichment context**: pulled from `leads.enrichment` (markdown from Jina, set in Phase 2.5). If a lead has no enrichment, generation still works but with less personalization.
-- **ICP source**: `campaigns.agent_brief.icp` (saved by Phase 3 VerdictPanel) — if missing, panel shows "Run verdict first to set ICP".
-- **Model**: `google/gemini-2.5-flash` (same as verdict, fast + cheap for batch).
-- **Concurrency 3** — slower than verdict because each call generates more tokens.
+- **No DB migration** — `emails.status` already `text`, new values `'approved'` / `'rejected'` just convention.
+- **Phase 5 scheduler** will only pick `status='approved'` rows with `scheduled_at` set; rejected/draft ignored.
+- **Regenerate**: extracts `generateEmailsForLead` helper from Phase 3.5 file aur Phase 4 mein reuse karta hai (refactor needed agar already exported nahi).
+- **Optimistic updates**: TanStack Query mutations with cache invalidation on `['campaign-drafts', campaignId]`.
+- **Safety**: `updateDraftEmail` aur `setEmailStatus` mein verify `user_id = auth.uid()` (RLS already handles, par defense-in-depth).
 
-## Out of scope (next phase)
-- Approval gate UI (Phase 4) — viewing/editing/approving the drafts
-- Send scheduling logic — that's Phase 5
+## Out of scope (next phases)
+- Phase 5: scheduling logic, `scheduled_at` assign, inbox rotation, send loop
+- Phase 6: live send status, bounces, replies tracking UI

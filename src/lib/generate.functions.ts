@@ -328,7 +328,7 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       .delete()
       .eq("lead_id", lead.id)
       .eq("user_id", userId)
-      .eq("status", "draft");
+      .in("status", ["draft", "rejected"]);
 
     const triple = await generateEmailsForLead(
       apiKey,
