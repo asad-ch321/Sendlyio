@@ -140,9 +140,6 @@ function AuthLayout() {
             <Button variant="ghost" size="sm" className="justify-start" onClick={() => setSettingsOpen(true)}>
               <Settings className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Settings</span>
             </Button>
-            <Button variant="ghost" size="sm" className="justify-start" onClick={signOut}>
-              <LogOut className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Sign out</span>
-            </Button>
           </SidebarFooter>
         </Sidebar>
 
