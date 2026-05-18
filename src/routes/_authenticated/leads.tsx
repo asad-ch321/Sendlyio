@@ -160,7 +160,7 @@ function LeadsPage() {
             />
           </div>
           <Select value={filterCampaign} onValueChange={setFilterCampaign}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger className="w-[180px]">
               <SelectValue placeholder="All campaigns" />
             </SelectTrigger>
             <SelectContent>
@@ -168,6 +168,18 @@ function LeadsPage() {
               {campaigns.map((c) => (
                 <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="sent">Sent</SelectItem>
+              <SelectItem value="replied">Replied</SelectItem>
+              <SelectItem value="bounced">Bounced</SelectItem>
             </SelectContent>
           </Select>
           <span className="text-sm text-muted-foreground font-mono">
