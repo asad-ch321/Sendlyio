@@ -48,7 +48,7 @@ function CampaignDetail() {
   const [steps, setSteps] = useState<Sequence[]>([]);
   const [loading, setLoading] = useState(true);
   const [leadCount, setLeadCount] = useState(0);
-  const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; nextSendAt: string | null } | null>(null);
+  const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; stopped: number; replied: number; nextSendAt: string | null } | null>(null);
   const [launching, setLaunching] = useState(false);
   const callLaunch = useServerFn(launchCampaign);
   const callPause = useServerFn(pauseCampaign);
@@ -209,10 +209,12 @@ function CampaignDetail() {
         </div>
 
         {stats && (campaign.status === "active" || campaign.status === "paused" || (stats.queued + stats.sent + stats.failed) > 0) && (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <StatTile label="Queued" value={stats.queued} />
             <StatTile label="Sent" value={stats.sent} accent="text-success" />
+            <StatTile label="Replied" value={stats.replied} accent="text-primary" />
             <StatTile label="Failed" value={stats.failed} accent="text-destructive" />
+            <StatTile label="Stopped" value={stats.stopped} />
             <StatTile label="Next send" value={stats.nextSendAt ? new Date(stats.nextSendAt).toLocaleString() : "—"} small />
           </div>
         )}
