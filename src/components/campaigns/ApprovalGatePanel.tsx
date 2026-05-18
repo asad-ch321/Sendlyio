@@ -119,11 +119,12 @@ export function ApprovalGatePanel({ campaignId }: Props) {
         </Button>
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
         <StatChip label="Total" value={data.stats.total} tone="text-muted-foreground" />
         <StatChip label="Pending" value={data.stats.draft} tone="text-warning" />
         <StatChip label="Approved" value={data.stats.approved} tone="text-success" />
         <StatChip label="Rejected" value={data.stats.rejected} tone="text-destructive" />
+        <StatChip label="Suppressed" value={data.stats.suppressed} tone="text-destructive" />
       </div>
 
       <div className="space-y-3">
