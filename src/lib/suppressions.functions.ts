@@ -47,7 +47,42 @@ export const removeSuppression = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+export const bulkAddSuppressions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      items: z
+        .array(
+          z.object({
+            email: z.string().email().max(320),
+            reason: z.enum(["unsubscribe", "bounce", "complaint", "manual"]).default("manual"),
+          }),
+        )
+        .min(1)
+        .max(5000),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const rows = data.items.map((i) => ({
+      user_id: userId,
+      email: i.email.toLowerCase(),
+      reason: i.reason,
+    }));
+    let added = 0;
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500);
+      const { error, count } = await supabase
+        .from("suppressions")
+        .upsert(chunk, { onConflict: "user_id,email", count: "exact" });
+      if (error) throw new Error(error.message);
+      added += count ?? chunk.length;
+    }
+    return { added };
+  });
+
 // ---------- generate unsubscribe URL (called by send pipeline / tools) ----------
+
 
 export const createUnsubscribeToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
