@@ -75,7 +75,7 @@ function CampaignDetail() {
     const tick = async () => {
       try {
         const s = await callStats({ data: { campaignId: id } });
-        if (!cancelled) setStats(s);
+        if (!cancelled) setStats(s as any);
       } catch { /* ignore */ }
     };
     tick();
