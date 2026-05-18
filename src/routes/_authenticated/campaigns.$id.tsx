@@ -229,6 +229,19 @@ function CampaignDetail() {
           </div>
         </div>
 
+        {smtpMissingImap.length > 0 && (
+          <Alert className="mt-4 border-amber-500/40 bg-amber-500/5">
+            <AlertTriangle className="size-4 text-amber-600" />
+            <AlertTitle className="text-amber-700">Reply detection disabled for {smtpMissingImap.length} inbox{smtpMissingImap.length > 1 ? "es" : ""}</AlertTitle>
+            <AlertDescription className="text-muted-foreground">
+              The following SMTP inbox{smtpMissingImap.length > 1 ? "es are" : " is"} missing IMAP credentials, so replies won't be detected automatically:
+              <span className="ml-1 font-medium text-foreground">{smtpMissingImap.map((i) => i.email).join(", ")}</span>.
+              {" "}You can still launch — add IMAP host/user/password from{" "}
+              <Link to="/inboxes" className="underline">Inboxes</Link> any time to enable reply detection.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {stats && (campaign.status === "active" || campaign.status === "paused" || (stats.queued + stats.sent + stats.failed) > 0) && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <StatTile label="Queued" value={stats.queued} />
