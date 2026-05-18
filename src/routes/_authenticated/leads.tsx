@@ -247,7 +247,18 @@ function LeadsPage() {
                           {customCount > 0 ? `${customCount} field${customCount > 1 ? "s" : ""}` : "—"}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant={l.status === "sent" ? "default" : "secondary"}>{l.status}</Badge>
+                          <Badge
+                            variant={
+                              l.status === "sent"
+                                ? "default"
+                                : l.status === "bounced"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                            title={l.status === "bounced" && l.last_bounce_reason ? l.last_bounce_reason : undefined}
+                          >
+                            {l.status}
+                          </Badge>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <Button size="icon" variant="ghost" onClick={() => deleteLead(l.id)}>
