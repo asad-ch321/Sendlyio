@@ -494,3 +494,12 @@ function SpamCheckPanel({ subject, body }: { subject: string; body: string }) {
     </div>
   );
 }
+
+function StatTile({ label, value, accent, small }: { label: string; value: number | string; accent?: string; small?: boolean }) {
+  return (
+    <div className="glass rounded-xl p-3">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={`mt-1 font-bold ${small ? "text-xs" : "text-2xl"} ${accent ?? ""}`}>{value}</div>
+    </div>
+  );
+}
