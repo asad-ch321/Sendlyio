@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchNewMessages } from "@/lib/send/gmail-reader.server";
+import { fetchNewImapMessages } from "@/lib/send/imap-reader.server";
 import { stopFollowupsForLead } from "@/lib/send/followup-scheduler.server";
 
 export const Route = createFileRoute("/api/public/hooks/check-replies")({
@@ -10,9 +11,9 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
         const { data: inboxes, error } = await supabaseAdmin
           .from("inboxes")
           .select(
-            "id, user_id, email, provider, status, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at",
+            "id, user_id, email, provider, status, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at, imap_host, imap_port, imap_user, imap_secure, imap_password_encrypted, last_history_id",
           )
-          .eq("provider", "gmail")
+          .in("provider", ["gmail", "smtp"])
           .eq("status", "active");
 
         if (error) {
@@ -26,7 +27,10 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
 
         for (const inbox of inboxes ?? []) {
           try {
-            const { messages, newHistoryId } = await fetchNewMessages(inbox as any);
+            const { messages, newHistoryId } =
+              inbox.provider === "gmail"
+                ? await fetchNewMessages(inbox as any)
+                : await fetchNewImapMessages(inbox as any);
             inboxesProcessed++;
 
             for (const msg of messages) {
