@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { generateEmail } from "@/lib/ai-email.functions";
 import { checkSpamScore, type SpamCheckResult } from "@/lib/spam-check.functions";
+import { launchCampaign, pauseCampaign, resumeCampaign, getCampaignSendStats } from "@/lib/send/scheduler.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,6 +48,12 @@ function CampaignDetail() {
   const [steps, setSteps] = useState<Sequence[]>([]);
   const [loading, setLoading] = useState(true);
   const [leadCount, setLeadCount] = useState(0);
+  const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; nextSendAt: string | null } | null>(null);
+  const [launching, setLaunching] = useState(false);
+  const callLaunch = useServerFn(launchCampaign);
+  const callPause = useServerFn(pauseCampaign);
+  const callResume = useServerFn(resumeCampaign);
+  const callStats = useServerFn(getCampaignSendStats);
 
   const load = async () => {
     setLoading(true);
@@ -62,6 +69,46 @@ function CampaignDetail() {
   };
 
   useEffect(() => { load(); }, [id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const s = await callStats({ data: { campaignId: id } });
+        if (!cancelled) setStats(s as any);
+      } catch { /* ignore */ }
+    };
+    tick();
+    const iv = setInterval(tick, 10_000);
+    return () => { cancelled = true; clearInterval(iv); };
+  }, [id, callStats]);
+
+  const onLaunch = async () => {
+    setLaunching(true);
+    try {
+      const r = await callLaunch({ data: { campaignId: id } });
+      toast.success(`Campaign launched — ${r.scheduled} emails scheduled`);
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Launch failed");
+    } finally {
+      setLaunching(false);
+    }
+  };
+  const onPause = async () => {
+    try {
+      await callPause({ data: { campaignId: id } });
+      toast.success("Campaign paused");
+      await load();
+    } catch (e: any) { toast.error(e?.message ?? "Pause failed"); }
+  };
+  const onResume = async () => {
+    try {
+      await callResume({ data: { campaignId: id } });
+      toast.success("Campaign resumed");
+      await load();
+    } catch (e: any) { toast.error(e?.message ?? "Resume failed"); }
+  };
 
   const addStep = async () => {
     const { data: u } = await supabase.auth.getUser();
@@ -149,14 +196,26 @@ function CampaignDetail() {
           </div>
           <div className="flex gap-2">
             {campaign.status === "draft" ? (
-              <Button onClick={() => updateCampaign({ status: "active" })} className="gradient-primary text-white" disabled={steps.length === 0}>
+              <Button onClick={onLaunch} disabled={launching || steps.length === 0 || (stats?.approved ?? 0) === 0} className="gradient-primary text-white">
+                {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                 Launch campaign
               </Button>
+            ) : campaign.status === "active" ? (
+              <Button variant="outline" onClick={onPause}>Pause</Button>
             ) : (
-              <Button variant="outline" onClick={() => updateCampaign({ status: "paused" })}>Pause</Button>
+              <Button onClick={onResume} className="gradient-primary text-white">Resume</Button>
             )}
           </div>
         </div>
+
+        {stats && (campaign.status === "active" || campaign.status === "paused" || (stats.queued + stats.sent + stats.failed) > 0) && (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatTile label="Queued" value={stats.queued} />
+            <StatTile label="Sent" value={stats.sent} accent="text-success" />
+            <StatTile label="Failed" value={stats.failed} accent="text-destructive" />
+            <StatTile label="Next send" value={stats.nextSendAt ? new Date(stats.nextSendAt).toLocaleString() : "—"} small />
+          </div>
+        )}
       </div>
 
       <section className="glass rounded-2xl p-6">
@@ -432,6 +491,15 @@ function SpamCheckPanel({ subject, body }: { subject: string; body: string }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function StatTile({ label, value, accent, small }: { label: string; value: number | string; accent?: string; small?: boolean }) {
+  return (
+    <div className="glass rounded-xl p-3">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={`mt-1 font-bold ${small ? "text-xs" : "text-2xl"} ${accent ?? ""}`}>{value}</div>
     </div>
   );
 }

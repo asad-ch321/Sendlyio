@@ -33,6 +33,7 @@ import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authent
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
 import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
+import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
 import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
 import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 
@@ -160,6 +161,12 @@ const ApiPublicTrackOpenRoute = ApiPublicTrackOpenRouteImport.update({
   path: '/api/public/track/open',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksSendEmailsRoute =
+  ApiPublicHooksSendEmailsRouteImport.update({
+    id: '/api/public/hooks/send-emails',
+    path: '/api/public/hooks/send-emails',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOauthGoogleCallbackRoute = ApiOauthGoogleCallbackRouteImport.update({
   id: '/api/oauth/google/callback',
   path: '/api/oauth/google/callback',
@@ -197,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/': typeof AuthenticatedCampaignsIndexRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRoutesByTo {
@@ -224,6 +232,7 @@ export interface FileRoutesByTo {
   '/campaigns': typeof AuthenticatedCampaignsIndexRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRoutesById {
@@ -253,6 +262,7 @@ export interface FileRoutesById {
   '/_authenticated/campaigns/': typeof AuthenticatedCampaignsIndexRoute
   '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRouteTypes {
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/campaigns/'
     | '/inboxes/$id/warmup'
     | '/api/oauth/google/callback'
+    | '/api/public/hooks/send-emails'
     | '/api/public/track/open'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/inboxes/$id/warmup'
     | '/api/oauth/google/callback'
+    | '/api/public/hooks/send-emails'
     | '/api/public/track/open'
   id:
     | '__root__'
@@ -337,6 +349,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaigns/'
     | '/_authenticated/inboxes/$id/warmup'
     | '/api/oauth/google/callback'
+    | '/api/public/hooks/send-emails'
     | '/api/public/track/open'
   fileRoutesById: FileRoutesById
 }
@@ -352,6 +365,7 @@ export interface RootRouteChildren {
   UnsubscribeRoute: typeof UnsubscribeRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
+  ApiPublicHooksSendEmailsRoute: typeof ApiPublicHooksSendEmailsRoute
   ApiPublicTrackOpenRoute: typeof ApiPublicTrackOpenRoute
 }
 
@@ -525,6 +539,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTrackOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/send-emails': {
+      id: '/api/public/hooks/send-emails'
+      path: '/api/public/hooks/send-emails'
+      fullPath: '/api/public/hooks/send-emails'
+      preLoaderRoute: typeof ApiPublicHooksSendEmailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/oauth/google/callback': {
       id: '/api/oauth/google/callback'
       path: '/api/oauth/google/callback'
@@ -601,6 +622,7 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeRoute: UnsubscribeRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
+  ApiPublicHooksSendEmailsRoute: ApiPublicHooksSendEmailsRoute,
   ApiPublicTrackOpenRoute: ApiPublicTrackOpenRoute,
 }
 export const routeTree = rootRouteImport
