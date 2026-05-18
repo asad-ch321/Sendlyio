@@ -47,7 +47,7 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
         const { data: due, error: pickErr } = await supabaseAdmin
           .from("emails")
           .select(
-            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id",
+            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id, step_order",
           )
           .eq("status", "queued")
           .lte("scheduled_at", nowIso)
@@ -129,6 +129,21 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
               lead.email, email.user_id, email.campaign_id, email.lead_id,
             );
 
+            // For follow-ups, fetch the parent message_id for threading headers.
+            let parentMessageId: string | null = null;
+            if (email.step_order > 0 && email.lead_id && email.campaign_id) {
+              const { data: parent } = await supabaseAdmin
+                .from("emails")
+                .select("message_id")
+                .eq("campaign_id", email.campaign_id)
+                .eq("lead_id", email.lead_id)
+                .eq("status", "sent")
+                .order("step_order", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+              parentMessageId = parent?.message_id ?? null;
+            }
+
             const buildArgs = {
               toEmail: lead.email,
               toName: [lead.first_name, lead.last_name].filter(Boolean).join(" ") || null,
@@ -137,8 +152,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
               trackingToken: email.tracking_token ?? "",
               unsubscribeToken: unsubToken,
               appUrl,
-              inReplyTo: email.message_id ?? null,
-              references: email.message_id ?? null,
+              inReplyTo: parentMessageId,
+              references: parentMessageId,
             };
 
             let result: { messageId: string; threadId: string };
