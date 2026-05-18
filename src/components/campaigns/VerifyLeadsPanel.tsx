@@ -143,22 +143,88 @@ export function VerifyLeadsPanel({ campaignId }: Props) {
             bounce rates and protects mailbox health.
           </p>
         </div>
-        <Button
-          onClick={start}
-          disabled={running || progress.pending === 0 || !progress.reoon_configured}
-          className="gradient-primary text-white"
-        >
-          {running ? (
-            <>
-              <Loader2 className="mr-2 size-4 animate-spin" /> Verifying…
-            </>
-          ) : progress.pending === 0 ? (
-            "All verified"
-          ) : (
-            `Verify ${progress.pending} leads`
-          )}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => setShowSettings((v) => !v)}
+            title="Verification settings"
+          >
+            <Settings2 className="size-4" />
+          </Button>
+          <Button
+            onClick={start}
+            disabled={running || progress.pending === 0 || !progress.reoon_configured}
+            className="gradient-primary text-white"
+          >
+            {running ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" /> Verifying…
+              </>
+            ) : progress.pending === 0 ? (
+              "All verified"
+            ) : (
+              `Verify ${progress.pending} leads`
+            )}
+          </Button>
+        </div>
       </div>
+
+      {showSettings && settings && (
+        <div className="space-y-3 rounded-lg border bg-card/40 p-4">
+          <div className="text-sm font-semibold">Sending policy</div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <Label className="text-sm">Block risky leads from sending</Label>
+              <p className="text-xs text-muted-foreground">
+                Skips catch-all and risky addresses at send time.
+              </p>
+            </div>
+            <Switch
+              checked={settings.block_risky_sends}
+              onCheckedChange={(v) => toggleSetting("block_risky_sends", v)}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <Label className="text-sm">Require verification before sending</Label>
+              <p className="text-xs text-muted-foreground">
+                Blocks unverified leads. Strongest protection for sender reputation.
+              </p>
+            </div>
+            <Switch
+              checked={settings.require_verification}
+              onCheckedChange={(v) => toggleSetting("require_verification", v)}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <Label className="text-sm">Auto-verify on lead import</Label>
+              <p className="text-xs text-muted-foreground">
+                Automatically run verification when new leads are uploaded.
+              </p>
+            </div>
+            <Switch
+              checked={settings.auto_verify_on_import}
+              onCheckedChange={(v) => toggleSetting("auto_verify_on_import", v)}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <Label className="text-sm">Default web enrichment on for new leads</Label>
+              <p className="text-xs text-muted-foreground">
+                Crawls each lead's website via Jina for AI context.
+              </p>
+            </div>
+            <Switch
+              checked={settings.default_enable_enrichment}
+              onCheckedChange={(v) =>
+                toggleSetting("default_enable_enrichment", v)
+              }
+            />
+          </div>
+        </div>
+      )}
 
       {!progress.reoon_configured && (
         <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4">
