@@ -99,7 +99,23 @@ function WarmupPage() {
             <Badge variant={inbox.warmup_status === "active" ? "default" : "secondary"}>
               {inbox.warmup_status}
             </Badge>
-            <Badge variant="outline">Preview mode</Badge>
+            {typeof inbox.warmup_reputation_score === "number" && (
+              <Badge
+                variant="outline"
+                className={
+                  inbox.warmup_reputation_score >= 80
+                    ? "border-emerald-500/40 text-emerald-600"
+                    : inbox.warmup_reputation_score >= 50
+                      ? "border-amber-500/40 text-amber-600"
+                      : "border-red-500/40 text-red-600"
+                }
+              >
+                Reputation {inbox.warmup_reputation_score}
+              </Badge>
+            )}
+            <Badge variant="outline">
+              Volume {inbox.warmup_current_volume}/{inbox.warmup_daily_target}
+            </Badge>
           </div>
         </div>
         <Card className="flex items-center gap-3 p-4">
@@ -117,11 +133,11 @@ function WarmupPage() {
 
       <Card className="mt-6 border-dashed bg-muted/30 p-4">
         <div className="flex gap-3">
-          <AlertTriangle className="size-5 shrink-0 text-amber-500" />
+          <AlertTriangle className="size-5 shrink-0 text-emerald-500" />
           <div className="text-sm text-muted-foreground">
-            Warmup currently runs in <strong className="text-foreground">preview mode</strong> — settings and stats are
-            tracked locally so you can plan a ramp schedule. Real send/reply automation via providers like Mailreach,
-            Smartlead, or Warmup Inbox will be enabled when API keys are configured.
+            Warmup engine runs every 30 minutes: peer inboxes exchange short conversational mail,
+            replies that land in spam get auto-rescued, and your daily volume ramps up as reputation improves
+            (conservative defaults: 5 → +3/day → cap at your target).
           </div>
         </div>
       </Card>

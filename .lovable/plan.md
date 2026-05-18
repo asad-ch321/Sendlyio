@@ -1,90 +1,84 @@
-## V1 Close — 4 Remaining Items
+# Warmup Loop Engine — Final V1 Item
 
-### 1. Warmup loop (sabse bara)
+Yeh V1 ka aakhri bacha hua piece hai. Defaults jo main use kar raha hoon (aap ne skip kiya):
+- **Peer pool**: Hybrid — pehle user ke apne warmup-enabled inboxes try, fallback shared pool (cross-user, sirf warmup mail exchange)
+- **Ramp**: Conservative — start 5/day, +3/day, cap 40/day
 
-**Goal:** Actual warmup send/receive automation jo inbox reputation build kare.
+---
 
-- Naya hook: `src/routes/api/public/hooks/warmup-tick.ts` (every 30 min cron)
-- Naya engine: `src/lib/send/warmup-engine.server.ts`
-  - Sab `inboxes` jahan `warmup_enabled=true AND warmup_status='active'` fetch karo
-  - Daily target ramp: `warmup_current_volume` se aaj ka quota nikalo, already-sent minus karo
-  - **Peer pool**: same user ke doosre warmup-enabled inboxes ko peers ke taur pe use karo (initial — bahar ka shared pool V2 mein)
-  - Har peer pair ke liye: realistic short subject + body (5-10 templates), Gmail/SMTP sender se bhejo
-  - Marker header `X-Warmup-Token: <uuid>` add karo taake reader pehchaan le
-- Reader extension: `gmail-reader` aur `imap-reader` mein warmup-token wale messages detect karo:
-  - Inbox mein mila → `landed_inbox++`, label "warmup" laga ke read mark karo
-  - Spam mein mila → move to inbox + `saved_from_spam++`, `landed_spam++` increment
-  - Auto-reply 30-60% messages pe (random short reply) → next tick mein
-- `warmup_stats` daily upsert (sent, received, landed_inbox, landed_spam, saved_from_spam)
-- `inboxes.warmup_reputation_score` = rolling 7-day inbox-rate * 100, `warmup_last_sync_at` update
-- pg_cron: every 30 min → warmup-tick
+## 1. Database (migration)
 
-### 2. Campaign PDF reports
+Naye columns / tables jahan zarurat ho:
+- `warmup_messages` table — track kiya hua har warmup email (sender_inbox_id, recipient_inbox_id, token, sent_at, detected_at, landed, rescued_from_spam)
+- `inboxes` already has `warmup_*` columns — bas ensure karna hai
 
-- Naya: `src/lib/reports/pdf-generator.server.ts` — pure-JS PDF (pdf-lib, Worker-safe, no native binaries)
-- Naya server fn: `generateCampaignReport({campaignId})` in `src/lib/reports.functions.ts`
-  - Stats aggregate karo (sent, delivered, opened, clicked, replied, bounced, unsub) `emails` + `email_events` se
-  - Top 5 replies snippets
-  - Deliverability summary
-  - PDF generate → `supabaseAdmin.storage.from('campaign-reports').upload(...)`
-  - `campaign_reports` mein row insert
-- UI: `campaigns.$id.tsx` mein "Generate report" button + list of past reports with signed-URL download
+## 2. Templates (`src/lib/warmup/warmup-templates.server.ts`)
 
-### 3. Mailbox health auto-pause
+~30 realistic short subjects + bodies (project update, quick question, thanks, follow-up, lunch, doc share style). Personalized with sender name. Sab pe hidden `X-Warmup-Token: <uuid>` header + body footer marker.
 
-- Naya hook: `src/routes/api/public/hooks/mailbox-health.ts` (daily cron, 03:00 UTC)
-- Logic:
-  - Har inbox ke liye last-24h `emails` + `email_events` count karo (sent, delivered, bounced, replied, complaints)
-  - `mailbox_health_log` mein daily row upsert (bounce_rate, reply_rate, spam_rate, health_score)
-  - Thresholds: bounce_rate > 8% OR spam_rate > 0.3% (rolling 3 days) → `inboxes.status='paused'`, `last_error='Auto-paused: high bounce/spam'`
-  - Recovery: 7 days clean → manual unpause sirf (UI ke through)
-- `inboxes.tsx` UI mein paused badge + reason tooltip
-- pg_cron: daily
+## 3. Peer pool selector (`src/lib/warmup/peer-pool.server.ts`)
 
-### 4. Analytics CSV export + bulk suppression import
+- Own warmup-enabled inboxes filter
+- Agar <3 available → shared pool query (sab users ke warmup-enabled, status=active inboxes)
+- Random pair selection, avoid same-domain to same-domain spam
 
-**Analytics CSV:**
-- `analytics.tsx` mein "Export CSV" button — same date range/filters jo current view use kar raha hai
-- Client-side CSV build (papaparse already nahi, manual escape OK) → `download` as `analytics-<range>.csv`
-- Columns: date, campaign, sent, delivered, opened, clicked, replied, bounced, unsubscribed
+## 4. Sender (`src/lib/warmup/warmup-sender.server.ts`)
 
-**Bulk suppression import:**
-- `suppressions.tsx` mein "Import CSV" button → file picker
-- Parse client-side: 1 email per line OR `email,reason` columns
-- New server fn `bulkAddSuppressions({items: [{email, reason}]})` → batch upsert (max 5000 per call)
-- Progress toast + summary (added/skipped/invalid count)
+- Selected sender inbox se SMTP/Gmail API call
+- `X-Warmup-Token` header inject
+- `warmup_messages` insert
+- `warmup_stats` daily upsert (sent++)
 
-### Technical Notes
+## 5. Reader / Auto-rescue (`src/lib/warmup/warmup-reader.server.ts`)
 
-- pg_cron jobs ko `cron.schedule` ke through `apikey` header ke saath setup (Supabase insert tool se, migration nahi)
-- PDF generation: `pdf-lib` package (Worker-compatible, no sharp/canvas needed)
-- Warmup engine email send: existing `gmail-sender.server.ts` / `smtp-sender.server.ts` reuse karo
-- Warmup reader: existing `gmail-reader` / `imap-reader` mein hook add karo — `check-replies` hook already invoke karta hai, wahi warmup-marker processing bhi karega (alag cron nahi chahiye reader ke liye)
+Har warmup-enabled inbox ke liye:
+- Gmail API ya IMAP se inbox + spam folder scan (last 24h)
+- `X-Warmup-Token` header match → warmup mail confirmed
+- Agar spam mein → label remove + move to inbox + mark as read + star (Gmail) / IMAP equivalent
+- `warmup_messages.detected_at`, `landed` (inbox|spam), `rescued_from_spam` update
+- `warmup_stats` upsert (received++, landed_inbox++, landed_spam++, saved_from_spam++)
 
-### File changes (approx)
+## 6. Cron tick (`src/routes/api/public/hooks/warmup-tick.ts`)
+
+Har 30 min:
+- Active warmup inboxes loop
+- Per inbox: `warmup_current_volume / 48` mails is tick mein bhejo (48 slots/day)
+- Sender call
+- Sab inboxes pe reader run
+
+## 7. Daily roll-up (`src/routes/api/public/hooks/warmup-daily.ts`)
+
+Roz 02:00 UTC:
+- Har inbox: rolling 7-day `landed_inbox / received * 100` = `warmup_reputation_score`
+- Ramp: agar reputation > 80 AND `warmup_current_volume < warmup_daily_target` → `current_volume += 3`
+- Agar reputation < 50 → `current_volume = max(5, current_volume - 5)` (back-off)
+- `inboxes.warmup_reputation_score` update
+
+## 8. Cron jobs (pg_cron)
 
 ```
-NEW  src/lib/send/warmup-engine.server.ts
-NEW  src/lib/send/warmup-templates.server.ts
-NEW  src/routes/api/public/hooks/warmup-tick.ts
-NEW  src/routes/api/public/hooks/mailbox-health.ts
-NEW  src/lib/reports/pdf-generator.server.ts
-NEW  src/lib/reports.functions.ts
-EDIT src/lib/send/gmail-reader.server.ts        (warmup marker detect + auto-rescue)
-EDIT src/lib/send/imap-reader.server.ts         (same)
-EDIT src/lib/suppressions.functions.ts          (bulkAddSuppressions)
-EDIT src/routes/_authenticated/campaigns.$id.tsx (report UI)
-EDIT src/routes/_authenticated/analytics.tsx     (CSV export button)
-EDIT src/routes/_authenticated/suppressions.tsx  (bulk import)
-EDIT src/routes/_authenticated/inboxes.tsx       (paused state)
-SQL  pg_cron warmup-tick (30 min) + mailbox-health (daily)
-DEP  bun add pdf-lib
+warmup-tick (*/30 * * * *) → /api/public/hooks/warmup-tick
+warmup-daily (0 2 * * *)   → /api/public/hooks/warmup-daily
 ```
 
-### Sequence
+## 9. UI updates
 
-1. Mailbox auto-pause + bulk suppression + analytics CSV (chote, ~1 batch)
-2. Campaign PDF reports
-3. Warmup loop (sabse bara, end pe)
+- `inboxes.tsx` — warmup status badge (active/inactive/paused), reputation score, current volume / target progress bar
+- `inboxes.$id.tsx` (warmup tab) — last 7-day chart: sent, landed_inbox vs spam, rescued, reputation trend
+- Toggle: Start/Stop warmup (sets `warmup_status` + `warmup_started_at`)
 
-Approve karein toh start karta hun item 1 se.
+## Files to create
+- `supabase/migrations/<ts>_warmup_messages.sql`
+- `src/lib/warmup/warmup-templates.server.ts`
+- `src/lib/warmup/peer-pool.server.ts`
+- `src/lib/warmup/warmup-sender.server.ts`
+- `src/lib/warmup/warmup-reader.server.ts`
+- `src/routes/api/public/hooks/warmup-tick.ts`
+- `src/routes/api/public/hooks/warmup-daily.ts`
+
+## Files to edit
+- `src/lib/warmup.functions.ts` — startWarmup, stopWarmup, getWarmupStats server fns
+- `src/routes/_authenticated/inboxes.tsx` — warmup column + toggle
+- `src/routes/_authenticated/inboxes.$id.tsx` — warmup tab charts (if exists, else add)
+
+Approve karein to implement kar deta hoon.

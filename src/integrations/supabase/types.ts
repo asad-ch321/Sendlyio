@@ -1055,6 +1055,60 @@ export type Database = {
         }
         Relationships: []
       }
+      warmup_messages: {
+        Row: {
+          created_at: string
+          detected_at: string | null
+          error_message: string | null
+          id: string
+          landed: string | null
+          message_id: string | null
+          recipient_inbox_id: string
+          recipient_user_id: string
+          rescued_from_spam: boolean
+          sender_inbox_id: string
+          sender_user_id: string
+          sent_at: string
+          status: string
+          subject: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          detected_at?: string | null
+          error_message?: string | null
+          id?: string
+          landed?: string | null
+          message_id?: string | null
+          recipient_inbox_id: string
+          recipient_user_id: string
+          rescued_from_spam?: boolean
+          sender_inbox_id: string
+          sender_user_id: string
+          sent_at?: string
+          status?: string
+          subject?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          detected_at?: string | null
+          error_message?: string | null
+          id?: string
+          landed?: string | null
+          message_id?: string | null
+          recipient_inbox_id?: string
+          recipient_user_id?: string
+          rescued_from_spam?: boolean
+          sender_inbox_id?: string
+          sender_user_id?: string
+          sent_at?: string
+          status?: string
+          subject?: string | null
+          token?: string
+        }
+        Relationships: []
+      }
       warmup_stats: {
         Row: {
           created_at: string
