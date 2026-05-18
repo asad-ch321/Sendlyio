@@ -33,6 +33,8 @@ import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authent
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
 import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
+import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
+import { Route as ApiPublicHooksWarmupDailyRouteImport } from './routes/api/public/hooks/warmup-daily'
 import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
 import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
@@ -163,6 +165,18 @@ const ApiPublicTrackOpenRoute = ApiPublicTrackOpenRouteImport.update({
   path: '/api/public/track/open',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWarmupTickRoute =
+  ApiPublicHooksWarmupTickRouteImport.update({
+    id: '/api/public/hooks/warmup-tick',
+    path: '/api/public/hooks/warmup-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWarmupDailyRoute =
+  ApiPublicHooksWarmupDailyRouteImport.update({
+    id: '/api/public/hooks/warmup-daily',
+    path: '/api/public/hooks/warmup-daily',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSendEmailsRoute =
   ApiPublicHooksSendEmailsRouteImport.update({
     id: '/api/public/hooks/send-emails',
@@ -221,6 +235,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
+  '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
+  '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRoutesByTo {
@@ -251,6 +267,8 @@ export interface FileRoutesByTo {
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
+  '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
+  '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRoutesById {
@@ -283,6 +301,8 @@ export interface FileRoutesById {
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
+  '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
+  '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRouteTypes {
@@ -315,6 +335,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/send-emails'
+    | '/api/public/hooks/warmup-daily'
+    | '/api/public/hooks/warmup-tick'
     | '/api/public/track/open'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -345,6 +367,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/send-emails'
+    | '/api/public/hooks/warmup-daily'
+    | '/api/public/hooks/warmup-tick'
     | '/api/public/track/open'
   id:
     | '__root__'
@@ -376,6 +400,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/send-emails'
+    | '/api/public/hooks/warmup-daily'
+    | '/api/public/hooks/warmup-tick'
     | '/api/public/track/open'
   fileRoutesById: FileRoutesById
 }
@@ -394,6 +420,8 @@ export interface RootRouteChildren {
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
   ApiPublicHooksMailboxHealthRoute: typeof ApiPublicHooksMailboxHealthRoute
   ApiPublicHooksSendEmailsRoute: typeof ApiPublicHooksSendEmailsRoute
+  ApiPublicHooksWarmupDailyRoute: typeof ApiPublicHooksWarmupDailyRoute
+  ApiPublicHooksWarmupTickRoute: typeof ApiPublicHooksWarmupTickRoute
   ApiPublicTrackOpenRoute: typeof ApiPublicTrackOpenRoute
 }
 
@@ -567,6 +595,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTrackOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/warmup-tick': {
+      id: '/api/public/hooks/warmup-tick'
+      path: '/api/public/hooks/warmup-tick'
+      fullPath: '/api/public/hooks/warmup-tick'
+      preLoaderRoute: typeof ApiPublicHooksWarmupTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/warmup-daily': {
+      id: '/api/public/hooks/warmup-daily'
+      path: '/api/public/hooks/warmup-daily'
+      fullPath: '/api/public/hooks/warmup-daily'
+      preLoaderRoute: typeof ApiPublicHooksWarmupDailyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/send-emails': {
       id: '/api/public/hooks/send-emails'
       path: '/api/public/hooks/send-emails'
@@ -667,6 +709,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
   ApiPublicHooksMailboxHealthRoute: ApiPublicHooksMailboxHealthRoute,
   ApiPublicHooksSendEmailsRoute: ApiPublicHooksSendEmailsRoute,
+  ApiPublicHooksWarmupDailyRoute: ApiPublicHooksWarmupDailyRoute,
+  ApiPublicHooksWarmupTickRoute: ApiPublicHooksWarmupTickRoute,
   ApiPublicTrackOpenRoute: ApiPublicTrackOpenRoute,
 }
 export const routeTree = rootRouteImport
