@@ -122,11 +122,17 @@ export type Database = {
         Row: {
           agent_brief: Json | null
           agent_managed: boolean
+          auto_verify_on_import: boolean
+          block_risky_sends: boolean
           created_at: string
           daily_send_limit: number | null
+          default_enable_enrichment: boolean
           id: string
           inbox_ids: string[] | null
           name: string
+          pending_verification_started_at: string | null
+          pending_verification_task_id: string | null
+          require_verification: boolean
           schedule_days: number[] | null
           schedule_end_hour: number | null
           schedule_start_hour: number | null
@@ -138,11 +144,17 @@ export type Database = {
         Insert: {
           agent_brief?: Json | null
           agent_managed?: boolean
+          auto_verify_on_import?: boolean
+          block_risky_sends?: boolean
           created_at?: string
           daily_send_limit?: number | null
+          default_enable_enrichment?: boolean
           id?: string
           inbox_ids?: string[] | null
           name: string
+          pending_verification_started_at?: string | null
+          pending_verification_task_id?: string | null
+          require_verification?: boolean
           schedule_days?: number[] | null
           schedule_end_hour?: number | null
           schedule_start_hour?: number | null
@@ -154,11 +166,17 @@ export type Database = {
         Update: {
           agent_brief?: Json | null
           agent_managed?: boolean
+          auto_verify_on_import?: boolean
+          block_risky_sends?: boolean
           created_at?: string
           daily_send_limit?: number | null
+          default_enable_enrichment?: boolean
           id?: string
           inbox_ids?: string[] | null
           name?: string
+          pending_verification_started_at?: string | null
+          pending_verification_task_id?: string | null
+          require_verification?: boolean
           schedule_days?: number[] | null
           schedule_end_hour?: number | null
           schedule_start_hour?: number | null
@@ -510,6 +528,7 @@ export type Database = {
           created_at: string
           custom_fields: Json | null
           email: string
+          enable_web_enrichment: boolean
           enriched_at: string | null
           enrichment: Json | null
           excluded: boolean
@@ -524,6 +543,10 @@ export type Database = {
           user_id: string
           verdict_at: string | null
           verdict_reason: string | null
+          verification_provider: string | null
+          verification_raw: Json | null
+          verification_score: number | null
+          verification_status: Database["public"]["Enums"]["verification_status"]
           verified_at: string | null
           website: string | null
         }
@@ -535,6 +558,7 @@ export type Database = {
           created_at?: string
           custom_fields?: Json | null
           email: string
+          enable_web_enrichment?: boolean
           enriched_at?: string | null
           enrichment?: Json | null
           excluded?: boolean
@@ -549,6 +573,10 @@ export type Database = {
           user_id: string
           verdict_at?: string | null
           verdict_reason?: string | null
+          verification_provider?: string | null
+          verification_raw?: Json | null
+          verification_score?: number | null
+          verification_status?: Database["public"]["Enums"]["verification_status"]
           verified_at?: string | null
           website?: string | null
         }
@@ -560,6 +588,7 @@ export type Database = {
           created_at?: string
           custom_fields?: Json | null
           email?: string
+          enable_web_enrichment?: boolean
           enriched_at?: string | null
           enrichment?: Json | null
           excluded?: boolean
@@ -574,6 +603,10 @@ export type Database = {
           user_id?: string
           verdict_at?: string | null
           verdict_reason?: string | null
+          verification_provider?: string | null
+          verification_raw?: Json | null
+          verification_score?: number | null
+          verification_status?: Database["public"]["Enums"]["verification_status"]
           verified_at?: string | null
           website?: string | null
         }
@@ -1070,6 +1103,14 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      verification_status:
+        | "unverified"
+        | "valid"
+        | "invalid"
+        | "risky"
+        | "unknown"
+        | "catch_all"
+        | "disposable"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1198,6 +1239,15 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      verification_status: [
+        "unverified",
+        "valid",
+        "invalid",
+        "risky",
+        "unknown",
+        "catch_all",
+        "disposable",
+      ],
     },
   },
 } as const
