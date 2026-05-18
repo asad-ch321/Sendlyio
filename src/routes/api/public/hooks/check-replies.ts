@@ -4,6 +4,8 @@ import { fetchNewMessages } from "@/lib/send/gmail-reader.server";
 import { fetchNewImapMessages } from "@/lib/send/imap-reader.server";
 import { stopFollowupsForLead } from "@/lib/send/followup-scheduler.server";
 import { classifyAndDraftInbound } from "@/lib/replies/classify-reply.server";
+import { parseBounceNotification } from "@/lib/send/gmail-bounce-parser.server";
+import { handleBounce } from "@/lib/send/bounce.server";
 
 export const Route = createFileRoute("/api/public/hooks/check-replies")({
   server: {
@@ -25,6 +27,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
         let inboxesProcessed = 0;
         let repliesFound = 0;
         let followupsStopped = 0;
+        let bouncesHandled = 0;
 
         for (const inbox of inboxes ?? []) {
           try {
@@ -35,6 +38,57 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
             inboxesProcessed++;
 
             for (const msg of messages) {
+              // ---- Bounce detection (Gmail/IMAP DSNs arrive as inbound mail) ----
+              const bounce = parseBounceNotification({
+                fromEmail: msg.fromEmail,
+                subject: msg.subject,
+                snippet: msg.snippet,
+              });
+              if (bounce) {
+                // Resolve the failed recipient to a lead under this inbox's user.
+                let leadRow: { id: string; email: string; campaign_id: string | null } | null = null;
+                if (bounce.failedRecipient) {
+                  const { data } = await supabaseAdmin
+                    .from("leads")
+                    .select("id, email, campaign_id")
+                    .eq("user_id", inbox.user_id)
+                    .eq("email", bounce.failedRecipient)
+                    .limit(1)
+                    .maybeSingle();
+                  leadRow = data;
+                }
+                // Fallback: look up via the sent email thread, if matchable.
+                if (!leadRow) {
+                  const { data: sent } = await supabaseAdmin
+                    .from("emails")
+                    .select("lead_id, campaign_id, leads:lead_id(id, email, campaign_id)")
+                    .eq("inbox_id", inbox.id)
+                    .eq("thread_id", msg.threadId)
+                    .eq("status", "sent")
+                    .limit(1)
+                    .maybeSingle();
+                  const linked = (sent as any)?.leads;
+                  if (linked) leadRow = linked;
+                }
+                if (leadRow) {
+                  try {
+                    await handleBounce(supabaseAdmin, {
+                      userId: inbox.user_id,
+                      leadId: leadRow.id,
+                      leadEmail: leadRow.email,
+                      campaignId: leadRow.campaign_id,
+                      type: bounce.type,
+                      reason: bounce.reason,
+                    });
+                    bouncesHandled++;
+                  } catch (e: any) {
+                    console.error("handleBounce failed", e?.message ?? e);
+                  }
+                }
+                // Don't treat bounce notifications as replies.
+                continue;
+              }
+
               // Match this thread to an email we sent.
               const { data: sentEmail } = await supabaseAdmin
                 .from("emails")
@@ -139,6 +193,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
           inboxesProcessed,
           repliesFound,
           followupsStopped,
+          bouncesHandled,
         });
       },
     },

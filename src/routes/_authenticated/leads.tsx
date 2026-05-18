@@ -38,6 +38,7 @@ type Lead = {
   status: string;
   campaign_id: string | null;
   created_at: string;
+  last_bounce_reason: string | null;
 };
 
 type Campaign = { id: string; name: string };
@@ -69,6 +70,7 @@ function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
 
   const load = async () => {
     setLoading(true);
@@ -86,6 +88,7 @@ function LeadsPage() {
 
   const filtered = leads.filter((l) => {
     if (filterCampaign !== "all" && l.campaign_id !== filterCampaign) return false;
+    if (filterStatus !== "all" && l.status !== filterStatus) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -157,7 +160,7 @@ function LeadsPage() {
             />
           </div>
           <Select value={filterCampaign} onValueChange={setFilterCampaign}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger className="w-[180px]">
               <SelectValue placeholder="All campaigns" />
             </SelectTrigger>
             <SelectContent>
@@ -165,6 +168,18 @@ function LeadsPage() {
               {campaigns.map((c) => (
                 <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="sent">Sent</SelectItem>
+              <SelectItem value="replied">Replied</SelectItem>
+              <SelectItem value="bounced">Bounced</SelectItem>
             </SelectContent>
           </Select>
           <span className="text-sm text-muted-foreground font-mono">
@@ -232,7 +247,18 @@ function LeadsPage() {
                           {customCount > 0 ? `${customCount} field${customCount > 1 ? "s" : ""}` : "—"}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant={l.status === "sent" ? "default" : "secondary"}>{l.status}</Badge>
+                          <Badge
+                            variant={
+                              l.status === "sent"
+                                ? "default"
+                                : l.status === "bounced"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                            title={l.status === "bounced" && l.last_bounce_reason ? l.last_bounce_reason : undefined}
+                          >
+                            {l.status}
+                          </Badge>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <Button size="icon" variant="ghost" onClick={() => deleteLead(l.id)}>
