@@ -198,12 +198,44 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             };
 
             let result: { messageId: string; threadId: string };
-            if (inbox.provider === "gmail") {
-              result = await sendViaGmail(inbox as any, buildArgs);
-            } else if (inbox.provider === "smtp") {
-              result = await sendViaSmtp(inbox as any, buildArgs);
-            } else {
-              throw new Error(`Unknown provider: ${inbox.provider}`);
+            try {
+              if (inbox.provider === "gmail") {
+                result = await sendViaGmail(inbox as any, buildArgs);
+              } else if (inbox.provider === "smtp") {
+                result = await sendViaSmtp(inbox as any, buildArgs);
+              } else {
+                throw new Error(`Unknown provider: ${inbox.provider}`);
+              }
+            } catch (sendErr: any) {
+              // SMTP-path bounce detection (Gmail bounces arrive as inbound replies, handled elsewhere)
+              if (inbox.provider === "smtp") {
+                const { type, reason } = classifySmtpError(sendErr);
+                if (type) {
+                  const { suppressed, finalType } = await handleBounce(supabaseAdmin, {
+                    userId: email.user_id,
+                    leadId: email.lead_id,
+                    leadEmail: lead.email,
+                    campaignId: email.campaign_id,
+                    type,
+                    reason,
+                  });
+                  await supabaseAdmin
+                    .from("emails")
+                    .update({
+                      status: "failed",
+                      bounced_at: new Date().toISOString(),
+                      error_message: `${finalType} bounce: ${reason}`.slice(0, 500),
+                      attempts: (email.attempts ?? 0) + 1,
+                    })
+                    .eq("id", email.id);
+                  failed++;
+                  if (suppressed) {
+                    console.log(`send-emails: hard-suppressed ${lead.email}`);
+                  }
+                  continue;
+                }
+              }
+              throw sendErr;
             }
 
             await supabaseAdmin
