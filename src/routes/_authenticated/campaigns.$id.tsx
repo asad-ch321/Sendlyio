@@ -54,6 +54,7 @@ function CampaignDetail() {
   const [leadCount, setLeadCount] = useState(0);
   const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; stopped: number; replied: number; nextSendAt: string | null } | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [smtpMissingImap, setSmtpMissingImap] = useState<SmtpInboxMissingImap[]>([]);
   const callLaunch = useServerFn(launchCampaign);
   const callPause = useServerFn(pauseCampaign);
   const callResume = useServerFn(resumeCampaign);
@@ -66,9 +67,25 @@ function CampaignDetail() {
       supabase.from("sequences").select("*").eq("campaign_id", id).order("step_order"),
       supabase.from("leads").select("id", { count: "exact", head: true }).eq("campaign_id", id),
     ]);
-    setCampaign(c as Campaign);
+    const campaignRow = c as Campaign | null;
+    setCampaign(campaignRow);
     setSteps((s as Sequence[]) ?? []);
     setLeadCount(count ?? 0);
+
+    // Look up SMTP inboxes without IMAP configured (for warning banner).
+    let q = supabase
+      .from("inboxes")
+      .select("id, email, imap_host, provider")
+      .eq("provider", "smtp");
+    const selected = campaignRow?.inbox_ids ?? [];
+    if (selected.length > 0) q = q.in("id", selected);
+    const { data: ibxs } = await q;
+    setSmtpMissingImap(
+      (ibxs ?? [])
+        .filter((i: any) => !i.imap_host)
+        .map((i: any) => ({ id: i.id, email: i.email })),
+    );
+
     setLoading(false);
   };
 
