@@ -259,6 +259,11 @@ function InboxesPage() {
                       Warmup day {warmup.dayNumber}/14
                     </Badge>
                   ) : null}
+                  {ibx.provider === "smtp" && !ibx.imap_host && (
+                    <Badge variant="outline" className="border-amber-500/40 text-amber-600 text-xs" title="Add IMAP host/user/password in inbox settings to enable reply detection.">
+                      Reply detection disabled — add IMAP credentials
+                    </Badge>
+                  )}
                 </div>
                 <div className="mt-0.5 truncate text-sm text-muted-foreground">{ibx.email}</div>
                 <div className="mt-1 text-xs text-muted-foreground">
