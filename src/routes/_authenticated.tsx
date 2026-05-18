@@ -38,6 +38,7 @@ function AuthLayout() {
 
   const [pendingReplies, setPendingReplies] = useState<number>(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (loading) return;
