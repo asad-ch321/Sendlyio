@@ -296,11 +296,12 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
             email: lead.email,
           });
           const unsubUrl = `${appUrl}/api/public/unsubscribe?t=${unsubToken}`;
-          const rows = [triple.first, triple.followup1, triple.followup2].map((r) => ({
+          const rows = [triple.first, triple.followup1, triple.followup2].map((r, idx) => ({
             user_id: userId,
             campaign_id: data.campaignId,
             lead_id: lead.id,
             status: "draft",
+            step_order: idx,
             subject: r.subject,
             body: appendUnsubscribeFooter(r.body, unsubUrl),
             tracking_token: randomToken(),
@@ -432,11 +433,12 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
     const unsubUrl = `${getAppUrl()}/api/public/unsubscribe?t=${unsubToken}`;
 
     const nowIso = new Date().toISOString();
-    const rows = [triple.first, triple.followup1, triple.followup2].map((e) => ({
+    const rows = [triple.first, triple.followup1, triple.followup2].map((e, idx) => ({
       user_id: userId,
       campaign_id: lead.campaign_id,
       lead_id: lead.id,
       status: "draft",
+      step_order: idx,
       subject: e.subject,
       body: appendUnsubscribeFooter(e.body, unsubUrl),
       tracking_token: randomToken(),

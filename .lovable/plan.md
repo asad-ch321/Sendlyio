@@ -1,100 +1,115 @@
-## Phase 5 — Send Loop
+# Phase 5.5 — Follow-up Sequences & Reply Detection
 
-User choices:
-- Transport: **Gmail API + SMTP** (jo inbox jis tarah connected hai)
-- Scheduling: **Smart** (even pace + inbox health adjust)
-- Cron: **Har 3 minute**
-- Retries: **3 attempts**
+## Goal
+Step 0 ke baad automatically follow-up steps (1, 2, 3...) schedule hon, aur agar lead reply kare to baqi follow-ups cancel ho jayein.
 
 ---
 
-### 1. Scheduler (campaign launch ke waqt)
+## 1. Follow-up Scheduling
 
-Server function: `scheduleCampaignEmails(campaignId)`
+**Trigger**: Jab koi email `sent` ho jaye (send-emails hook ke andar), check karo agar us sequence ka next step exist karta hai.
 
-- Campaign ke approved leads + sequences (step 0) loop karo
-- Har lead ke liye `emails` row insert karo with:
-  - `scheduled_at` = campaign timezone ke andar next available slot
-  - `inbox_id` = round-robin from `campaign.inbox_ids`
-  - `status = 'queued'`
-- **Smart pacing formula**:
-  - Window minutes = (end_hour − start_hour) × 60
-  - Effective limit per inbox = `daily_limit × (health_score / 100)`
-  - Gap = window / effective_limit
-  - Random jitter ±20% taake natural lage
-- Schedule_days respect karo (Mon–Fri default)
-- Campaign status `draft → active`
+**Logic**:
+- `sequences` table se same campaign ka `step_order = current + 1` fetch karo
+- Agar mila to naya `emails` row insert karo:
+  - `lead_id`, `campaign_id`, `inbox_id` (same inbox — thread continuity)
+  - `sequence_id` = next step
+  - `subject` = next step ka subject (ya `Re: <original>` agar blank)
+  - `body` = next step ka body (AI-generated already from Phase 4, ya template)
+  - `scheduled_at` = `now() + delay_days` (sequence row se), campaign window me snap kiya hua
+  - `status = 'queued'` (ya `'approved'` agar approval gate skip karna ho — config se)
+  - `thread_id` + `message_id` parent se inherit (taake reply same thread me jaye)
+  - `attempts = 0`
 
-### 2. Cron worker (har 3 min)
+**File**: `src/lib/send/followup-scheduler.server.ts` — helper `scheduleNextStep(parentEmail)`.
 
-Server route: `src/routes/api/public/hooks/send-emails.ts`
+Send hook me success branch me call:
+```ts
+await scheduleNextStep(supabaseAdmin, email, result);
+```
 
-- Auth: `apikey` header (Supabase anon key)
-- Pick due emails: `status='queued' AND scheduled_at <= now() AND campaign.status='active'`
-- Batch size: 20 per run
-- Har email ke liye:
-  - Inbox load karo, check `sent_today < daily_limit` (CURRENT_DATE reset)
-  - Token expired? → refresh (Gmail) ya skip (SMTP)
-  - Send karo (Gmail API ya SMTP ke through)
-  - Success: `status='sent'`, `sent_at=now()`, `message_id`, `thread_id` save; `increment_inbox_send_count()` call
-  - Fail: `attempts++`, `error_message` save
-    - `attempts < 3` → `status='queued'`, `scheduled_at = now() + 10 min` (backoff)
-    - `attempts >= 3` → `status='failed'`
+---
 
-### 3. Send transports
+## 2. Reply Detection (Gmail)
 
-**Gmail API path** (`inbox.provider='gmail'` + OAuth token):
-- Refresh access token agar expired
-- RFC 2822 message build karo (with tracking pixel + unsubscribe link)
-- POST `/gmail/v1/users/me/messages/send`
+**New cron hook**: `src/routes/api/public/hooks/check-replies.ts` (har 5 min)
 
-**SMTP path** (`inbox.provider='smtp'` + SMTP creds):
-- nodemailer transporter banao (decrypt creds)
-- `transporter.sendMail({...})`
+**Per Gmail inbox**:
+- Token refresh
+- `GET /gmail/v1/users/me/history?startHistoryId=<inbox.last_history_id>` (incremental)
+- Naye `messagesAdded` ke threads collect karo
+- Har thread ke liye check: kya hum ne is thread me bheja tha? (`emails.thread_id = X`)
+- Agar haan aur incoming message ka `From` != inbox.email:
+  - `inbound_replies` row insert (existing table) with `lead_id`, `campaign_id`, `thread_id`, snippet, received_at
+  - **Stop follow-ups**: us lead ke baqi `status='queued'` emails ko `status='stopped'` mark karo (same campaign)
+  - Lead status `replied` set karo
+- `inboxes.last_history_id` update karo
 
-Dono se `message_id` + `thread_id` capture karo.
+**SMTP inboxes**: skip (no IMAP in Phase 5.5 — user ko bata dena, IMAP Phase 6 ke liye)
 
-### 4. pg_cron setup
+---
+
+## 3. DB Changes (migration)
+
+- `inboxes` me column: `last_history_id text` (Gmail watermark)
+- `emails.status` enum me `'stopped'` add (agar already nahi)
+- `inbound_replies` table verify — agar nahi to create:
+  ```sql
+  CREATE TABLE inbound_replies (
+    id uuid PK default gen_random_uuid(),
+    user_id uuid, campaign_id uuid, lead_id uuid, inbox_id uuid,
+    thread_id text, from_email text, snippet text,
+    received_at timestamptz default now(),
+    created_at timestamptz default now()
+  );
+  -- RLS: user_id = auth.uid()
+  ```
+
+---
+
+## 4. pg_cron
 
 ```sql
 SELECT cron.schedule(
-  'send-emails-loop',
-  '*/3 * * * *',
-  $$
-  SELECT net.http_post(
-    url:='https://project--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app/api/public/hooks/send-emails',
-    headers:='{"Content-Type":"application/json","apikey":"<ANON_KEY>"}'::jsonb,
+  'check-replies-loop',
+  '*/5 * * * *',
+  $$ SELECT net.http_post(
+    url:='https://project--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app/api/public/hooks/check-replies',
+    headers:='{"Content-Type":"application/json","apikey":"<ANON>"}'::jsonb,
     body:='{}'::jsonb
-  );
-  $$
+  ); $$
 );
 ```
 
-### 5. UI changes
+---
 
-**Campaign detail page** (`src/routes/_authenticated/campaigns.$campaignId.tsx`):
-- "Launch Campaign" button (when status='draft' & approved leads exist)
-  - Confirms → calls `scheduleCampaignEmails` → activates
-- "Pause" / "Resume" buttons (active ↔ paused)
-- Live counters: Queued / Sent / Failed (poll every 10s)
-- Next send time preview
+## 5. UI Changes
 
-### 6. Files
+**Campaign detail** (`campaigns.$id.tsx`):
+- Stat tile add: **Replied** count
+- **Stopped** count (optional)
 
-**New:**
-- `src/lib/send/scheduler.functions.ts` — `scheduleCampaignEmails`, `pauseCampaign`, `resumeCampaign`
-- `src/lib/send/gmail-sender.server.ts` — Gmail API send + token refresh
-- `src/lib/send/smtp-sender.server.ts` — nodemailer wrapper
-- `src/lib/send/message-builder.server.ts` — RFC 2822 builder, tracking pixel, unsub link
-- `src/routes/api/public/hooks/send-emails.ts` — cron worker
+**Replies page** (`_authenticated/replies.tsx`):
+- Pehle se exists — verify ke `inbound_replies` se data dikha raha hai
+- Per-reply: lead name, snippet, "View thread" (Gmail link), campaign
 
-**Edited:**
-- `src/routes/_authenticated/campaigns.$campaignId.tsx` — Launch/Pause UI + counters
+---
 
-**Deps:** `bun add nodemailer @types/nodemailer`
+## Files
 
-### Technical notes
-- nodemailer is Worker-compatible (used in pure JS mode, no native deps)
-- Token refresh uses `GOOGLE_OAUTH_CLIENT_ID/SECRET` (already in secrets)
-- Encryption helper for SMTP/OAuth tokens already exists from Phase 2 (inbox connect)
-- All DB writes use `supabaseAdmin` in the cron route (bypasses RLS); user-triggered actions use `requireSupabaseAuth`
+**New**:
+- `src/lib/send/followup-scheduler.server.ts`
+- `src/routes/api/public/hooks/check-replies.ts`
+- `src/lib/send/gmail-reader.server.ts` — history API + thread fetch
+
+**Edited**:
+- `src/routes/api/public/hooks/send-emails.ts` — call `scheduleNextStep` on success
+- `src/routes/_authenticated/campaigns.$id.tsx` — Replied tile
+- DB migration for `last_history_id` + `stopped` status + `inbound_replies` (if missing)
+
+---
+
+## Open question
+Follow-ups ko approval gate se guzarna hai ya direct queue me dalna hai? Default: **direct queue** (faster), kyunki step 0 already approve ho chuka hai. Agar approve chahiye to status `approved` set karo aur user manually launch kare.
+
+Bolo "haan" to start kerdun.

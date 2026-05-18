@@ -85,12 +85,15 @@ export const launchCampaign = createServerFn({ method: "POST" })
 
     // Pick approved emails not yet scheduled (status='draft' approved by approval gate).
     // Approval is stored on emails.status='approved'.
+    // Only schedule the FIRST step (step_order=0). Follow-ups are scheduled
+    // automatically after each step sends successfully.
     const { data: pending, error: eErr } = await supabase
       .from("emails")
       .select("id, lead_id")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
       .eq("status", "approved")
+      .eq("step_order", 0)
       .is("scheduled_at", null);
     if (eErr) throw new Error(eErr.message);
 
@@ -199,8 +202,8 @@ export const getCampaignSendStats = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ campaignId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const counts: Record<string, number> = { queued: 0, sent: 0, failed: 0, approved: 0 };
-    for (const status of ["queued", "sent", "failed", "approved"] as const) {
+    const counts: Record<string, number> = { queued: 0, sent: 0, failed: 0, approved: 0, stopped: 0 };
+    for (const status of ["queued", "sent", "failed", "approved", "stopped"] as const) {
       const { count } = await supabase
         .from("emails")
         .select("id", { count: "exact", head: true })
@@ -209,6 +212,11 @@ export const getCampaignSendStats = createServerFn({ method: "POST" })
         .eq("status", status);
       counts[status] = count ?? 0;
     }
+    const { count: replied } = await supabase
+      .from("inbound_replies")
+      .select("id", { count: "exact", head: true })
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", userId);
     const { data: next } = await supabase
       .from("emails")
       .select("scheduled_at")
@@ -218,5 +226,5 @@ export const getCampaignSendStats = createServerFn({ method: "POST" })
       .order("scheduled_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    return { ...counts, nextSendAt: next?.scheduled_at ?? null };
+    return { ...counts, replied: replied ?? 0, nextSendAt: next?.scheduled_at ?? null };
   });
