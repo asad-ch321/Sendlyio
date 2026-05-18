@@ -193,6 +193,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
           inboxesProcessed,
           repliesFound,
           followupsStopped,
+          bouncesHandled,
         });
       },
     },
