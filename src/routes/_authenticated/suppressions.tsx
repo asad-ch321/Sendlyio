@@ -3,12 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { listSuppressions, addSuppression, removeSuppression } from "@/lib/suppressions.functions";
+import { listSuppressions, addSuppression, removeSuppression, bulkAddSuppressions } from "@/lib/suppressions.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, MailX, Plus, Trash2 } from "lucide-react";
+import { Loader2, MailX, Plus, Trash2, Upload } from "lucide-react";
+import { useRef } from "react";
 
 export const Route = createFileRoute("/_authenticated/suppressions")({
   component: SuppressionsPage,
@@ -19,6 +20,8 @@ function SuppressionsPage() {
   const fetchFn = useServerFn(listSuppressions);
   const addFn = useServerFn(addSuppression);
   const removeFn = useServerFn(removeSuppression);
+  const bulkFn = useServerFn(bulkAddSuppressions);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["suppressions"], queryFn: () => fetchFn(),
@@ -36,6 +39,42 @@ function SuppressionsPage() {
     onSuccess: () => { toast.success("Removed"); qc.invalidateQueries({ queryKey: ["suppressions"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const bulk = useMutation({
+    mutationFn: (items: { email: string; reason: "unsubscribe" | "bounce" | "complaint" | "manual" }[]) =>
+      bulkFn({ data: { items } }),
+    onSuccess: (r) => {
+      toast.success(`Imported ${r.added} contacts`);
+      qc.invalidateQueries({ queryKey: ["suppressions"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const handleCsv = async (file: File) => {
+    const text = await file.text();
+    const validReasons = new Set(["unsubscribe", "bounce", "complaint", "manual"]);
+    const items: { email: string; reason: "unsubscribe" | "bounce" | "complaint" | "manual" }[] = [];
+    let skipped = 0;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.toLowerCase().startsWith("email")) continue;
+      const parts = line.split(/[,;]/).map((s) => s.trim().replace(/^"|"$/g, ""));
+      const email = parts[0]?.toLowerCase();
+      const reasonRaw = (parts[1] || "manual").toLowerCase();
+      const reason = (validReasons.has(reasonRaw) ? reasonRaw : "manual") as "manual";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) {
+        skipped++;
+        continue;
+      }
+      items.push({ email, reason });
+    }
+    if (items.length === 0) {
+      toast.error(`No valid emails found (${skipped} skipped)`);
+      return;
+    }
+    if (skipped > 0) toast.message(`${skipped} invalid rows skipped`);
+    bulk.mutate(items);
+  };
 
   const reasonColor = (r: string) =>
     r === "bounce" ? "bg-destructive/15 text-destructive border-destructive/30"
@@ -62,7 +101,25 @@ function SuppressionsPage() {
           <Button type="submit" disabled={!email || add.isPending}>
             {add.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Plus className="mr-2 size-4" />}Add
           </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleCsv(f);
+              if (fileRef.current) fileRef.current.value = "";
+            }}
+          />
+          <Button type="button" variant="outline" disabled={bulk.isPending} onClick={() => fileRef.current?.click()}>
+            {bulk.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Upload className="mr-2 size-4" />}
+            Import CSV
+          </Button>
         </form>
+        <p className="mt-2 text-xs text-muted-foreground">
+          CSV format: one email per line, or <code>email,reason</code> (reasons: unsubscribe, bounce, complaint, manual).
+        </p>
       </Card>
 
       <div className="mt-6 space-y-2">
