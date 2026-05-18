@@ -401,8 +401,10 @@ export type Database = {
       }
       inboxes: {
         Row: {
+          connected_at: string
           created_at: string
           daily_limit: number
+          daily_limit_override: boolean
           display_name: string | null
           email: string
           health_score: number
@@ -440,8 +442,10 @@ export type Database = {
           warmup_status: string
         }
         Insert: {
+          connected_at?: string
           created_at?: string
           daily_limit?: number
+          daily_limit_override?: boolean
           display_name?: string | null
           email: string
           health_score?: number
@@ -479,8 +483,10 @@ export type Database = {
           warmup_status?: string
         }
         Update: {
+          connected_at?: string
           created_at?: string
           daily_limit?: number
+          daily_limit_override?: boolean
           display_name?: string | null
           email?: string
           health_score?: number
