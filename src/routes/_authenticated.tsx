@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
 import { isAllowedEmail, COMING_SOON_MESSAGE } from "@/lib/signup-allowlist";
 import { enforceSignupAllowlist } from "@/lib/allowlist.functions";
+import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
