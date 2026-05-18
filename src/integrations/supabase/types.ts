@@ -543,10 +543,6 @@ export type Database = {
           user_id: string
           verdict_at: string | null
           verdict_reason: string | null
-          verification_provider: string | null
-          verification_raw: Json | null
-          verification_score: number | null
-          verification_status: Database["public"]["Enums"]["verification_status"]
           verified_at: string | null
           website: string | null
         }
@@ -573,10 +569,6 @@ export type Database = {
           user_id: string
           verdict_at?: string | null
           verdict_reason?: string | null
-          verification_provider?: string | null
-          verification_raw?: Json | null
-          verification_score?: number | null
-          verification_status?: Database["public"]["Enums"]["verification_status"]
           verified_at?: string | null
           website?: string | null
         }
@@ -603,10 +595,6 @@ export type Database = {
           user_id?: string
           verdict_at?: string | null
           verdict_reason?: string | null
-          verification_provider?: string | null
-          verification_raw?: Json | null
-          verification_score?: number | null
-          verification_status?: Database["public"]["Enums"]["verification_status"]
           verified_at?: string | null
           website?: string | null
         }
@@ -1103,14 +1091,6 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
-      verification_status:
-        | "unverified"
-        | "valid"
-        | "invalid"
-        | "risky"
-        | "unknown"
-        | "catch_all"
-        | "disposable"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1239,15 +1219,6 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
-      verification_status: [
-        "unverified",
-        "valid",
-        "invalid",
-        "risky",
-        "unknown",
-        "catch_all",
-        "disposable",
-      ],
     },
   },
 } as const
