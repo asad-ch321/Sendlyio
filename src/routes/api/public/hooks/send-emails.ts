@@ -91,21 +91,25 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             const { data: inbox } = await supabaseAdmin
               .from("inboxes")
               .select(
-                "id, email, display_name, provider, status, daily_limit, sent_today, last_reset_date, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at, smtp_host, smtp_port, smtp_user, smtp_password_encrypted, smtp_secure",
+                "id, email, display_name, provider, status, daily_limit, daily_limit_override, connected_at, created_at, sent_today, last_reset_date, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at, smtp_host, smtp_port, smtp_user, smtp_password_encrypted, smtp_secure",
               )
               .eq("id", email.inbox_id)
               .maybeSingle();
             if (!inbox) throw new Error("Inbox not found");
             if (inbox.status !== "active") throw new Error("Inbox not active");
 
-            // Daily reset
+            // Daily reset + warmup-aware effective limit
             const today = new Date().toISOString().slice(0, 10);
             const sentToday = inbox.last_reset_date === today ? (inbox.sent_today ?? 0) : 0;
-            if (sentToday >= (inbox.daily_limit ?? 50)) {
-              // Defer 1 hour
+            const effectiveLimit = getEffectiveDailyLimit(inbox as any);
+            if (sentToday >= effectiveLimit) {
+              // Defer to tomorrow morning
+              const tomorrow = new Date();
+              tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+              tomorrow.setUTCHours(9, 0, 0, 0);
               await supabaseAdmin
                 .from("emails")
-                .update({ scheduled_at: new Date(Date.now() + 60 * 60_000).toISOString() })
+                .update({ scheduled_at: tomorrow.toISOString() })
                 .eq("id", email.id);
               continue;
             }
