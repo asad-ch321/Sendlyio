@@ -1,9 +1,65 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RunInput = z.object({ campaignId: z.string().uuid() });
 const RegenInput = z.object({ leadId: z.string().uuid() });
+
+function randomToken(): string {
+  return (
+    crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
+  );
+}
+
+function getAppUrl(): string {
+  return (
+    process.env.APP_URL ??
+    process.env.PUBLIC_APP_URL ??
+    "https://sendlyio.com"
+  );
+}
+
+async function ensureUnsubscribeToken(
+  supabase: SupabaseClient,
+  args: { userId: string; campaignId: string; leadId: string; email: string },
+): Promise<string> {
+  const { data: existing } = await supabase
+    .from("unsubscribe_tokens")
+    .select("token")
+    .eq("user_id", args.userId)
+    .ilike("email", args.email)
+    .limit(1)
+    .maybeSingle();
+  if (existing?.token) return existing.token;
+
+  const token = randomToken();
+  const { error } = await supabase.from("unsubscribe_tokens").insert({
+    token,
+    user_id: args.userId,
+    lead_id: args.leadId,
+    campaign_id: args.campaignId,
+    email: args.email.toLowerCase(),
+  });
+  if (error) {
+    // Race: another insert created a token in parallel — fetch it
+    const { data: retry } = await supabase
+      .from("unsubscribe_tokens")
+      .select("token")
+      .eq("user_id", args.userId)
+      .ilike("email", args.email)
+      .limit(1)
+      .maybeSingle();
+    if (retry?.token) return retry.token;
+    throw new Error(error.message);
+  }
+  return token;
+}
+
+function appendUnsubscribeFooter(body: string, unsubscribeUrl: string): string {
+  const footer = `\n\n---\nNot interested? Unsubscribe: ${unsubscribeUrl}`;
+  return body.trimEnd() + footer;
+}
 
 export type GenerationProgress = {
   approved_leads: number;
