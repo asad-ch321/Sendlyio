@@ -1,78 +1,64 @@
+## Phase 6.10A — Deliverability hardening
 
-# Phase 6.10B — Onboarding 5-Step Wizard
+### Discovery (existing code review)
 
-Replace the current 1-step `/onboarding` with a guided 5-step wizard. Last step generates a real 3-step email sequence preview using Gemini based on the user's inputs — the "wow moment" that drives activation.
+Aapne jo 3 items chuney the, unmein se **teenon already wired hain**:
 
-## Flow
+| Feature | Status | Location |
+|---|---|---|
+| Hard-bounce auto-suppress + lead flip | ✅ Done | `src/lib/send/bounce.server.ts` → `handleBounce()`, called from `src/routes/api/public/hooks/send-emails.ts:214` |
+| Soft bounce 3-retry then hard | ✅ Done | `SOFT_BOUNCE_THRESHOLD = 3` in `bounce.server.ts` |
+| Reply → follow-up auto-cancel | ✅ Done | `stopFollowupsForLead()` called from `check-replies.ts:114` |
 
-```text
-Step 1: Business Info   → company name, website, one-line description, industry
-Step 2: Target Audience → ICP role, company size, geography, top 3 pain points
-Step 3: Tone & Style    → tone (formal / friendly / direct / playful), email length, language
-Step 4: Connect Mailbox → Gmail OAuth OR SMTP/IMAP (reuses existing /inboxes logic)
-Step 5: Strategy Preview→ Gemini-generated 3-step sequence (subject + body preview) + "Launch first campaign" CTA
-```
+Cron bhi chal raha hai: `send-emails-every-minute`, `check-replies-every-5-min`.
 
-Progress bar + back/next buttons on every step. State persisted to DB on each "Next" so reload resumes from last completed step.
+### Real gap: Gmail bounces are invisible
 
-## Database changes
+SMTP bounces thrown errors ke through pakdi jati hain. **Gmail-sent emails** ke bounces inbox mein `MAILER-DAEMON@googlemail.com` / Delivery Status Notification ke roop mein arrive hote hain. Current `check-replies.ts` un emails ko thread-match kar ke skip kar deta hai (line 49: `if (!sentEmail) continue;`) — to Gmail bounce *never* lead ko flip karta hai aur suppress nahi hota. `bounce.server.ts:8` comment yeh acknowledge bhi karta hai ("Gmail bounces arrive as inbound replies, handled elsewhere") par "elsewhere" exists nahi.
 
-Add to `profiles`:
-- `onboarding_step` (int, default 0) — last completed step (0–5)
-- `business_info` (jsonb) — `{ company_name, website, description, industry }`
-- `icp` (jsonb) — `{ role, company_size, geography, pain_points: string[] }`
-- `tone_preferences` (jsonb) — `{ tone, length, language }`
-- `onboarding_completed_at` (timestamptz, nullable)
+Aur 2 duplicate cron entries hain (`check-replies-loop` + `check-replies-every-5-min`, `send-emails-loop` + `send-emails-every-minute`) — har minute/5-min do baar chal raha hai, waste.
 
-Keep existing `onboarded` boolean — set true when wizard finishes.
+### What this phase delivers
 
-## Routing & guard
+1. **Gmail bounce detection** in `check-replies.ts`
+   - Before thread lookup, inspect inbound message: `from_email` matches `mailer-daemon@`, `postmaster@`, ya `noreply-dmarc@`; OR subject matches `/delivery status notification|undelivered|returned|failed delivery/i`.
+   - Parse failed-recipient email from message body (regex: `/(?:Final-Recipient|To|Original recipient):\s*(?:rfc822;\s*)?([^\s<>]+@[^\s<>]+)/i` + fallback to common patterns).
+   - Lookup lead by that email + inbox's `user_id`. Detect hard vs soft from body keywords (`/permanent|5\.\d\.\d|550|no such user|user unknown/` → hard; else soft).
+   - Call existing `handleBounce()` with `campaignId` from lead. Reuses 3-retry escalation.
+   - Skip normal reply processing (don't insert into `inbound_replies`, don't mark lead replied, don't draft AI reply).
 
-- Replace `src/routes/_authenticated/onboarding.tsx` with the new wizard (single route, internal step state synced to `onboarding_step`).
-- Add `beforeLoad` check in `src/routes/_authenticated.tsx`: if `profiles.onboarded = false` AND current path ≠ `/onboarding`, redirect to `/onboarding`. Avoids users skipping the wizard by URL-hacking.
+2. **Bounced leads visibility** — Leads page already shows status, but add:
+   - Filter chip "Bounced" in `src/routes/_authenticated/leads.tsx` (if not present)
+   - Small bounce reason tooltip on bounced rows showing `last_bounce_reason`
+   - Just frontend, no schema change
 
-## Server functions (new)
+3. **Cron cleanup migration**
+   - Drop duplicate jobs: `check-replies-loop`, `send-emails-loop`
+   - Keep: `check-replies-every-5-min`, `send-emails-every-minute`, `sync-warmup-stats-daily`
 
-`src/lib/onboarding.functions.ts`:
-- `getOnboardingState()` — returns current step + saved data
-- `saveOnboardingStep({ step, data })` — upserts the relevant jsonb column, bumps `onboarding_step`
-- `generateStrategyPreview()` — reads profile data, calls Gemini, returns `{ sequence: [{ step, delay_days, subject, body }] }` (not persisted; user can regenerate)
-- `completeOnboarding()` — sets `onboarded = true`, `onboarding_completed_at = now()`
+### Files
 
-Gemini call uses existing Lovable AI Gateway pattern from `ai-email.functions.ts` with model `google/gemini-3-flash-preview`. System prompt feeds business + ICP + tone; returns structured JSON via `Output.object()`.
+**New:**
+- `src/lib/send/gmail-bounce-parser.server.ts` — pure helper: `parseBounceNotification(msg) → { failedRecipient, type: 'hard'|'soft', reason } | null`
 
-## UI components (new)
+**Edited:**
+- `src/routes/api/public/hooks/check-replies.ts` — call parser first; if bounce, lookup lead + `handleBounce()`; `continue`. Otherwise existing flow.
+- `src/routes/_authenticated/leads.tsx` — add "Bounced" filter + reason tooltip
+- migration: drop duplicate cron jobs
 
-Under `src/components/onboarding/`:
-- `WizardShell.tsx` — progress bar, step indicator, back/next, persists on next
-- `Step1BusinessInfo.tsx`
-- `Step2Audience.tsx` (pain points = dynamic chip input, max 5)
-- `Step3Tone.tsx` (radio cards for tone, slider for length)
-- `Step4Mailbox.tsx` — embeds existing Gmail OAuth button + SMTP form from `/inboxes`. "Skip for now" allowed (warning shown).
-- `Step5Preview.tsx` — calls `generateStrategyPreview`, shows 3 sequence cards in sender-eye preview style, "Regenerate" + "Looks good, finish" buttons
+**Untouched:** `bounce.server.ts` (logic correct), `send-emails.ts` (SMTP path correct), `followup-scheduler.server.ts`.
 
-All styled with existing semantic tokens from `src/styles.css`. Mobile-first (484px viewport tested).
+### Out of scope (V1.1)
 
-## Edge cases
+- Webhook-based Gmail bounce signals (Pub/Sub push)
+- Suppression list bulk import UI
+- Bounce rate analytics chart per inbox
+- Auto-pause inbox if bounce rate > 10%
 
-- Step 4 skip → mark step complete but show banner on `/dashboard` ("Connect a mailbox to start sending")
-- Step 5 Gemini failure → show error + manual "Skip preview, finish setup" fallback
-- Returning user mid-wizard → resume at `onboarding_step`, prefill saved data
-- Already-onboarded user visiting `/onboarding` → redirect to `/dashboard`
+### Verification
 
-## Out of scope (saved for 6.10A / V1.1)
-
-- Hard-bounce UI surfacing
-- Configurable soft-bounce thresholds
-- Campaign PDF reports
-- CSV exports
-- Warmup loop
-
-## Verification
-
-After build:
-1. Fresh signup → lands on `/onboarding` step 1
-2. Walks through all 5 steps, Step 5 shows real Gemini output
-3. Reload mid-flow → resumes correct step
-4. After finish → `onboarded = true`, redirects to `/dashboard`
-5. Mobile viewport (484px) — all steps fit, no horizontal scroll
+1. SMTP path bounce test: send to `nonexistent@invaliddomain.example` via SMTP inbox → after send, lead.status = 'bounced', suppressions row exists, queued follow-ups → 'failed'.
+2. Gmail bounce simulation: insert a fake MAILER-DAEMON message via Gmail (or use a non-existent address through a Gmail inbox), wait for next `check-replies` cycle → same lead flip occurs, NO `inbound_replies` row, NO AI draft.
+3. Soft bounce 3x: trigger 3 transient errors for same lead → 3rd time lead flips to hard/bounced.
+4. Reply cancel: trigger inbound reply on a lead with step 2 queued → step 2 status becomes 'stopped'.
+5. `SELECT jobname FROM cron.job` shows only 3 entries.
