@@ -202,8 +202,8 @@ export const getCampaignSendStats = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ campaignId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const counts: Record<string, number> = { queued: 0, sent: 0, failed: 0, approved: 0 };
-    for (const status of ["queued", "sent", "failed", "approved"] as const) {
+    const counts: Record<string, number> = { queued: 0, sent: 0, failed: 0, approved: 0, stopped: 0 };
+    for (const status of ["queued", "sent", "failed", "approved", "stopped"] as const) {
       const { count } = await supabase
         .from("emails")
         .select("id", { count: "exact", head: true })
@@ -212,6 +212,11 @@ export const getCampaignSendStats = createServerFn({ method: "POST" })
         .eq("status", status);
       counts[status] = count ?? 0;
     }
+    const { count: replied } = await supabase
+      .from("inbound_replies")
+      .select("id", { count: "exact", head: true })
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", userId);
     const { data: next } = await supabase
       .from("emails")
       .select("scheduled_at")
@@ -221,5 +226,5 @@ export const getCampaignSendStats = createServerFn({ method: "POST" })
       .order("scheduled_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    return { ...counts, nextSendAt: next?.scheduled_at ?? null };
+    return { ...counts, replied: replied ?? 0, nextSendAt: next?.scheduled_at ?? null };
   });
