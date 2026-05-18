@@ -48,28 +48,50 @@ const STATUS_META: Record<
 export function VerifyLeadsPanel({ campaignId }: Props) {
   const callProgress = useServerFn(getVerificationProgress);
   const callVerify = useServerFn(verifyCampaignLeads);
+  const callGetSettings = useServerFn(getVerificationSettings);
+  const callUpdateSettings = useServerFn(updateVerificationSettings);
   const [progress, setProgress] = useState<VerificationProgress | null>(null);
+  const [settings, setSettings] = useState<VerificationSettings | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [running, setRunning] = useState(false);
 
   const refresh = async () => {
     try {
-      const p = await callProgress({ data: { campaignId } });
+      const [p, s] = await Promise.all([
+        callProgress({ data: { campaignId } }),
+        callGetSettings({ data: { campaignId } }),
+      ]);
       setProgress(p);
+      setSettings(s);
     } catch (e) {
-      // silent — UI shows skeleton until first load
       console.error(e);
     }
   };
 
   useEffect(() => {
     refresh();
-    // Poll every 4s while running
     const id = setInterval(() => {
       if (running) refresh();
     }, 4000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, running]);
+
+  const toggleSetting = async (
+    key: keyof VerificationSettings,
+    value: boolean,
+  ) => {
+    if (!settings) return;
+    const prev = settings;
+    setSettings({ ...settings, [key]: value });
+    try {
+      await callUpdateSettings({ data: { campaignId, [key]: value } });
+      toast.success("Settings updated");
+    } catch (e: unknown) {
+      setSettings(prev);
+      toast.error(e instanceof Error ? e.message : "Update failed");
+    }
+  };
 
   const start = async () => {
     if (!progress) return;
