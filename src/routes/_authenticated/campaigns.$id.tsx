@@ -29,9 +29,12 @@ type Campaign = {
   schedule_start_hour: number | null; schedule_end_hour: number | null;
   schedule_timezone: string | null;
   schedule_days: number[] | null;
+  inbox_ids?: string[] | null;
   agent_managed?: boolean;
   agent_brief?: Record<string, any> | null;
 };
+
+type SmtpInboxMissingImap = { id: string; email: string };
 
 type Sequence = {
   id: string; step_order: number; delay_days: number;
