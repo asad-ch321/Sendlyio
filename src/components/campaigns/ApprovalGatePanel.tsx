@@ -362,8 +362,9 @@ function EmailEditor({
           <Button
             size="sm"
             onClick={() => setStatus("approved")}
-            disabled={busy}
+            disabled={busy || suppressed}
             className="bg-success text-success-foreground hover:bg-success/90"
+            title={suppressed ? "Lead is suppressed and cannot be approved" : undefined}
           >
             <CheckCircle2 className="mr-2 size-3.5" /> Approve
           </Button>
