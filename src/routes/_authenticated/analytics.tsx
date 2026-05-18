@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Loader2, Send, Eye, MessageSquare, AlertTriangle, TrendingUp, Layers, Inbox, Sparkles } from "lucide-react";
+import { Loader2, Send, Eye, MessageSquare, AlertTriangle, TrendingUp, Layers, Inbox, Sparkles, Download } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
   BarChart, Bar, Legend,
@@ -91,6 +91,13 @@ function AnalyticsPage() {
           </Select>
           <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
             {isFetching ? <Loader2 className="size-4 animate-spin" /> : "Refresh"}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!data || (dailySeries?.length ?? 0) === 0}
+            onClick={() => exportAnalyticsCsv({ range, dailySeries, topCampaigns, perInbox, perStep })}
+          >
+            <Download className="mr-2 size-4" />Export CSV
           </Button>
         </div>
       </div>
