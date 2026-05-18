@@ -1,0 +1,192 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendViaGmail } from "@/lib/send/gmail-sender.server";
+import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
+
+const BATCH_SIZE = 20;
+const MAX_ATTEMPTS = 3;
+const RETRY_BACKOFF_MIN = 10;
+
+function appUrlFromRequest(request: Request): string {
+  const url = new URL(request.url);
+  return `${url.protocol}//${url.host}`;
+}
+
+async function getOrCreateUnsubToken(
+  email: string,
+  userId: string,
+  campaignId: string | null,
+  leadId: string | null,
+): Promise<string> {
+  const { data: existing } = await supabaseAdmin
+    .from("unsubscribe_tokens")
+    .select("token")
+    .eq("email", email)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existing?.token) return existing.token;
+  const token =
+    Math.random().toString(36).slice(2) +
+    Math.random().toString(36).slice(2) +
+    Date.now().toString(36);
+  await supabaseAdmin.from("unsubscribe_tokens").insert({
+    email, user_id: userId, campaign_id: campaignId, lead_id: leadId, token,
+  });
+  return token;
+}
+
+export const Route = createFileRoute("/api/public/hooks/send-emails")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const appUrl = appUrlFromRequest(request);
+        const nowIso = new Date().toISOString();
+
+        // Pick due queued emails whose campaign is active.
+        const { data: due, error: pickErr } = await supabaseAdmin
+          .from("emails")
+          .select(
+            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id",
+          )
+          .eq("status", "queued")
+          .lte("scheduled_at", nowIso)
+          .order("scheduled_at", { ascending: true })
+          .limit(BATCH_SIZE);
+
+        if (pickErr) {
+          console.error("send-emails: pick error", pickErr);
+          return Response.json({ error: pickErr.message }, { status: 500 });
+        }
+        if (!due || due.length === 0) {
+          return Response.json({ processed: 0 });
+        }
+
+        let sent = 0;
+        let failed = 0;
+
+        for (const email of due) {
+          try {
+            // Verify campaign still active
+            if (email.campaign_id) {
+              const { data: camp } = await supabaseAdmin
+                .from("campaigns")
+                .select("status")
+                .eq("id", email.campaign_id)
+                .maybeSingle();
+              if (!camp || camp.status !== "active") continue;
+            }
+            if (!email.inbox_id) throw new Error("No inbox assigned");
+
+            // Load inbox + check daily limit
+            const { data: inbox } = await supabaseAdmin
+              .from("inboxes")
+              .select(
+                "id, email, display_name, provider, status, daily_limit, sent_today, last_reset_date, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at, smtp_host, smtp_port, smtp_user, smtp_password_encrypted, smtp_secure",
+              )
+              .eq("id", email.inbox_id)
+              .maybeSingle();
+            if (!inbox) throw new Error("Inbox not found");
+            if (inbox.status !== "active") throw new Error("Inbox not active");
+
+            // Daily reset
+            const today = new Date().toISOString().slice(0, 10);
+            const sentToday = inbox.last_reset_date === today ? (inbox.sent_today ?? 0) : 0;
+            if (sentToday >= (inbox.daily_limit ?? 50)) {
+              // Defer 1 hour
+              await supabaseAdmin
+                .from("emails")
+                .update({ scheduled_at: new Date(Date.now() + 60 * 60_000).toISOString() })
+                .eq("id", email.id);
+              continue;
+            }
+
+            // Lead recipient
+            if (!email.lead_id) throw new Error("No lead on email");
+            const { data: lead } = await supabaseAdmin
+              .from("leads")
+              .select("email, first_name, last_name")
+              .eq("id", email.lead_id)
+              .maybeSingle();
+            if (!lead?.email) throw new Error("Lead missing email");
+
+            // Suppression check
+            const { data: supp } = await supabaseAdmin
+              .from("suppressions")
+              .select("id")
+              .eq("user_id", email.user_id)
+              .eq("email", lead.email)
+              .maybeSingle();
+            if (supp) {
+              await supabaseAdmin
+                .from("emails")
+                .update({ status: "failed", error_message: "suppressed" })
+                .eq("id", email.id);
+              continue;
+            }
+
+            const unsubToken = await getOrCreateUnsubToken(
+              lead.email, email.user_id, email.campaign_id, email.lead_id,
+            );
+
+            const buildArgs = {
+              toEmail: lead.email,
+              toName: [lead.first_name, lead.last_name].filter(Boolean).join(" ") || null,
+              subject: email.subject ?? "",
+              body: email.body ?? "",
+              trackingToken: email.tracking_token ?? "",
+              unsubscribeToken: unsubToken,
+              appUrl,
+              inReplyTo: email.message_id ?? null,
+              references: email.message_id ?? null,
+            };
+
+            let result: { messageId: string; threadId: string };
+            if (inbox.provider === "gmail") {
+              result = await sendViaGmail(inbox as any, buildArgs);
+            } else if (inbox.provider === "smtp") {
+              result = await sendViaSmtp(inbox as any, buildArgs);
+            } else {
+              throw new Error(`Unknown provider: ${inbox.provider}`);
+            }
+
+            await supabaseAdmin
+              .from("emails")
+              .update({
+                status: "sent",
+                sent_at: new Date().toISOString(),
+                message_id: result.messageId,
+                thread_id: result.threadId,
+                error_message: null,
+              })
+              .eq("id", email.id);
+
+            await supabaseAdmin.rpc("increment_inbox_send_count", { _inbox_id: inbox.id });
+            sent++;
+          } catch (err: any) {
+            const msg = err?.message ?? String(err);
+            console.error(`send-emails: email ${email.id} failed:`, msg);
+            const attempts = (email.attempts ?? 0) + 1;
+            if (attempts >= MAX_ATTEMPTS) {
+              await supabaseAdmin
+                .from("emails")
+                .update({ status: "failed", attempts, error_message: msg.slice(0, 500) })
+                .eq("id", email.id);
+              failed++;
+            } else {
+              await supabaseAdmin
+                .from("emails")
+                .update({
+                  attempts,
+                  error_message: msg.slice(0, 500),
+                  scheduled_at: new Date(Date.now() + RETRY_BACKOFF_MIN * 60_000).toISOString(),
+                })
+                .eq("id", email.id);
+            }
+          }
+        }
+
+        return Response.json({ processed: due.length, sent, failed });
+      },
+    },
+  },
+});
