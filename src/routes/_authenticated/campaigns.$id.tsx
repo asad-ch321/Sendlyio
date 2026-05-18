@@ -15,7 +15,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
 import { VerdictPanel } from "@/components/campaigns/VerdictPanel";
@@ -29,9 +30,12 @@ type Campaign = {
   schedule_start_hour: number | null; schedule_end_hour: number | null;
   schedule_timezone: string | null;
   schedule_days: number[] | null;
+  inbox_ids?: string[] | null;
   agent_managed?: boolean;
   agent_brief?: Record<string, any> | null;
 };
+
+type SmtpInboxMissingImap = { id: string; email: string };
 
 type Sequence = {
   id: string; step_order: number; delay_days: number;
@@ -50,6 +54,7 @@ function CampaignDetail() {
   const [leadCount, setLeadCount] = useState(0);
   const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; stopped: number; replied: number; nextSendAt: string | null } | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [smtpMissingImap, setSmtpMissingImap] = useState<SmtpInboxMissingImap[]>([]);
   const callLaunch = useServerFn(launchCampaign);
   const callPause = useServerFn(pauseCampaign);
   const callResume = useServerFn(resumeCampaign);
@@ -62,9 +67,25 @@ function CampaignDetail() {
       supabase.from("sequences").select("*").eq("campaign_id", id).order("step_order"),
       supabase.from("leads").select("id", { count: "exact", head: true }).eq("campaign_id", id),
     ]);
-    setCampaign(c as Campaign);
+    const campaignRow = c as Campaign | null;
+    setCampaign(campaignRow);
     setSteps((s as Sequence[]) ?? []);
     setLeadCount(count ?? 0);
+
+    // Look up SMTP inboxes without IMAP configured (for warning banner).
+    let q = supabase
+      .from("inboxes")
+      .select("id, email, imap_host, provider")
+      .eq("provider", "smtp");
+    const selected = campaignRow?.inbox_ids ?? [];
+    if (selected.length > 0) q = q.in("id", selected);
+    const { data: ibxs } = await q;
+    setSmtpMissingImap(
+      (ibxs ?? [])
+        .filter((i: any) => !i.imap_host)
+        .map((i: any) => ({ id: i.id, email: i.email })),
+    );
+
     setLoading(false);
   };
 
@@ -207,6 +228,19 @@ function CampaignDetail() {
             )}
           </div>
         </div>
+
+        {smtpMissingImap.length > 0 && (
+          <Alert className="mt-4 border-amber-500/40 bg-amber-500/5">
+            <AlertTriangle className="size-4 text-amber-600" />
+            <AlertTitle className="text-amber-700">Reply detection disabled for {smtpMissingImap.length} inbox{smtpMissingImap.length > 1 ? "es" : ""}</AlertTitle>
+            <AlertDescription className="text-muted-foreground">
+              The following SMTP inbox{smtpMissingImap.length > 1 ? "es are" : " is"} missing IMAP credentials, so replies won't be detected automatically:
+              <span className="ml-1 font-medium text-foreground">{smtpMissingImap.map((i) => i.email).join(", ")}</span>.
+              {" "}You can still launch — add IMAP host/user/password from{" "}
+              <Link to="/inboxes" className="underline">Inboxes</Link> any time to enable reply detection.
+            </AlertDescription>
+          </Alert>
+        )}
 
         {stats && (campaign.status === "active" || campaign.status === "paused" || (stats.queued + stats.sent + stats.failed) > 0) && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
