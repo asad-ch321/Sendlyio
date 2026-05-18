@@ -413,6 +413,24 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       lead as LeadForGen,
     );
 
+    // Check suppression
+    const { data: suppRow } = await supabase
+      .from("suppressions")
+      .select("id")
+      .eq("user_id", userId)
+      .ilike("email", lead.email)
+      .limit(1)
+      .maybeSingle();
+    if (suppRow) throw new Error("This lead is on the suppression list and cannot be emailed.");
+
+    const unsubToken = await ensureUnsubscribeToken(supabase, {
+      userId,
+      campaignId: lead.campaign_id,
+      leadId: lead.id,
+      email: lead.email,
+    });
+    const unsubUrl = `${getAppUrl()}/api/public/unsubscribe?t=${unsubToken}`;
+
     const nowIso = new Date().toISOString();
     const rows = [triple.first, triple.followup1, triple.followup2].map((e) => ({
       user_id: userId,
@@ -420,7 +438,8 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       lead_id: lead.id,
       status: "draft",
       subject: e.subject,
-      body: e.body,
+      body: appendUnsubscribeFooter(e.body, unsubUrl),
+      tracking_token: randomToken(),
       created_at: nowIso,
     }));
     const { error: insErr } = await supabase.from("emails").insert(rows);
