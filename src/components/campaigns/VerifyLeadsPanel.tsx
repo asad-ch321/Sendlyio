@@ -6,8 +6,15 @@ import {
   getVerificationProgress,
   type VerificationProgress,
 } from "@/lib/verify.functions";
+import {
+  getVerificationSettings,
+  updateVerificationSettings,
+  type VerificationSettings,
+} from "@/lib/verify-settings.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import {
   ShieldCheck,
@@ -19,6 +26,7 @@ import {
   Ban,
   UserX,
   KeyRound,
+  Settings2,
 } from "lucide-react";
 
 type Props = {
