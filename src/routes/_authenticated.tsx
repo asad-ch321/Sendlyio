@@ -6,7 +6,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, LogOut, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
@@ -88,11 +88,8 @@ function AuthLayout() {
     );
   }
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    toast.success("Signed out");
-    router.navigate({ to: "/" });
-  };
+
+
 
   return (
     <SidebarProvider>
@@ -142,9 +139,6 @@ function AuthLayout() {
             <div className="px-2 pb-2 text-xs text-muted-foreground truncate group-data-[collapsible=icon]:hidden">{user.email}</div>
             <Button variant="ghost" size="sm" className="justify-start" onClick={() => setSettingsOpen(true)}>
               <Settings className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Settings</span>
-            </Button>
-            <Button variant="ghost" size="sm" className="justify-start" onClick={signOut}>
-              <LogOut className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Sign out</span>
             </Button>
           </SidebarFooter>
         </Sidebar>
