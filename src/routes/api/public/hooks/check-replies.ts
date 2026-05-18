@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchNewMessages } from "@/lib/send/gmail-reader.server";
 import { fetchNewImapMessages } from "@/lib/send/imap-reader.server";
 import { stopFollowupsForLead } from "@/lib/send/followup-scheduler.server";
+import { classifyAndDraftInbound } from "@/lib/replies/classify-reply.server";
 
 export const Route = createFileRoute("/api/public/hooks/check-replies")({
   server: {
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
               // Match this thread to an email we sent.
               const { data: sentEmail } = await supabaseAdmin
                 .from("emails")
-                .select("id, user_id, campaign_id, lead_id, message_id")
+                .select("id, user_id, campaign_id, lead_id, message_id, subject, body")
                 .eq("inbox_id", inbox.id)
                 .eq("thread_id", msg.threadId)
                 .eq("status", "sent")
@@ -55,21 +56,45 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
                 .maybeSingle();
               if (existing) continue;
 
-              await supabaseAdmin.from("inbound_replies").insert({
-                user_id: sentEmail.user_id,
-                campaign_id: sentEmail.campaign_id,
-                lead_id: sentEmail.lead_id,
-                inbox_id: inbox.id,
-                email_id: sentEmail.id,
-                message_id: msg.id,
-                thread_id: msg.threadId,
-                in_reply_to: msg.inReplyTo,
-                from_email: msg.fromEmail,
-                from_name: msg.fromName,
-                subject: msg.subject,
-                snippet: msg.snippet,
-                received_at: new Date(Number(msg.internalDate)).toISOString(),
-              });
+              const { data: insertedReply } = await supabaseAdmin
+                .from("inbound_replies")
+                .insert({
+                  user_id: sentEmail.user_id,
+                  campaign_id: sentEmail.campaign_id,
+                  lead_id: sentEmail.lead_id,
+                  inbox_id: inbox.id,
+                  email_id: sentEmail.id,
+                  message_id: msg.id,
+                  thread_id: msg.threadId,
+                  in_reply_to: msg.inReplyTo,
+                  from_email: msg.fromEmail,
+                  from_name: msg.fromName,
+                  subject: msg.subject,
+                  snippet: msg.snippet,
+                  received_at: new Date(Number(msg.internalDate)).toISOString(),
+                })
+                .select("id")
+                .single();
+
+              // AI classify + draft (fire and forget — failures shouldn't block reply tracking).
+              if (insertedReply?.id) {
+                try {
+                  await classifyAndDraftInbound(supabaseAdmin, {
+                    userId: sentEmail.user_id,
+                    inboundReplyId: insertedReply.id,
+                    inboundSubject: msg.subject ?? "",
+                    inboundBody: msg.snippet ?? "",
+                    originalSubject: sentEmail.subject,
+                    originalBody: sentEmail.body,
+                    campaignTone: "professional",
+                    campaignId: sentEmail.campaign_id,
+                    leadId: sentEmail.lead_id,
+                    emailId: sentEmail.id,
+                  });
+                } catch (e: any) {
+                  console.error("classifyAndDraftInbound failed", e?.message ?? e);
+                }
+              }
 
               // Mark original email as replied.
               await supabaseAdmin
