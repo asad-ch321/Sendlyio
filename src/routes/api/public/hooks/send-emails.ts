@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { scheduleNextStep } from "@/lib/send/followup-scheduler.server";
+import { getEffectiveDailyLimit } from "@/lib/inboxes/warmup-limit";
 
 const BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 3;
