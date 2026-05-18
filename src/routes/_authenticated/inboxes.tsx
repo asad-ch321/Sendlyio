@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { listInboxes, connectSmtpInbox, deleteInbox, updateInboxLimits } from "@/lib/inboxes.functions";
+import { listInboxes, connectSmtpInbox, deleteInbox, updateInboxLimits, resumeInbox } from "@/lib/inboxes.functions";
 import { getWarmupInfo } from "@/lib/inboxes/warmup-limit";
 import { startGoogleOAuth } from "@/lib/google-oauth.functions";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Plus, Trash2, Inbox as InboxIcon, Mail, Server, Flame } from "lucide-react";
+import { Loader2, Plus, Trash2, Inbox as InboxIcon, Mail, Server, Flame, AlertTriangle, Play } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/inboxes")({
@@ -251,7 +251,13 @@ function InboxesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="truncate font-semibold">{ibx.display_name || ibx.email}</div>
                   <Badge variant="outline" className="capitalize">{ibx.provider}</Badge>
-                  <Badge variant={ibx.status === "active" ? "default" : "secondary"}>{ibx.status}</Badge>
+                  {ibx.status === "paused" ? (
+                    <Badge variant="outline" className="border-destructive/40 text-destructive text-xs" title={ibx.last_error ?? "Paused"}>
+                      <AlertTriangle className="mr-1 size-3" />Paused
+                    </Badge>
+                  ) : (
+                    <Badge variant={ibx.status === "active" ? "default" : "secondary"}>{ibx.status}</Badge>
+                  )}
                   {warmup.isOverride ? (
                     <Badge variant="outline" className="text-xs">Ramp off</Badge>
                   ) : warmup.phase !== "matured" ? (
@@ -272,7 +278,11 @@ function InboxesPage() {
                     <span className="ml-1 text-amber-600">(ramped from {ibx.daily_limit})</span>
                   )}
                 </div>
+                {ibx.status === "paused" && ibx.last_error && (
+                  <div className="mt-1 text-xs text-destructive">{ibx.last_error}</div>
+                )}
               </div>
+              {ibx.status === "paused" && <ResumeButton inboxId={ibx.id} />}
               <RampToggle inbox={ibx} />
               <Button asChild size="sm" variant="outline">
                 <Link to="/inboxes/$id/warmup" params={{ id: ibx.id }}>
@@ -288,6 +298,25 @@ function InboxesPage() {
 
       </div>
     </div>
+  );
+}
+
+function ResumeButton({ inboxId }: { inboxId: string }) {
+  const qc = useQueryClient();
+  const resume = useServerFn(resumeInbox);
+  const m = useMutation({
+    mutationFn: () => resume({ data: { inboxId } }),
+    onSuccess: () => {
+      toast.success("Inbox resumed");
+      qc.invalidateQueries({ queryKey: ["inboxes"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Button size="sm" variant="outline" onClick={() => m.mutate()} disabled={m.isPending}>
+      {m.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Play className="mr-2 size-4" />}
+      Resume
+    </Button>
   );
 }
 

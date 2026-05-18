@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Loader2, Send, Eye, MessageSquare, AlertTriangle, TrendingUp, Layers, Inbox, Sparkles } from "lucide-react";
+import { Loader2, Send, Eye, MessageSquare, AlertTriangle, TrendingUp, Layers, Inbox, Sparkles, Download } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
   BarChart, Bar, Legend,
@@ -91,6 +91,13 @@ function AnalyticsPage() {
           </Select>
           <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
             {isFetching ? <Loader2 className="size-4 animate-spin" /> : "Refresh"}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!data || (dailySeries?.length ?? 0) === 0}
+            onClick={() => exportAnalyticsCsv({ range, dailySeries, topCampaigns, perInbox, perStep })}
+          >
+            <Download className="mr-2 size-4" />Export CSV
           </Button>
         </div>
       </div>
@@ -379,4 +386,53 @@ function FunnelStep({ label, value, max, color }: { label: string; value: number
       </div>
     </div>
   );
+}
+
+function csvEscape(v: unknown): string {
+  const s = v == null ? "" : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
+  const csv = rows.map((r) => r.map(csvEscape).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function exportAnalyticsCsv({
+  range,
+  dailySeries,
+  topCampaigns,
+  perInbox,
+  perStep,
+}: {
+  range: string;
+  dailySeries: any[];
+  topCampaigns: any[];
+  perInbox: any[];
+  perStep: any[];
+}) {
+  const rows: (string | number)[][] = [];
+  rows.push(["Section", "Date/Name", "Sent", "Opened", "Replied", "Bounced", "Extra"]);
+  for (const d of dailySeries) {
+    rows.push(["daily", d.date, d.sent ?? 0, d.opened ?? 0, d.replied ?? 0, d.bounced ?? 0, ""]);
+  }
+  for (const c of topCampaigns) {
+    rows.push(["campaign", c.name, c.sent ?? 0, c.opened ?? 0, c.replied ?? 0, c.bounced ?? 0, ""]);
+  }
+  for (const i of perInbox) {
+    rows.push(["inbox", i.inbox, i.sent ?? 0, "", i.replied ?? 0, i.bounced ?? 0, ""]);
+  }
+  for (const s of perStep) {
+    const label = s.step === -1 ? "Reply" : s.step === 0 ? "Initial" : `Follow-up ${s.step}`;
+    rows.push(["step", label, s.sent ?? 0, s.opened ?? 0, s.replied ?? 0, "", `step=${s.step}`]);
+  }
+  downloadCsv(`analytics-${range}d-${new Date().toISOString().slice(0, 10)}.csv`, rows);
 }

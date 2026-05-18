@@ -64,7 +64,7 @@ export const listInboxes = createServerFn({ method: "GET" })
     const { data, error } = await supabase
       .from("inboxes")
       .select(
-        "id, email, display_name, provider, status, daily_limit, daily_limit_override, connected_at, sent_today, health_score, created_at, imap_host",
+        "id, email, display_name, provider, status, daily_limit, daily_limit_override, connected_at, sent_today, health_score, created_at, imap_host, last_error",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
@@ -99,4 +99,17 @@ export const updateInboxLimits = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+export const resumeInbox = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ inboxId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("inboxes")
+      .update({ status: "active", last_error: null })
+      .eq("id", data.inboxId)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { success: true };
+  });
 
