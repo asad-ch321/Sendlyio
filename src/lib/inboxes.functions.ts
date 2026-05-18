@@ -63,9 +63,39 @@ export const listInboxes = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data, error } = await supabase
       .from("inboxes")
-      .select("id, email, display_name, provider, status, daily_limit, sent_today, health_score, created_at")
+      .select(
+        "id, email, display_name, provider, status, daily_limit, daily_limit_override, connected_at, sent_today, health_score, created_at",
+      )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
+export const updateInboxLimits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        inboxId: z.string().uuid(),
+        daily_limit: z.number().int().min(1).max(2000).optional(),
+        daily_limit_override: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const patch: Record<string, unknown> = {};
+    if (typeof data.daily_limit === "number") patch.daily_limit = data.daily_limit;
+    if (typeof data.daily_limit_override === "boolean")
+      patch.daily_limit_override = data.daily_limit_override;
+    if (Object.keys(patch).length === 0) return { success: true };
+    const { error } = await supabase
+      .from("inboxes")
+      .update(patch)
+      .eq("id", data.inboxId)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { success: true };
+  });
+
