@@ -183,7 +183,7 @@ function LeadCard({ row, onChanged }: { row: LeadWithDrafts; onChanged: () => vo
   };
 
   return (
-    <div className="rounded-xl border bg-card/30">
+    <div className={`rounded-xl border bg-card/30 ${row.suppressed ? "opacity-70" : ""}`}>
       <div className="flex flex-wrap items-center gap-3 p-3">
         <button
           type="button"
@@ -200,6 +200,11 @@ function LeadCard({ row, onChanged }: { row: LeadWithDrafts; onChanged: () => vo
           </div>
         </button>
         <div className="flex items-center gap-1.5">
+          {row.suppressed && (
+            <Badge variant="outline" className="border-destructive/40 text-destructive">
+              Suppressed
+            </Badge>
+          )}
           {summary.approved > 0 && (
             <Badge variant="outline" className="border-success/40 text-success">
               {summary.approved} approved
@@ -220,7 +225,7 @@ function LeadCard({ row, onChanged }: { row: LeadWithDrafts; onChanged: () => vo
           size="sm"
           variant="outline"
           onClick={handleRegenerate}
-          disabled={regenerating}
+          disabled={regenerating || row.suppressed}
         >
           {regenerating ? (
             <Loader2 className="mr-2 size-3.5 animate-spin" />
@@ -233,12 +238,18 @@ function LeadCard({ row, onChanged }: { row: LeadWithDrafts; onChanged: () => vo
 
       {open && (
         <div className="space-y-3 border-t p-3">
+          {row.suppressed && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
+              This lead is on your suppression list (unsubscribed or bounced). They will be skipped at send time even if approved.
+            </div>
+          )}
           {row.drafts.map((d, i) => (
             <EmailEditor
               key={d.id}
               draft={d}
               label={STEP_LABELS[i] ?? `Email ${i + 1}`}
               onChanged={onChanged}
+              suppressed={row.suppressed}
             />
           ))}
         </div>
@@ -251,10 +262,12 @@ function EmailEditor({
   draft,
   label,
   onChanged,
+  suppressed = false,
 }: {
   draft: DraftEmail;
   label: string;
   onChanged: () => void;
+  suppressed?: boolean;
 }) {
   const callUpdate = useServerFn(updateDraftEmail);
   const callStatus = useServerFn(setEmailStatus);
