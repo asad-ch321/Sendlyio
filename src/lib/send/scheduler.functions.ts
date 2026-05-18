@@ -85,12 +85,15 @@ export const launchCampaign = createServerFn({ method: "POST" })
 
     // Pick approved emails not yet scheduled (status='draft' approved by approval gate).
     // Approval is stored on emails.status='approved'.
+    // Only schedule the FIRST step (step_order=0). Follow-ups are scheduled
+    // automatically after each step sends successfully.
     const { data: pending, error: eErr } = await supabase
       .from("emails")
       .select("id, lead_id")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
       .eq("status", "approved")
+      .eq("step_order", 0)
       .is("scheduled_at", null);
     if (eErr) throw new Error(eErr.message);
 
