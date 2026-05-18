@@ -67,14 +67,22 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
 
         for (const email of due) {
           try {
-            // Verify campaign still active
+            // Verify campaign still active + load verification policy
+            let campaignPolicy: {
+              block_risky_sends: boolean;
+              require_verification: boolean;
+            } = { block_risky_sends: true, require_verification: false };
             if (email.campaign_id) {
               const { data: camp } = await supabaseAdmin
                 .from("campaigns")
-                .select("status")
+                .select("status, block_risky_sends, require_verification")
                 .eq("id", email.campaign_id)
                 .maybeSingle();
               if (!camp || camp.status !== "active") continue;
+              campaignPolicy = {
+                block_risky_sends: camp.block_risky_sends ?? true,
+                require_verification: camp.require_verification ?? false,
+              };
             }
             if (!email.inbox_id) throw new Error("No inbox assigned");
 
