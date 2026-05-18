@@ -85,7 +85,7 @@ export const updateInboxLimits = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const patch: Record<string, unknown> = {};
+    const patch: { daily_limit?: number; daily_limit_override?: boolean } = {};
     if (typeof data.daily_limit === "number") patch.daily_limit = data.daily_limit;
     if (typeof data.daily_limit_override === "boolean")
       patch.daily_limit_override = data.daily_limit_override;
@@ -98,4 +98,5 @@ export const updateInboxLimits = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { success: true };
   });
+
 
