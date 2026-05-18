@@ -27,7 +27,10 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
 
         for (const inbox of inboxes ?? []) {
           try {
-            const { messages, newHistoryId } = await fetchNewMessages(inbox as any);
+            const { messages, newHistoryId } =
+              inbox.provider === "gmail"
+                ? await fetchNewMessages(inbox as any)
+                : await fetchNewImapMessages(inbox as any);
             inboxesProcessed++;
 
             for (const msg of messages) {
