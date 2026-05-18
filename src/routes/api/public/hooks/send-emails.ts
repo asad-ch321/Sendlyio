@@ -177,6 +177,27 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
               .eq("id", email.id);
 
             await supabaseAdmin.rpc("increment_inbox_send_count", { _inbox_id: inbox.id });
+
+            // Auto-schedule next sequence step if one exists.
+            try {
+              await scheduleNextStep(
+                supabaseAdmin,
+                {
+                  id: email.id,
+                  user_id: email.user_id,
+                  campaign_id: email.campaign_id,
+                  lead_id: email.lead_id,
+                  inbox_id: email.inbox_id,
+                  step_order: email.step_order ?? 0,
+                  subject: email.subject,
+                  message_id: result.messageId,
+                  thread_id: result.threadId,
+                },
+                result,
+              );
+            } catch (e: any) {
+              console.error("scheduleNextStep failed", email.id, e?.message ?? e);
+            }
             sent++;
           } catch (err: any) {
             const msg = err?.message ?? String(err);
