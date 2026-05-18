@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { sendViaGmail } from "@/lib/send/gmail-sender.server";
+import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 
 const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const MODEL = "google/gemini-2.5-flash";
@@ -373,12 +376,149 @@ export const approveDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    // Phase 1: just mark as sent (real send wiring is Phase 2 with provider adapters)
-    const { error } = await context.supabase.from("reply_drafts")
+    const sb = context.supabase;
+
+    // 1. Load draft
+    const { data: draft, error: dErr } = await sb
+      .from("reply_drafts")
+      .select("id, status, draft_subject, draft_body, email_id, lead_id, campaign_id, user_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (dErr) throw new Error(dErr.message);
+    if (!draft) throw new Error("Draft not found");
+    if (draft.status === "sent") throw new Error("Draft already sent");
+    if (draft.status === "dismissed") throw new Error("Draft was dismissed");
+    if (!draft.draft_body?.trim()) throw new Error("Draft body is empty");
+    if (!draft.draft_subject?.trim()) throw new Error("Draft subject is empty");
+    if (!draft.email_id) throw new Error("Draft has no original email to reply to");
+    if (!draft.lead_id) throw new Error("Draft has no lead to reply to");
+
+    // 2. Load original email (for inbox, thread, message-id, original subject)
+    const { data: origEmail, error: eErr } = await sb
+      .from("emails")
+      .select("id, inbox_id, message_id, thread_id, subject, campaign_id")
+      .eq("id", draft.email_id)
+      .maybeSingle();
+    if (eErr) throw new Error(eErr.message);
+    if (!origEmail) throw new Error("Original email not found");
+    if (!origEmail.inbox_id) throw new Error("Original email has no inbox");
+
+    // 3. Load lead
+    const { data: lead, error: lErr } = await sb
+      .from("leads")
+      .select("id, email, first_name, last_name")
+      .eq("id", draft.lead_id)
+      .maybeSingle();
+    if (lErr) throw new Error(lErr.message);
+    if (!lead?.email) throw new Error("Lead has no email address");
+
+    // 4. Suppression check
+    const { data: supp } = await sb
+      .from("suppressions")
+      .select("id")
+      .eq("email", lead.email)
+      .limit(1)
+      .maybeSingle();
+    if (supp) throw new Error(`${lead.email} is on the suppression list — cannot reply`);
+
+    // 5. Load inbox (must be active)
+    const { data: inbox, error: iErr } = await sb
+      .from("inboxes")
+      .select("id, provider, email, display_name, status, smtp_host, smtp_port, smtp_user, smtp_password_encrypted, smtp_secure, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at")
+      .eq("id", origEmail.inbox_id)
+      .maybeSingle();
+    if (iErr) throw new Error(iErr.message);
+    if (!inbox) throw new Error("Sending inbox not found");
+    if (inbox.status !== "active") throw new Error(`Inbox ${inbox.email} is not active (${inbox.status})`);
+
+    // 6. Build appUrl + tokens
+    const req = getRequest();
+    const appUrl = (() => {
+      try { const u = new URL(req.url); return `${u.protocol}//${u.host}`; }
+      catch { return "https://sendlyio.com"; }
+    })();
+
+    // get-or-create unsubscribe token
+    const { data: existingTok } = await sb
+      .from("unsubscribe_tokens")
+      .select("token")
+      .eq("email", lead.email)
+      .eq("user_id", draft.user_id)
+      .maybeSingle();
+    let unsubscribeToken = existingTok?.token as string | undefined;
+    if (!unsubscribeToken) {
+      unsubscribeToken =
+        Math.random().toString(36).slice(2) +
+        Math.random().toString(36).slice(2) +
+        Date.now().toString(36);
+      await sb.from("unsubscribe_tokens").insert({
+        email: lead.email,
+        user_id: draft.user_id,
+        campaign_id: draft.campaign_id,
+        lead_id: draft.lead_id,
+        token: unsubscribeToken,
+      });
+    }
+    const trackingToken =
+      Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+    const replyHeader = origEmail.message_id ? `<${origEmail.message_id}>` : null;
+
+    const sendArgs = {
+      toEmail: lead.email,
+      toName: [lead.first_name, lead.last_name].filter(Boolean).join(" ") || null,
+      subject: draft.draft_subject,
+      body: draft.draft_body,
+      trackingToken,
+      unsubscribeToken,
+      appUrl,
+      inReplyTo: replyHeader,
+      references: replyHeader,
+    };
+
+    // 7. Send
+    let sendResult: { messageId: string; threadId: string };
+    try {
+      if (inbox.provider === "gmail") {
+        sendResult = await sendViaGmail(inbox as any, sendArgs);
+      } else if (inbox.provider === "smtp") {
+        sendResult = await sendViaSmtp(inbox as any, sendArgs);
+      } else {
+        throw new Error(`Unsupported inbox provider: ${inbox.provider}`);
+      }
+    } catch (sendErr) {
+      const msg = sendErr instanceof Error ? sendErr.message : String(sendErr);
+      throw new Error(`Send failed: ${msg}`);
+    }
+
+    // 8. Log as an emails row (manual reply marker: step_order = -1)
+    await sb.from("emails").insert({
+      user_id: draft.user_id,
+      campaign_id: draft.campaign_id,
+      lead_id: draft.lead_id,
+      inbox_id: inbox.id,
+      step_order: -1,
+      status: "sent",
+      subject: draft.draft_subject,
+      body: draft.draft_body,
+      message_id: sendResult.messageId,
+      thread_id: sendResult.threadId ?? origEmail.thread_id ?? null,
+      tracking_token: trackingToken,
+      sent_at: new Date().toISOString(),
+      scheduled_at: new Date().toISOString(),
+    });
+
+    // 9. Bump inbox daily counter
+    await sb.rpc("increment_inbox_send_count", { _inbox_id: inbox.id });
+
+    // 10. Mark draft sent
+    const { error: updErr } = await sb
+      .from("reply_drafts")
       .update({ status: "sent", sent_at: new Date().toISOString() })
       .eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    if (updErr) throw new Error(updErr.message);
+
+    return { ok: true, messageId: sendResult.messageId };
   });
 
 export const dismissDraft = createServerFn({ method: "POST" })

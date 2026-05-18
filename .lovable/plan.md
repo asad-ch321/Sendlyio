@@ -1,52 +1,60 @@
-## Phase 6.6 — Cron the outbound send-emails hook
+## Heads-up: Phase 6.7 is already done
 
-### Why
+The SMTP connect dialog at `/inboxes` already has full IMAP fields — host, port, username, password, plus per-provider presets (Gmail/Outlook/Zoho/Custom) that autofill IMAP servers. `connectSmtpInbox` already encrypts and persists `imap_*` columns, and there's already a "no IMAP configured" warning on inboxes missing it. Nothing to ship for 6.7. Skipping straight to your next item.
 
-`/api/public/hooks/send-emails` already does the right thing on each call: picks due `queued` emails, respects per-inbox daily limits, retries with backoff, schedules follow-ups, handles bounces. But nothing calls it on a schedule — queued emails just sit there until someone manually fires the endpoint. This is the last gap before the outbound pipeline runs unattended.
+---
+
+## Phase 6.8 — Actually send approved reply drafts
+
+### Current state
+
+`approveDraft` in `src/lib/agent.functions.ts` just flips `reply_drafts.status = "sent"` and stamps `sent_at`. No email goes out. The user clicks **Approve & send** and nothing actually lands in the lead's inbox.
 
 ### What changes
 
-One `pg_cron` job, scheduled via the `supabase--insert` tool (not a migration — contains project-specific URL + anon key, same pattern as the `check-replies-every-5-min` job we already added).
+Rewrite `approveDraft` so that "approve" really sends.
 
-- Job name: `send-emails-every-minute`
-- Schedule: `* * * * *` (every minute)
-- Target: `POST https://project--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app/api/public/hooks/send-emails`
-- Body: `{}` (route reads no body fields)
-- Auth: `apikey` header with the project anon key, matching the existing reply cron
+1. Load the `reply_drafts` row + join the underlying data we need:
+   - `email_id` → original `emails` row (gives us `inbox_id`, `thread_id`, `message_id`, `subject` for threading)
+   - `lead_id` → `leads.email` (the recipient)
+   - `inbox_id` from the original email → full `inboxes` row (provider + creds)
+2. Pick the sender:
+   - `inbox.provider === "gmail"` → `sendViaGmail`
+   - `inbox.provider === "smtp"` → `sendViaSmtp`
+3. Build the message with proper threading so it shows up as a real reply in the lead's mail client:
+   - `to`: lead email
+   - `subject`: `draft_subject` (already prefixed `Re:` by the AI)
+   - `text`/`html`: `draft_body`
+   - `inReplyTo`: original `emails.message_id`
+   - `references`: same
+   - Reuse the existing `BuildArgs` shape from `message-builder.server.ts` — it already supports `inReplyTo` / `references`.
+4. On success: update `reply_drafts` → `status = sent`, `sent_at = now()`. Also insert an `emails` row with `step_order = -1` (or a `manual_reply` marker) so the conversation is logged and counts toward the inbox's daily total — optional but matches how outbound is tracked.
+5. On failure: surface the error to the UI via the existing `toast.error` flow (server fn throws → `useServerFn` rejects). Do NOT silently mark as sent.
 
-### Why every minute (not every 5 min like replies)
+### Guard rails
 
-- Send windows are enforced inside the route via `campaigns.schedule_start_hour` / `schedule_end_hour` — frequent polling means a campaign that becomes "open" at 9:00 starts within ~60s instead of waiting up to 5 min.
-- Batch size is capped at 20 per run and per-inbox daily limits are enforced, so a 1-minute cadence cannot blow past daily quotas.
-- `pg_net.http_post` is fire-and-forget; if a previous invocation is still running, the next one just picks whatever rows it didn't claim.
+- Refuse to send if the draft's `status` is already `sent` or `dismissed` (idempotency).
+- Refuse if `draft_body` is empty (already enforced client-side, double-check server-side).
+- If the original `inbox` has been disconnected (`status !== "active"`), throw a clear error.
+- Respect suppressions: if `lead.email` is in `suppressions` for this user, refuse.
 
-### Out of scope (next phases per your sequence)
+### Out of scope
 
-- IMAP fields in the SMTP connect UI → Phase 6.7
-- Actually sending approved reply drafts (right now `approveDraft` just marks status=sent) → Phase 6.8
-- Analytics dashboard → Phase 6.9
+- Editing draft before send is already wired via `updateDraft` — no change.
+- Auto-send (no human approval) — not in this phase, keep the approval gate.
+- Re-classification of the reply if user edits subject/body — not needed.
 
-### Verification
+### Test plan
 
-1. Queue a campaign with at least one lead in a send window that's currently open.
-2. Wait ≤60s.
-3. Check `emails` rows for that campaign — `status` should flip `queued → sent`, `sent_at` populated.
-4. `inboxes.sent_today` increments.
+1. From `/replies`, click an existing draft (or use the **Test with sample reply** dialog to seed one tied to a real campaign + lead with a real inbox).
+2. Click **Approve & send**.
+3. The lead's inbox should receive the email **in the same thread** as the original outreach.
+4. `reply_drafts.status = sent`, `sent_at` populated.
+5. Sending via a disconnected inbox or a suppressed lead returns a clear error toast.
 
-### Technical detail
+### Files touched
 
-```sql
-SELECT cron.schedule(
-  'send-emails-every-minute',
-  '* * * * *',
-  $$
-  SELECT net.http_post(
-    url:='https://project--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app/api/public/hooks/send-emails',
-    headers:='{"Content-Type":"application/json","apikey":"<anon-key>"}'::jsonb,
-    body:='{}'::jsonb
-  );
-  $$
-);
-```
+- `src/lib/agent.functions.ts` — rewrite `approveDraft` handler.
+- No UI changes (the `/replies` page already handles success + error toasts).
 
 Approve to proceed.
