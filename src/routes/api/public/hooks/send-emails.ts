@@ -109,14 +109,41 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
               continue;
             }
 
-            // Lead recipient
+            // Lead recipient + verification gate
             if (!email.lead_id) throw new Error("No lead on email");
             const { data: lead } = await supabaseAdmin
               .from("leads")
-              .select("email, first_name, last_name")
+              .select("email, first_name, last_name, reoon_status")
               .eq("id", email.lead_id)
               .maybeSingle();
             if (!lead?.email) throw new Error("Lead missing email");
+
+            // Verification-status gate
+            const vs = (lead.reoon_status ?? null) as string | null;
+            if (vs === "invalid" || vs === "disposable") {
+              await supabaseAdmin
+                .from("emails")
+                .update({
+                  status: "failed",
+                  error_message: `blocked: lead ${vs}`,
+                })
+                .eq("id", email.id);
+              continue;
+            }
+            if (vs === "risky" && campaignPolicy.block_risky_sends) {
+              await supabaseAdmin
+                .from("emails")
+                .update({ status: "failed", error_message: "blocked: lead risky" })
+                .eq("id", email.id);
+              continue;
+            }
+            if (!vs && campaignPolicy.require_verification) {
+              await supabaseAdmin
+                .from("emails")
+                .update({ status: "failed", error_message: "blocked: unverified" })
+                .eq("id", email.id);
+              continue;
+            }
 
             // Suppression check
             const { data: supp } = await supabaseAdmin
