@@ -1,0 +1,117 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { fetchNewMessages } from "@/lib/send/gmail-reader.server";
+import { stopFollowupsForLead } from "@/lib/send/followup-scheduler.server";
+
+export const Route = createFileRoute("/api/public/hooks/check-replies")({
+  server: {
+    handlers: {
+      POST: async () => {
+        const { data: inboxes, error } = await supabaseAdmin
+          .from("inboxes")
+          .select(
+            "id, user_id, email, provider, status, oauth_access_token_encrypted, oauth_refresh_token_encrypted, oauth_expires_at",
+          )
+          .eq("provider", "gmail")
+          .eq("status", "active");
+
+        if (error) {
+          console.error("check-replies: list inboxes failed", error);
+          return Response.json({ error: error.message }, { status: 500 });
+        }
+
+        let inboxesProcessed = 0;
+        let repliesFound = 0;
+        let followupsStopped = 0;
+
+        for (const inbox of inboxes ?? []) {
+          try {
+            const { messages, newHistoryId } = await fetchNewMessages(inbox as any);
+            inboxesProcessed++;
+
+            for (const msg of messages) {
+              // Match this thread to an email we sent.
+              const { data: sentEmail } = await supabaseAdmin
+                .from("emails")
+                .select("id, user_id, campaign_id, lead_id, message_id")
+                .eq("inbox_id", inbox.id)
+                .eq("thread_id", msg.threadId)
+                .eq("status", "sent")
+                .order("sent_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+              if (!sentEmail) continue;
+
+              // Avoid duplicate inbound rows.
+              const { data: existing } = await supabaseAdmin
+                .from("inbound_replies")
+                .select("id")
+                .eq("message_id", msg.id)
+                .maybeSingle();
+              if (existing) continue;
+
+              await supabaseAdmin.from("inbound_replies").insert({
+                user_id: sentEmail.user_id,
+                campaign_id: sentEmail.campaign_id,
+                lead_id: sentEmail.lead_id,
+                inbox_id: inbox.id,
+                email_id: sentEmail.id,
+                message_id: msg.id,
+                thread_id: msg.threadId,
+                in_reply_to: msg.inReplyTo,
+                from_email: msg.fromEmail,
+                from_name: msg.fromName,
+                subject: msg.subject,
+                snippet: msg.snippet,
+                received_at: new Date(Number(msg.internalDate)).toISOString(),
+              });
+
+              // Mark original email as replied.
+              await supabaseAdmin
+                .from("emails")
+                .update({ replied_at: new Date().toISOString() })
+                .eq("id", sentEmail.id);
+
+              // Mark lead as replied.
+              if (sentEmail.lead_id) {
+                await supabaseAdmin
+                  .from("leads")
+                  .update({ status: "replied" })
+                  .eq("id", sentEmail.lead_id);
+              }
+
+              // Stop pending follow-ups.
+              if (sentEmail.campaign_id && sentEmail.lead_id) {
+                const stopped = await stopFollowupsForLead(supabaseAdmin, {
+                  userId: sentEmail.user_id,
+                  campaignId: sentEmail.campaign_id,
+                  leadId: sentEmail.lead_id,
+                });
+                followupsStopped += stopped;
+              }
+
+              repliesFound++;
+            }
+
+            // Update watermark.
+            if (newHistoryId) {
+              await supabaseAdmin
+                .from("inboxes")
+                .update({ last_history_id: newHistoryId, last_sync_at: new Date().toISOString() })
+                .eq("id", inbox.id);
+            }
+          } catch (e: any) {
+            console.error(`check-replies: inbox ${inbox.id} failed`, e?.message ?? e);
+          }
+        }
+
+        return Response.json({
+          inboxesProcessed,
+          repliesFound,
+          followupsStopped,
+        });
+      },
+    },
+  },
+});
