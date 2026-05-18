@@ -25,14 +25,22 @@ export function SettingsDrawer({ open, onOpenChange }: SettingsDrawerProps) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="h-[100dvh] w-full max-w-none p-0 flex flex-col gap-0 border-t-0"
+        className="h-[100dvh] w-full max-w-none p-0 flex flex-col gap-0 border-t-0 [&>button]:hidden"
       >
         <div className="flex items-center justify-between border-b border-border px-4 sm:px-6 py-3 sticky top-0 bg-background z-10">
           <SheetTitle className="text-xl font-bold">Settings</SheetTitle>
-          <div className="flex items-center gap-2 pr-8">
+          <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={signOut}>
               <LogOut className="size-4 sm:mr-2" />
               <span className="hidden sm:inline">Sign out</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onOpenChange(false)}
+              aria-label="Close settings"
+            >
+              <X className="size-5" />
             </Button>
           </div>
         </div>
