@@ -64,7 +64,7 @@ export const listInboxes = createServerFn({ method: "GET" })
     const { data, error } = await supabase
       .from("inboxes")
       .select(
-        "id, email, display_name, provider, status, daily_limit, daily_limit_override, connected_at, sent_today, health_score, created_at",
+        "id, email, display_name, provider, status, daily_limit, daily_limit_override, connected_at, sent_today, health_score, created_at, imap_host",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
