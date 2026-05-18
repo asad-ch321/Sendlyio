@@ -36,11 +36,12 @@ export type LeadWithDrafts = {
     title: string | null;
   };
   drafts: DraftEmail[];
+  suppressed: boolean;
 };
 
 export type DraftsResponse = {
   leads: LeadWithDrafts[];
-  stats: { total: number; draft: number; approved: number; rejected: number };
+  stats: { total: number; draft: number; approved: number; rejected: number; suppressed: number };
 };
 
 export const listCampaignDrafts = createServerFn({ method: "POST" })
@@ -60,7 +61,7 @@ export const listCampaignDrafts = createServerFn({ method: "POST" })
       .order("id", { ascending: true });
     if (error) throw new Error(error.message);
 
-    const stats = { total: 0, draft: 0, approved: 0, rejected: 0 };
+    const stats = { total: 0, draft: 0, approved: 0, rejected: 0, suppressed: 0 };
     const byLead = new Map<string, DraftEmail[]>();
     for (const e of emails ?? []) {
       if (!e.lead_id) continue;
@@ -84,18 +85,30 @@ export const listCampaignDrafts = createServerFn({ method: "POST" })
       return { leads: [], stats };
     }
 
-    const { data: leadRows, error: leadErr } = await supabase
-      .from("leads")
-      .select("id, email, first_name, last_name, company, title")
-      .in("id", leadIds)
-      .eq("user_id", userId);
+    const [{ data: leadRows, error: leadErr }, { data: suppRows }] = await Promise.all([
+      supabase
+        .from("leads")
+        .select("id, email, first_name, last_name, company, title")
+        .in("id", leadIds)
+        .eq("user_id", userId),
+      supabase
+        .from("suppressions")
+        .select("email")
+        .eq("user_id", userId),
+    ]);
     if (leadErr) throw new Error(leadErr.message);
+
+    const suppressedSet = new Set(
+      (suppRows ?? []).map((s) => s.email.toLowerCase()),
+    );
 
     const leadMap = new Map((leadRows ?? []).map((l) => [l.id, l]));
     const leads: LeadWithDrafts[] = leadIds
       .map((id) => {
         const l = leadMap.get(id);
         if (!l) return null;
+        const suppressed = suppressedSet.has(l.email.toLowerCase());
+        if (suppressed) stats.suppressed++;
         return {
           lead: {
             id: l.id,
@@ -106,6 +119,7 @@ export const listCampaignDrafts = createServerFn({ method: "POST" })
             title: l.title,
           },
           drafts: byLead.get(id) ?? [],
+          suppressed,
         };
       })
       .filter((x): x is LeadWithDrafts => Boolean(x))

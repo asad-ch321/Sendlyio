@@ -1,9 +1,65 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RunInput = z.object({ campaignId: z.string().uuid() });
 const RegenInput = z.object({ leadId: z.string().uuid() });
+
+function randomToken(): string {
+  return (
+    crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
+  );
+}
+
+function getAppUrl(): string {
+  return (
+    process.env.APP_URL ??
+    process.env.PUBLIC_APP_URL ??
+    "https://sendlyio.com"
+  );
+}
+
+async function ensureUnsubscribeToken(
+  supabase: SupabaseClient,
+  args: { userId: string; campaignId: string; leadId: string; email: string },
+): Promise<string> {
+  const { data: existing } = await supabase
+    .from("unsubscribe_tokens")
+    .select("token")
+    .eq("user_id", args.userId)
+    .ilike("email", args.email)
+    .limit(1)
+    .maybeSingle();
+  if (existing?.token) return existing.token;
+
+  const token = randomToken();
+  const { error } = await supabase.from("unsubscribe_tokens").insert({
+    token,
+    user_id: args.userId,
+    lead_id: args.leadId,
+    campaign_id: args.campaignId,
+    email: args.email.toLowerCase(),
+  });
+  if (error) {
+    // Race: another insert created a token in parallel — fetch it
+    const { data: retry } = await supabase
+      .from("unsubscribe_tokens")
+      .select("token")
+      .eq("user_id", args.userId)
+      .ilike("email", args.email)
+      .limit(1)
+      .maybeSingle();
+    if (retry?.token) return retry.token;
+    throw new Error(error.message);
+  }
+  return token;
+}
+
+function appendUnsubscribeFooter(body: string, unsubscribeUrl: string): string {
+  const footer = `\n\n---\nNot interested? Unsubscribe: ${unsubscribeUrl}`;
+  return body.trimEnd() + footer;
+}
 
 export type GenerationProgress = {
   approved_leads: number;
@@ -193,16 +249,28 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
       return { generated: 0, skipped: 0, failed: 0 };
     }
 
-    const { data: existing } = await supabase
-      .from("emails")
-      .select("lead_id")
-      .eq("campaign_id", data.campaignId)
-      .eq("user_id", userId)
-      .in("status", ["draft", "queued", "sent"]);
+    const [{ data: existing }, { data: suppressed }] = await Promise.all([
+      supabase
+        .from("emails")
+        .select("lead_id")
+        .eq("campaign_id", data.campaignId)
+        .eq("user_id", userId)
+        .in("status", ["draft", "approved", "queued", "sent"]),
+      supabase
+        .from("suppressions")
+        .select("email")
+        .eq("user_id", userId),
+    ]);
     const skipSet = new Set((existing ?? []).map((e) => e.lead_id).filter(Boolean) as string[]);
+    const suppressedSet = new Set(
+      (suppressed ?? []).map((s) => s.email.toLowerCase()),
+    );
 
-    const todo = approvedLeads.filter((l) => !skipSet.has(l.id)) as LeadForGen[];
+    const todo = approvedLeads.filter(
+      (l) => !skipSet.has(l.id) && !suppressedSet.has(l.email.toLowerCase()),
+    ) as LeadForGen[];
     const skipped = approvedLeads.length - todo.length;
+    const appUrl = getAppUrl();
 
     if (todo.length === 0) {
       return { generated: 0, skipped, failed: 0 };
@@ -221,17 +289,21 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
         const lead = todo[i];
         try {
           const triple = await generateEmailsForLead(apiKey!, icp!, sender, lead);
-          const rows = [
-            { step: 0, subject: triple.first.subject, body: triple.first.body },
-            { step: 1, subject: triple.followup1.subject, body: triple.followup1.body },
-            { step: 2, subject: triple.followup2.subject, body: triple.followup2.body },
-          ].map((r) => ({
+          const unsubToken = await ensureUnsubscribeToken(supabase, {
+            userId,
+            campaignId: data.campaignId,
+            leadId: lead.id,
+            email: lead.email,
+          });
+          const unsubUrl = `${appUrl}/api/public/unsubscribe?t=${unsubToken}`;
+          const rows = [triple.first, triple.followup1, triple.followup2].map((r) => ({
             user_id: userId,
             campaign_id: data.campaignId,
             lead_id: lead.id,
             status: "draft",
             subject: r.subject,
-            body: r.body,
+            body: appendUnsubscribeFooter(r.body, unsubUrl),
+            tracking_token: randomToken(),
             created_at: nowIso,
           }));
           const { error: insErr } = await supabase.from("emails").insert(rows);
@@ -341,6 +413,24 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       lead as LeadForGen,
     );
 
+    // Check suppression
+    const { data: suppRow } = await supabase
+      .from("suppressions")
+      .select("id")
+      .eq("user_id", userId)
+      .ilike("email", lead.email)
+      .limit(1)
+      .maybeSingle();
+    if (suppRow) throw new Error("This lead is on the suppression list and cannot be emailed.");
+
+    const unsubToken = await ensureUnsubscribeToken(supabase, {
+      userId,
+      campaignId: lead.campaign_id,
+      leadId: lead.id,
+      email: lead.email,
+    });
+    const unsubUrl = `${getAppUrl()}/api/public/unsubscribe?t=${unsubToken}`;
+
     const nowIso = new Date().toISOString();
     const rows = [triple.first, triple.followup1, triple.followup2].map((e) => ({
       user_id: userId,
@@ -348,7 +438,8 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       lead_id: lead.id,
       status: "draft",
       subject: e.subject,
-      body: e.body,
+      body: appendUnsubscribeFooter(e.body, unsubUrl),
+      tracking_token: randomToken(),
       created_at: nowIso,
     }));
     const { error: insErr } = await supabase.from("emails").insert(rows);
