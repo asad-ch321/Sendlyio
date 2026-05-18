@@ -223,6 +223,7 @@ export type Database = {
           sent_at: string | null
           sequence_id: string | null
           status: string
+          step_order: number
           subject: string | null
           thread_id: string | null
           tracking_token: string | null
@@ -248,6 +249,7 @@ export type Database = {
           sent_at?: string | null
           sequence_id?: string | null
           status?: string
+          step_order?: number
           subject?: string | null
           thread_id?: string | null
           tracking_token?: string | null
@@ -273,6 +275,7 @@ export type Database = {
           sent_at?: string | null
           sequence_id?: string | null
           status?: string
+          step_order?: number
           subject?: string | null
           thread_id?: string | null
           tracking_token?: string | null
@@ -392,6 +395,7 @@ export type Database = {
           imap_secure: boolean | null
           imap_user: string | null
           last_error: string | null
+          last_history_id: string | null
           last_reset_date: string
           last_sync_at: string | null
           oauth_access_token_encrypted: string | null
@@ -430,6 +434,7 @@ export type Database = {
           imap_secure?: boolean | null
           imap_user?: string | null
           last_error?: string | null
+          last_history_id?: string | null
           last_reset_date?: string
           last_sync_at?: string | null
           oauth_access_token_encrypted?: string | null
@@ -468,6 +473,7 @@ export type Database = {
           imap_secure?: boolean | null
           imap_user?: string | null
           last_error?: string | null
+          last_history_id?: string | null
           last_reset_date?: string
           last_sync_at?: string | null
           oauth_access_token_encrypted?: string | null
