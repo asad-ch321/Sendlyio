@@ -70,6 +70,7 @@ function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
 
   const load = async () => {
     setLoading(true);
