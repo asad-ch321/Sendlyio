@@ -1,126 +1,68 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Loader2, Send, Eye, MessageSquare, AlertTriangle, TrendingUp } from "lucide-react";
+import { Loader2, Send, Eye, MessageSquare, AlertTriangle, TrendingUp, Layers, Inbox, Sparkles } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
   BarChart, Bar, Legend,
 } from "recharts";
-
-type EmailRow = {
-  id: string;
-  campaign_id: string | null;
-  status: string;
-  sent_at: string | null;
-  opened_at: string | null;
-  replied_at: string | null;
-  bounced_at: string | null;
-  created_at: string;
-};
-
-type Campaign = { id: string; name: string };
+import { getAnalytics } from "@/lib/dashboard.functions";
 
 const RANGES = [
   { value: "7", label: "Last 7 days" },
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
-];
+] as const;
+
+const CATEGORY_LABELS: Record<string, string> = {
+  interested: "Interested",
+  not_interested: "Not interested",
+  question: "Question",
+  ooo: "Out of office",
+  unsubscribe: "Unsubscribe",
+  other: "Other",
+};
+const CATEGORY_COLORS: Record<string, string> = {
+  interested: "oklch(0.7 0.18 145)",
+  not_interested: "hsl(var(--muted-foreground))",
+  question: "hsl(var(--accent))",
+  ooo: "hsl(var(--muted-foreground))",
+  unsubscribe: "hsl(var(--destructive))",
+  other: "hsl(var(--primary))",
+};
 
 export const Route = createFileRoute("/_authenticated/analytics")({
   component: AnalyticsPage,
 });
 
 function AnalyticsPage() {
-  const [emails, setEmails] = useState<EmailRow[]>([]);
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [range, setRange] = useState("30");
+  const [range, setRange] = useState<"7" | "30" | "90">("30");
   const [campaignFilter, setCampaignFilter] = useState<string>("all");
+  const fetchAnalytics = useServerFn(getAnalytics);
 
-  const load = async () => {
-    setLoading(true);
-    const days = parseInt(range, 10);
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const [{ data: em, error }, { data: cp }] = await Promise.all([
-      supabase
-        .from("emails")
-        .select("id, campaign_id, status, sent_at, opened_at, replied_at, bounced_at, created_at")
-        .gte("created_at", since)
-        .order("created_at", { ascending: true })
-        .limit(1000),
-      supabase.from("campaigns").select("id, name").order("created_at", { ascending: false }),
-    ]);
-    if (error) console.error(error);
-    setEmails((em as EmailRow[]) ?? []);
-    setCampaigns((cp as Campaign[]) ?? []);
-    setLoading(false);
-  };
+  const { data, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ["analytics", range, campaignFilter],
+    queryFn: () =>
+      fetchAnalytics({
+        data: {
+          rangeDays: parseInt(range, 10) as 7 | 30 | 90,
+          campaignId: campaignFilter === "all" ? null : campaignFilter,
+        },
+      }),
+  });
 
-  useEffect(() => { load(); }, [range]);
-
-  const filtered = useMemo(
-    () => (campaignFilter === "all" ? emails : emails.filter((e) => e.campaign_id === campaignFilter)),
-    [emails, campaignFilter],
-  );
-
-  const stats = useMemo(() => {
-    const sent = filtered.filter((e) => e.sent_at).length;
-    const opened = filtered.filter((e) => e.opened_at).length;
-    const replied = filtered.filter((e) => e.replied_at).length;
-    const bounced = filtered.filter((e) => e.bounced_at).length;
-    return {
-      sent,
-      opened,
-      replied,
-      bounced,
-      openRate: sent ? (opened / sent) * 100 : 0,
-      replyRate: sent ? (replied / sent) * 100 : 0,
-      bounceRate: sent ? (bounced / sent) * 100 : 0,
-    };
-  }, [filtered]);
-
-  const dailySeries = useMemo(() => {
-    const days = parseInt(range, 10);
-    const buckets: Record<string, { date: string; sent: number; opened: number; replied: number }> = {};
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000);
-      const key = d.toISOString().slice(0, 10);
-      buckets[key] = { date: key.slice(5), sent: 0, opened: 0, replied: 0 };
-    }
-    for (const e of filtered) {
-      if (e.sent_at) {
-        const k = e.sent_at.slice(0, 10);
-        if (buckets[k]) buckets[k].sent++;
-      }
-      if (e.opened_at) {
-        const k = e.opened_at.slice(0, 10);
-        if (buckets[k]) buckets[k].opened++;
-      }
-      if (e.replied_at) {
-        const k = e.replied_at.slice(0, 10);
-        if (buckets[k]) buckets[k].replied++;
-      }
-    }
-    return Object.values(buckets);
-  }, [filtered, range]);
-
-  const byCampaign = useMemo(() => {
-    const map = new Map<string | null, { name: string; sent: number; opened: number; replied: number }>();
-    for (const e of filtered) {
-      const id = e.campaign_id;
-      const name = id ? campaigns.find((c) => c.id === id)?.name ?? "Unknown" : "No campaign";
-      const cur = map.get(id) ?? { name, sent: 0, opened: 0, replied: 0 };
-      if (e.sent_at) cur.sent++;
-      if (e.opened_at) cur.opened++;
-      if (e.replied_at) cur.replied++;
-      map.set(id, cur);
-    }
-    return Array.from(map.values()).sort((a, b) => b.sent - a.sent).slice(0, 8);
-  }, [filtered, campaigns]);
+  const stats = data?.totals;
+  const dailySeries = data?.dailySeries ?? [];
+  const topCampaigns = data?.topCampaigns ?? [];
+  const perStep = data?.perStep ?? [];
+  const perInbox = data?.perInbox ?? [];
+  const replyCategories = data?.replyCategories ?? [];
+  const campaigns = data?.campaigns ?? [];
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -141,17 +83,19 @@ function AnalyticsPage() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={range} onValueChange={setRange}>
+          <Select value={range} onValueChange={(v) => setRange(v as "7" | "30" | "90")}>
             <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               {RANGES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="outline" onClick={load}>Refresh</Button>
+          <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+            {isFetching ? <Loader2 className="size-4 animate-spin" /> : "Refresh"}
+          </Button>
         </div>
       </div>
 
-      {loading ? (
+      {isLoading || !stats ? (
         <div className="glass mt-8 rounded-2xl p-12 text-center">
           <Loader2 className="mx-auto size-6 animate-spin text-primary" />
         </div>
@@ -225,12 +169,12 @@ function AnalyticsPage() {
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <div className="glass rounded-2xl p-6">
               <h3 className="mb-4 font-semibold">Top campaigns</h3>
-              {byCampaign.length === 0 ? (
+              {topCampaigns.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No data yet.</p>
               ) : (
                 <div className="h-[260px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={byCampaign} layout="vertical" margin={{ left: 8 }}>
+                    <BarChart data={topCampaigns} layout="vertical" margin={{ left: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
                       <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={11} allowDecimals={false} />
                       <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} width={120} />
@@ -259,6 +203,134 @@ function AnalyticsPage() {
               <FunnelStep label="Replied" value={stats.replied} max={stats.sent} color="oklch(0.7 0.18 145)" />
               <FunnelStep label="Bounced" value={stats.bounced} max={stats.sent} color="hsl(var(--destructive))" />
             </div>
+          </div>
+
+          {/* New: Reply intelligence + Per-step + Per-inbox */}
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <div className="glass rounded-2xl p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <Sparkles className="size-4 text-primary" />
+                <h3 className="font-semibold">Reply intelligence</h3>
+              </div>
+              {(data?.totalDrafts ?? 0) === 0 ? (
+                <p className="text-sm text-muted-foreground">No classified replies in this range yet.</p>
+              ) : (
+                <>
+                  <div className="mb-4 flex items-baseline gap-2">
+                    <span className="text-3xl font-bold tracking-tight">{data?.positiveReplies ?? 0}</span>
+                    <span className="text-sm text-muted-foreground">
+                      positive of {data?.totalDrafts ?? 0} classified
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {replyCategories
+                      .slice()
+                      .sort((a, b) => b.count - a.count)
+                      .map((rc) => {
+                        const max = data?.totalDrafts ?? 1;
+                        const pct = (rc.count / max) * 100;
+                        return (
+                          <div key={rc.category}>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-medium">{CATEGORY_LABELS[rc.category] ?? rc.category}</span>
+                              <span className="text-muted-foreground font-mono">
+                                {rc.count} <span className="text-xs">({pct.toFixed(0)}%)</span>
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{
+                                  width: `${pct}%`,
+                                  background: CATEGORY_COLORS[rc.category] ?? "hsl(var(--primary))",
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="glass rounded-2xl p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <Layers className="size-4 text-primary" />
+                <h3 className="font-semibold">Per-step performance</h3>
+              </div>
+              {perStep.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No sequence data yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
+                        <th className="py-2 font-medium">Step</th>
+                        <th className="py-2 text-right font-medium">Sent</th>
+                        <th className="py-2 text-right font-medium">Open %</th>
+                        <th className="py-2 text-right font-medium">Reply %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {perStep.map((s) => {
+                        const openPct = s.sent ? (s.opened / s.sent) * 100 : 0;
+                        const replyPct = s.sent ? (s.replied / s.sent) * 100 : 0;
+                        const label = s.step === -1 ? "Reply" : s.step === 0 ? "Initial" : `Follow-up ${s.step}`;
+                        return (
+                          <tr key={s.step} className="border-t border-border/50">
+                            <td className="py-2 font-medium">{label}</td>
+                            <td className="py-2 text-right font-mono">{s.sent.toLocaleString()}</td>
+                            <td className="py-2 text-right font-mono">{openPct.toFixed(1)}%</td>
+                            <td className="py-2 text-right font-mono">{replyPct.toFixed(1)}%</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="glass mt-6 rounded-2xl p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <Inbox className="size-4 text-primary" />
+              <h3 className="font-semibold">Per-inbox health</h3>
+            </div>
+            {perInbox.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No inbox activity yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="py-2 font-medium">Inbox</th>
+                      <th className="py-2 text-right font-medium">Sent</th>
+                      <th className="py-2 text-right font-medium">Bounce %</th>
+                      <th className="py-2 text-right font-medium">Reply %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {perInbox.map((i, idx) => {
+                      const bouncePct = i.sent ? (i.bounced / i.sent) * 100 : 0;
+                      const replyPct = i.sent ? (i.replied / i.sent) * 100 : 0;
+                      const danger = bouncePct > 5;
+                      return (
+                        <tr key={idx} className="border-t border-border/50">
+                          <td className="py-2 font-medium">{i.inbox}</td>
+                          <td className="py-2 text-right font-mono">{i.sent.toLocaleString()}</td>
+                          <td className={`py-2 text-right font-mono ${danger ? "text-destructive font-semibold" : ""}`}>
+                            {bouncePct.toFixed(1)}%
+                          </td>
+                          <td className="py-2 text-right font-mono">{replyPct.toFixed(1)}%</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {stats.sent === 0 && (
