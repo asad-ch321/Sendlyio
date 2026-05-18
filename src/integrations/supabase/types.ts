@@ -683,6 +683,39 @@ export type Database = {
         }
         Relationships: []
       }
+      phone_otps: {
+        Row: {
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          phone: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          phone: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          phone?: string
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
       plans: {
         Row: {
           ai_credits: number
@@ -734,7 +767,11 @@ export type Database = {
           onboarded: boolean
           onboarding_completed_at: string | null
           onboarding_step: number
+          phone: string | null
+          phone_country: string | null
+          phone_verified_at: string | null
           sender_name: string | null
+          signup_ip_hash: string | null
           timezone: string | null
           tone_preferences: Json
           updated_at: string
@@ -750,7 +787,11 @@ export type Database = {
           onboarded?: boolean
           onboarding_completed_at?: string | null
           onboarding_step?: number
+          phone?: string | null
+          phone_country?: string | null
+          phone_verified_at?: string | null
           sender_name?: string | null
+          signup_ip_hash?: string | null
           timezone?: string | null
           tone_preferences?: Json
           updated_at?: string
@@ -766,7 +807,11 @@ export type Database = {
           onboarded?: boolean
           onboarding_completed_at?: string | null
           onboarding_step?: number
+          phone?: string | null
+          phone_country?: string | null
+          phone_verified_at?: string | null
           sender_name?: string | null
+          signup_ip_hash?: string | null
           timezone?: string | null
           tone_preferences?: Json
           updated_at?: string
@@ -941,32 +986,47 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          billing_cycle: string
+          cancel_at: string | null
           created_at: string
           current_period_end: string | null
           id: string
+          paddle_customer_id: string | null
+          paddle_price_id: string | null
           paddle_subscription_id: string | null
           plan_id: string
           status: string
+          trial_ends_at: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          billing_cycle?: string
+          cancel_at?: string | null
           created_at?: string
           current_period_end?: string | null
           id?: string
+          paddle_customer_id?: string | null
+          paddle_price_id?: string | null
           paddle_subscription_id?: string | null
           plan_id?: string
           status?: string
+          trial_ends_at?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          billing_cycle?: string
+          cancel_at?: string | null
           created_at?: string
           current_period_end?: string | null
           id?: string
+          paddle_customer_id?: string | null
+          paddle_price_id?: string | null
           paddle_subscription_id?: string | null
           plan_id?: string
           status?: string
+          trial_ends_at?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -1007,6 +1067,36 @@ export type Database = {
         }
         Relationships: []
       }
+      trial_fingerprints: {
+        Row: {
+          created_at: string
+          email_domain: string
+          id: string
+          ip_hash: string
+          phone_country: string | null
+          phone_hash: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email_domain: string
+          id?: string
+          ip_hash: string
+          phone_country?: string | null
+          phone_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email_domain?: string
+          id?: string
+          ip_hash?: string
+          phone_country?: string | null
+          phone_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       unsubscribe_tokens: {
         Row: {
           campaign_id: string | null
@@ -1031,6 +1121,45 @@ export type Database = {
           lead_id?: string | null
           token?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      usage_meters: {
+        Row: {
+          ai_gens_used: number
+          created_at: string
+          id: string
+          leads_used: number
+          period_end: string
+          period_start: string
+          sends_used: number
+          updated_at: string
+          user_id: string
+          verifications_used: number
+        }
+        Insert: {
+          ai_gens_used?: number
+          created_at?: string
+          id?: string
+          leads_used?: number
+          period_end: string
+          period_start: string
+          sends_used?: number
+          updated_at?: string
+          user_id: string
+          verifications_used?: number
+        }
+        Update: {
+          ai_gens_used?: number
+          created_at?: string
+          id?: string
+          leads_used?: number
+          period_end?: string
+          period_start?: string
+          sends_used?: number
+          updated_at?: string
+          user_id?: string
+          verifications_used?: number
         }
         Relationships: []
       }
