@@ -301,6 +301,25 @@ function InboxesPage() {
   );
 }
 
+function ResumeButton({ inboxId }: { inboxId: string }) {
+  const qc = useQueryClient();
+  const resume = useServerFn(resumeInbox);
+  const m = useMutation({
+    mutationFn: () => resume({ data: { inboxId } }),
+    onSuccess: () => {
+      toast.success("Inbox resumed");
+      qc.invalidateQueries({ queryKey: ["inboxes"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Button size="sm" variant="outline" onClick={() => m.mutate()} disabled={m.isPending}>
+      {m.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Play className="mr-2 size-4" />}
+      Resume
+    </Button>
+  );
+}
+
 function RampToggle({ inbox }: { inbox: any }) {
   const qc = useQueryClient();
   const update = useServerFn(updateInboxLimits);
