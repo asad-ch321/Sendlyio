@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
 import { isAllowedEmail, COMING_SOON_MESSAGE } from "@/lib/signup-allowlist";
 import { enforceSignupAllowlist } from "@/lib/allowlist.functions";
+import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
@@ -25,7 +26,7 @@ const nav = [
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
   { title: "Excluded Contacts", url: "/suppressions", icon: MailX },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Settings", url: "/settings", icon: Settings },
+  
   { title: "Roadmap", url: "/roadmap", icon: Map },
   { title: "Billing", url: "/billing", icon: CreditCard },
 ];
@@ -37,6 +38,7 @@ function AuthLayout() {
 
   const [pendingReplies, setPendingReplies] = useState<number>(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -138,6 +140,9 @@ function AuthLayout() {
           </SidebarContent>
           <SidebarFooter>
             <div className="px-2 pb-2 text-xs text-muted-foreground truncate group-data-[collapsible=icon]:hidden">{user.email}</div>
+            <Button variant="ghost" size="sm" className="justify-start" onClick={() => setSettingsOpen(true)}>
+              <Settings className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Settings</span>
+            </Button>
             <Button variant="ghost" size="sm" className="justify-start" onClick={signOut}>
               <LogOut className="size-4 shrink-0" /> <span className="group-data-[collapsible=icon]:hidden ml-2">Sign out</span>
             </Button>
@@ -155,6 +160,7 @@ function AuthLayout() {
           <main className="flex-1 p-6 md:p-8"><Outlet /></main>
         </div>
       </div>
+      <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
     </SidebarProvider>
   );
 }
