@@ -38,6 +38,7 @@ type Lead = {
   status: string;
   campaign_id: string | null;
   created_at: string;
+  last_bounce_reason: string | null;
 };
 
 type Campaign = { id: string; name: string };
