@@ -28,9 +28,11 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedCampaignsIndexRouteImport } from './routes/_authenticated/campaigns.index'
+import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
+import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
 import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
 import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 
@@ -130,6 +132,11 @@ const AuthenticatedCampaignsIndexRoute =
     path: '/campaigns/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiPublicUnsubscribeRoute = ApiPublicUnsubscribeRouteImport.update({
+  id: '/api/public/unsubscribe',
+  path: '/api/public/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedCampaignsNewRoute =
   AuthenticatedCampaignsNewRouteImport.update({
     id: '/campaigns/new',
@@ -148,6 +155,11 @@ const AuthenticatedAdminRoadmapRoute =
     path: '/admin/roadmap',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiPublicTrackOpenRoute = ApiPublicTrackOpenRouteImport.update({
+  id: '/api/public/track/open',
+  path: '/api/public/track/open',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOauthGoogleCallbackRoute = ApiOauthGoogleCallbackRouteImport.update({
   id: '/api/oauth/google/callback',
   path: '/api/oauth/google/callback',
@@ -181,9 +193,11 @@ export interface FileRoutesByFullPath {
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/campaigns/': typeof AuthenticatedCampaignsIndexRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -206,9 +220,11 @@ export interface FileRoutesByTo {
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/campaigns': typeof AuthenticatedCampaignsIndexRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -233,9 +249,11 @@ export interface FileRoutesById {
   '/_authenticated/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
+  '/api/public/unsubscribe': typeof ApiPublicUnsubscribeRoute
   '/_authenticated/campaigns/': typeof AuthenticatedCampaignsIndexRoute
   '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/track/open': typeof ApiPublicTrackOpenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -260,9 +278,11 @@ export interface FileRouteTypes {
     | '/admin/roadmap'
     | '/campaigns/$id'
     | '/campaigns/new'
+    | '/api/public/unsubscribe'
     | '/campaigns/'
     | '/inboxes/$id/warmup'
     | '/api/oauth/google/callback'
+    | '/api/public/track/open'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -285,9 +305,11 @@ export interface FileRouteTypes {
     | '/admin/roadmap'
     | '/campaigns/$id'
     | '/campaigns/new'
+    | '/api/public/unsubscribe'
     | '/campaigns'
     | '/inboxes/$id/warmup'
     | '/api/oauth/google/callback'
+    | '/api/public/track/open'
   id:
     | '__root__'
     | '/'
@@ -311,9 +333,11 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/roadmap'
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
+    | '/api/public/unsubscribe'
     | '/_authenticated/campaigns/'
     | '/_authenticated/inboxes/$id/warmup'
     | '/api/oauth/google/callback'
+    | '/api/public/track/open'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -326,7 +350,9 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
+  ApiPublicTrackOpenRoute: typeof ApiPublicTrackOpenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -464,6 +490,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCampaignsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/public/unsubscribe': {
+      id: '/api/public/unsubscribe'
+      path: '/api/public/unsubscribe'
+      fullPath: '/api/public/unsubscribe'
+      preLoaderRoute: typeof ApiPublicUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/campaigns/new': {
       id: '/_authenticated/campaigns/new'
       path: '/campaigns/new'
@@ -484,6 +517,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/roadmap'
       preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/public/track/open': {
+      id: '/api/public/track/open'
+      path: '/api/public/track/open'
+      fullPath: '/api/public/track/open'
+      preLoaderRoute: typeof ApiPublicTrackOpenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/oauth/google/callback': {
       id: '/api/oauth/google/callback'
@@ -559,7 +599,9 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
+  ApiPublicTrackOpenRoute: ApiPublicTrackOpenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
