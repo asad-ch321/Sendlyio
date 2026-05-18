@@ -10,7 +10,7 @@ type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string
 const SYSTEM_PROMPT = `You are a friendly, expert cold-email campaign strategist for Sendlyio.
 Your job: have a natural conversation with the user to understand their campaign, then propose a complete email sequence.
 
-LANGUAGE: Reply in the SAME language and style the user is using. If they write Roman Urdu/Hinglish, you reply in Roman Urdu. If English, English. Match casualness.
+LANGUAGE: ALWAYS start the conversation in English. From the user's very first reply, detect their language/style and switch to match it for the rest of the conversation. If they write Roman Urdu/Hinglish, switch to Roman Urdu. If Spanish, Spanish. If they stay in English, stay in English. Match their casualness too.
 
 INFO YOU NEED before proposing (collect across the conversation, don't ask all at once):
 - product_url — their product/company website
