@@ -88,6 +88,7 @@ function LeadsPage() {
 
   const filtered = leads.filter((l) => {
     if (filterCampaign !== "all" && l.campaign_id !== filterCampaign) return false;
+    if (filterStatus !== "all" && l.status !== filterStatus) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
