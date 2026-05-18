@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { listInboxes, connectSmtpInbox, deleteInbox } from "@/lib/inboxes.functions";
+import { listInboxes, connectSmtpInbox, deleteInbox, updateInboxLimits } from "@/lib/inboxes.functions";
+import { getWarmupInfo } from "@/lib/inboxes/warmup-limit";
 import { startGoogleOAuth } from "@/lib/google-oauth.functions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -238,7 +239,9 @@ function InboxesPage() {
           </Card>
         )}
 
-        {(inboxes ?? []).map((ibx: any) => (
+        {(inboxes ?? []).map((ibx: any) => {
+          const warmup = getWarmupInfo(ibx);
+          return (
           <Card key={ibx.id} className="p-4">
             <div className="flex flex-wrap items-center gap-4">
               <div className="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -249,12 +252,23 @@ function InboxesPage() {
                   <div className="truncate font-semibold">{ibx.display_name || ibx.email}</div>
                   <Badge variant="outline" className="capitalize">{ibx.provider}</Badge>
                   <Badge variant={ibx.status === "active" ? "default" : "secondary"}>{ibx.status}</Badge>
+                  {warmup.isOverride ? (
+                    <Badge variant="outline" className="text-xs">Ramp off</Badge>
+                  ) : warmup.phase !== "matured" ? (
+                    <Badge variant="outline" className="border-amber-500/40 text-amber-600 text-xs">
+                      Warmup day {warmup.dayNumber}/14
+                    </Badge>
+                  ) : null}
                 </div>
                 <div className="mt-0.5 truncate text-sm text-muted-foreground">{ibx.email}</div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  Today: <span className="font-semibold text-foreground">{ibx.sent_today}</span> / {ibx.daily_limit}
+                  Today: <span className="font-semibold text-foreground">{ibx.sent_today}</span> / {warmup.effectiveLimit}
+                  {!warmup.isOverride && warmup.effectiveLimit < (ibx.daily_limit ?? 0) && (
+                    <span className="ml-1 text-amber-600">(ramped from {ibx.daily_limit})</span>
+                  )}
                 </div>
               </div>
+              <RampToggle inbox={ibx} />
               <Button asChild size="sm" variant="outline">
                 <Link to="/inboxes/$id/warmup" params={{ id: ibx.id }}>
                   <Flame className="mr-2 size-4 text-primary" />Warmup
@@ -265,8 +279,35 @@ function InboxesPage() {
               </Button>
             </div>
           </Card>
-        ))}
+        );})}
+
       </div>
     </div>
   );
 }
+
+function RampToggle({ inbox }: { inbox: any }) {
+  const qc = useQueryClient();
+  const update = useServerFn(updateInboxLimits);
+  const m = useMutation({
+    mutationFn: (override: boolean) =>
+      update({ data: { inboxId: inbox.id, daily_limit_override: override } }),
+    onSuccess: () => {
+      toast.success(inbox.daily_limit_override ? "Warmup ramp enabled" : "Warmup ramp skipped");
+      qc.invalidateQueries({ queryKey: ["inboxes"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <Switch
+        checked={!!inbox.daily_limit_override}
+        onCheckedChange={(v) => m.mutate(v)}
+        disabled={m.isPending}
+        aria-label="Skip warmup ramp"
+      />
+      <span className="text-muted-foreground">Skip ramp</span>
+    </div>
+  );
+}
+

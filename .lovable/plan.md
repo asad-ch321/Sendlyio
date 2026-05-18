@@ -1,164 +1,203 @@
-# Phase 3.5 — Email Verification (Reoon) + Per-Lead Enrichment Toggle
+# Phase 6 — Deliverability & Reply Handling
 
-V1 launch ka critical gate: bina verification ke leads pe send karna = bounce rate explosion = domain reputation tabah. Ye phase verification ko sending pipeline me hard gate banata hai.
-
----
-
-## 🎯 Goals
-
-1. Har lead ka Reoon API se email verification status track karna
-2. Bulk verify (manual button) + auto-verify on CSV import (toggle)
-3. Sending engine `invalid` aur `risky` leads ko **block** kare
-4. Per-lead Jina AI web enrichment toggle (campaign-level default + lead-level override)
-5. UI me clear status badges + filters
+V1 production launch ka final gate. 4 sub-phases me banayenge, har ek alag se test karenge.
 
 ---
 
-## 🗄 Database Changes
+## Sub-phase 6.1 — Warmup Schedule + Daily Limits Enforcement
 
-### `leads` table — add columns
-- `verification_status` enum: `unverified | valid | invalid | risky | unknown | catch_all | disposable`
-- `verification_score` integer (0-100, Reoon ka deliverability score)
-- `verified_at` timestamptz
-- `verification_provider` text (default `'reoon'`, future-proof)
-- `verification_raw` jsonb (full API response for debugging)
-- `enable_web_enrichment` boolean (default true, per-lead override)
+**Goal:** Naya inbox ban hone se bachao. Conservative 2-week ramp (20→40→80).
 
-### `campaigns` table — add columns
-- `auto_verify_on_import` boolean (default true)
-- `block_risky_sends` boolean (default true) — risky bhi block kare ya sirf invalid
-- `default_enable_enrichment` boolean (default true)
+### DB changes (`inboxes`)
+- Add column: `connected_at` timestamptz (default now). Migration sare existing inboxes ke liye `created_at` se backfill kare.
+- `daily_limit` ka use already partially hai. Iski jagah computed effective limit use karenge:
+  - Day 1-7 (since `connected_at`): `min(20, daily_limit)`
+  - Day 8-14: `min(40, daily_limit)`
+  - Day 15+: `daily_limit` (user-set, default 80)
+- User UI me explicit override option: `daily_limit_override` boolean — agar true to ramp skip karo, sirf `daily_limit` use karo.
 
-### New helper
-- Index on `leads(verification_status, campaign_id)` for fast send-time filter
+### Code changes
+- `src/routes/api/public/hooks/send-emails.ts` me pre-send check:
+  - Effective limit calculate karo (helper function)
+  - Agar `sent_today >= effective_limit` → skip email, log reason "daily_cap_reached"
+- New helper: `src/lib/inboxes/warmup-limit.ts` exporting `getEffectiveDailyLimit(inbox)` 
+- Cron job (existing daily-reset jo `sent_today=0` karta hai) verify karo working hai
 
----
+### UI
+- Inbox detail page me badge: "Warmup Day 5/14 — Today's limit: 20"
+- Settings: toggle "Skip warmup ramp" (advanced users)
 
-## 🔌 Reoon Integration
-
-**Secret needed:** `REOON_API_KEY`
-- User Reoon dashboard se generate karega (https://emailverifier.reoon.com)
-- `add_secret` tool se securely store karenge
-
-**API endpoint:** `https://emailverifier.reoon.com/api/v1/verify/single/`
-- Mode: `power` (most accurate, 1 credit/email ~$0.005)
-- Response maps: `status` → our enum, `score` → verification_score
-
-**Bulk endpoint:** `https://emailverifier.reoon.com/api/v1/create-bulk-verification-task/`
-- Up to 100k emails per task, poll for results
-- Use for CSV imports > 50 leads
+### Test
+- Naya inbox connect karke 21 emails queue karo → 20 send hone chahiye, 1 next day pe
 
 ---
 
-## 📁 Files to Create / Edit
+## Sub-phase 6.2 — Unsubscribe Tokens + List-Unsubscribe Header
 
-### New server functions
-- `src/lib/verify/reoon.server.ts` — low-level Reoon API client (single + bulk)
-- `src/lib/verify/verification.functions.ts` — `verifyLead`, `verifyLeadsBulk`, `pollBulkTask` server fns
+**Goal:** Legal compliance + Gmail/Outlook one-click unsubscribe button enable.
 
-### Edits
-- `src/lib/leads/import.functions.ts` — after CSV insert, if `campaign.auto_verify_on_import` → enqueue bulk verify
-- `src/routes/api/public/hooks/send-emails.ts` — pre-send filter:
+### DB changes
+- `unsubscribe_tokens` table already exist hai. Verify karo:
+  - `token` unique index hai
+  - Per-email + per-campaign uniqueness rakhi hai
+
+### Code changes
+- `src/lib/emails/build-message.ts` (ya jahan email body assemble hota hai):
+  - Send time pe ensure token exists for `(lead.email, campaign_id)` pair
+  - HTML body footer me inject:
+    ```
+    <hr/><p style="font-size:11px;color:#999">
+    Don't want these emails? <a href="{APP_URL}/unsubscribe?token={token}">Unsubscribe</a>
+    </p>
+    ```
+  - Plain-text variant bhi
+- Both Gmail sender (`gmail-sender.ts`) aur SMTP sender me **headers add karo**:
+  - `List-Unsubscribe: <{APP_URL}/unsubscribe?token={token}>, <mailto:unsubscribe@{sender_domain}?subject={token}>`
+  - `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058)
+- Existing `/unsubscribe` page verify karo:
+  - Token validate hota hai
+  - Click pe `suppressions` table me email add hota hai
+  - One-click POST endpoint banao (`/api/public/unsubscribe-oneclick`) jo Gmail "Unsubscribe" button se hit ho
+
+### UI
+- Settings → Email tab me unsubscribe footer ka preview (read-only, customization Phase 7)
+- Suppressions page me reason filter: "one-click vs link-click"
+
+### Test
+- Test send karo, raw headers check karo (Gmail ke "Show original")
+- `/unsubscribe?token=xyz` se manual unsubscribe → suppression list me aaye
+
+---
+
+## Sub-phase 6.3 — Bounce Handling
+
+**Goal:** Hard bounce → permanent suppression. Soft bounce → 3 retries phir suppress.
+
+### DB changes
+- `leads` table add columns:
+  - `bounce_count` integer default 0
+  - `bounce_type` text ('hard' | 'soft' | null)
+  - `last_bounce_at` timestamptz
+  - `last_bounce_reason` text
+- `emails` table: `bounced_at` already hai. Add `bounce_type` text.
+
+### Code changes — 2 detection paths
+
+**Path A: SMTP send-time errors** (immediate)
+- `src/lib/inboxes/smtp-sender.ts`:
+  - Wrap nodemailer send in try/catch
+  - SMTP error codes:
+    - `5xx` (550, 551, 553, 554) = HARD bounce → mark lead, suppress, cancel pending
+    - `4xx` (421, 450, 451, 452) = SOFT bounce → increment `bounce_count`, retry email (reschedule +1 day)
+    - 3rd soft → treat as hard
+
+**Path B: Inbox-arrived bounces** (delayed, from `MAILER-DAEMON`)
+- Yeh Phase 6.4 ke IMAP poller me hi detect karenge (since IMAP infra wahin banegi)
+- Subject line patterns: "Delivery Status Notification", "Undeliverable", "Mail Delivery Failed"
+- Body parse karke original Message-ID extract, match to `emails.message_id`
+- Same hard/soft logic apply
+
+### Helper functions
+- `src/lib/bounce/classify.ts`:
   ```
-  WHERE leads.verification_status IN ('valid', 'unknown', 'catch_all')
-    AND NOT (campaign.block_risky_sends AND leads.verification_status = 'risky')
+  classifySmtpError(code: number, message: string) → { type: 'hard'|'soft', reason: string }
+  parseBounceEmail(rawBody: string) → { originalMessageId, type, reason } | null
   ```
-- `src/routes/api/public/hooks/poll-verification.ts` — new cron route (every 2 min) to poll pending bulk tasks
-- `src/routes/_authenticated/campaigns.$id.tsx` — Leads tab:
-  - Verification status badge per row (color-coded)
-  - "Verify all unverified" button → triggers bulk
-  - Filter dropdown by verification status
-  - Settings dialog me toggle: auto-verify on import, block risky, default enrichment
-  - Per-lead row me enrichment toggle switch
+- `src/lib/bounce/handle.ts`:
+  ```
+  handleBounce(leadId, emailId, type, reason) → suppress + cancel pending if hard/3rd-soft
+  ```
+
+### UI
+- Leads list me `bounced` status badge (red)
+- Lead detail page: bounce history (count, reason, dates)
+- Campaign analytics: bounce rate %
+
+### Test
+- SMTP inbox se invalid email pe send → hard bounce → lead `bounced`, suppressed
+- Soft bounce simulation: full mailbox response → retry counter chale
 
 ---
 
-## 🔄 Flow
+## Sub-phase 6.4 — IMAP Reply Detection (SMTP inboxes)
 
-### CSV Import Flow
-```
-User uploads CSV
-  → Parse + dedup + insert leads (status=unverified)
-  → IF campaign.auto_verify_on_import:
-      → Create Reoon bulk task with all new emails
-      → Store task_id in campaign.pending_verification_task_id
-  → Show toast: "Verifying 250 leads in background..."
-  → Cron polls every 2min until task done
-  → Update leads with results
-```
+**Goal:** Non-Gmail inboxes ke replies + bounce notifications detect karo.
 
-### Manual Verify Flow
-```
-User clicks "Verify All Unverified"
-  → IF count <= 10: synchronous single API calls (instant UI update)
-  → IF count > 10: bulk task (background)
-```
+### Approach
+- Cron har 2 min: `/api/public/hooks/check-imap-replies`
+- Har SMTP inbox jiska `imap_host` set hai uske liye:
+  1. IMAP connect (using `imapflow` npm package — Worker compatible)
+  2. INBOX folder me last `imap_last_uid` ke baad ki saari emails fetch karo
+  3. Har new message:
+     - **Reply detection:** Headers me `In-Reply-To` ya `References` se `emails.message_id` match karo
+       - Match found → `inbound_replies` me insert, lead status `replied`, pending follow-ups stop
+     - **Bounce detection:** From address `MAILER-DAEMON` ya subject patterns → parse karke `handleBounce()` call
+  4. `inbox.imap_last_uid` update karo
 
-### Send-Time Gate
-```
-send-emails cron picks queued email
-  → JOIN lead → check verification_status
-  → IF invalid OR disposable: skip + mark email.status='blocked_invalid'
-  → IF risky AND campaign.block_risky_sends: skip + mark 'blocked_risky'
-  → IF unverified AND campaign.require_verification: skip + mark 'blocked_unverified'
-  → ELSE: proceed with send
-```
+### DB changes (`inboxes`)
+- Add column: `imap_last_uid` integer (default 0) — per-inbox cursor
+- Add column: `imap_last_sync_at` timestamptz
+- Add column: `imap_last_error` text
 
----
+### Dependencies
+- `bun add imapflow mailparser` — Worker me kaam karte hain (pure JS)
 
-## 🎨 UI Details
+### Code
+- New route: `src/routes/api/public/hooks/check-imap-replies.ts`
+  - Per-user loop, per-inbox try/catch (1 inbox fail → baaki chalein)
+  - Timeout per inbox: 20 sec
+- New helper: `src/lib/imap/poller.ts` — IMAP connection + fetch logic
+- Existing `check-replies.ts` (Gmail) ke saath coexist karega — alag cron
 
-**Status badges:**
-- `valid` → green ✓
-- `invalid` → red ✗
-- `risky` → yellow ⚠
-- `catch_all` → blue
-- `disposable` → red (blocked)
-- `unverified` → gray
-- `unknown` → gray
+### Cron setup
+- `cron.schedule('check-imap-replies', '*/2 * * * *', ...)` har 2 min
+- Existing Gmail check-replies cron unchanged
 
-**Leads table additions:**
-- New column: Verification (badge + score on hover)
-- Filter dropdown above table
-- Bulk action: "Verify selected"
-- Enrichment column: switch toggle (saves immediately)
+### Graceful handling
+- IMAP creds missing → skip silently, UI me badge "IMAP not configured — replies won't be detected"
+- IMAP connection fail → log to `imap_last_error`, UI me show kare, 3 consecutive failures pe email alert (Phase 7)
+- IDLE mode use **nahi** karenge (persistent connections too heavy for Worker runtime)
 
-**Campaign settings dialog:**
-- Section: "Email Verification"
-  - Toggle: Auto-verify on import
-  - Toggle: Block risky emails from sending
-  - Toggle: Require verification before sending (block unverified)
-- Section: "Enrichment"
-  - Toggle: Enable Jina web enrichment by default for new leads
+### UI
+- Inbox detail page: "Reply detection: ✓ Active via IMAP" ya "⚠ IMAP not configured"
+- Settings → Inbox edit me IMAP fields ke liye dedicated section + "Test IMAP connection" button
+
+### Test
+- SMTP inbox me real reply bhejo → 2-3 min me detect ho, lead `replied`, follow-ups stop
 
 ---
 
-## ⚠ Edge Cases Handled
+## 📋 Implementation Order
 
-- Reoon API down → emails stay `unverified`, send blocked if `require_verification=true`
-- Bulk task timeout (>1hr) → mark as failed, allow manual retry
-- Credit exhausted (Reoon 402) → toast user with link to top up
-- Same email in multiple campaigns → verify once, reuse status (lookup by email globally)
-- Re-verification after 90 days → optional manual trigger (emails go stale)
+1. **6.1 Warmup limits** (smallest, foundational) — 1 migration + ~3 files
+2. **6.2 Unsubscribe + List-Unsubscribe** — 0 new tables, sender code edits + footer
+3. **6.3 Bounce handling (SMTP path only)** — 1 migration + bounce helpers + sender wrappers
+4. **6.4 IMAP poller** (depends on 6.3 for bounce parsing) — new dependencies, new cron, new route
 
----
-
-## 📋 Steps After Plan Approval
-
-1. Request `REOON_API_KEY` secret from user
-2. Run migration (new columns + indexes)
-3. Create Reoon client + server functions
-4. Update CSV import flow
-5. Add poll-verification cron route
-6. Update send-emails gate logic
-7. Update Leads UI (badges, filters, bulk actions, settings dialog)
-8. Update `.lovable/plan.md` with Phase 3.5 documentation
-9. Manual test: import 5 leads → verify → check blocking on a fake invalid email
+Har sub-phase ke baad: test → user review → next.
 
 ---
 
-## ❓ Confirm Before I Build
+## ⚠ Edge Cases
 
-1. **Reoon account ready?** API key chahiye hogi (~$5 me 1000 verifications)
-2. **Default mode:** "Block risky by default" rakhun? (recommended yes for first send)
-3. **Jina enrichment:** Phase 3.5 me sirf toggle store karun, ya actual Jina API call bhi abhi wire kar dun? (Phase 4 me prompt me use hoga)
+- **Same email in multiple campaigns:** Suppression global hai (user-scoped), unsubscribe sare campaigns me effective
+- **Warmup + override:** Agar user explicitly daily_limit set kare to ramp skip
+- **Bounce loop:** Suppressed email pe send hi nahi hoga (already filtered in send-emails)
+- **IMAP creds wrong:** Sirf wo inbox skip, baaki chalein. UI me clear error message.
+- **Time zone:** `sent_today` reset already user-timezone aware hai (verify)
+
+---
+
+## 🚫 Out of Scope (Phase 7 ke liye)
+
+- Open/click tracking pixels (deliverability hurt karta hai cold email me)
+- Custom unsubscribe footer wording
+- IMAP IDLE real-time mode
+- Per-recipient deliverability score (mailbox provider analytics)
+- Bounce email custom alerts to user
+
+---
+
+## Ready to Build?
+
+Approve karo to **Sub-phase 6.1 (Warmup limits)** se shuru karunga. Har sub-phase complete hone par tum test karoge, then next pe jayenge.
