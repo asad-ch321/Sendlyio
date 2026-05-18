@@ -23,6 +23,7 @@ import { VerdictPanel } from "@/components/campaigns/VerdictPanel";
 import { GenerateEmailsPanel } from "@/components/campaigns/GenerateEmailsPanel";
 import { ApprovalGatePanel } from "@/components/campaigns/ApprovalGatePanel";
 import { InboxReadinessPanel } from "@/components/campaigns/InboxReadinessPanel";
+import { CampaignReportsPanel } from "@/components/campaigns/CampaignReportsPanel";
 
 type Campaign = {
   id: string; name: string; status: string;
