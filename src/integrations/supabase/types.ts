@@ -529,6 +529,8 @@ export type Database = {
         Row: {
           ai_verdict: string | null
           approved: boolean
+          bounce_count: number
+          bounce_type: string | null
           campaign_id: string | null
           company: string | null
           created_at: string
@@ -540,6 +542,8 @@ export type Database = {
           excluded: boolean
           first_name: string | null
           id: string
+          last_bounce_at: string | null
+          last_bounce_reason: string | null
           last_name: string | null
           linkedin: string | null
           reoon_status: string | null
@@ -555,6 +559,8 @@ export type Database = {
         Insert: {
           ai_verdict?: string | null
           approved?: boolean
+          bounce_count?: number
+          bounce_type?: string | null
           campaign_id?: string | null
           company?: string | null
           created_at?: string
@@ -566,6 +572,8 @@ export type Database = {
           excluded?: boolean
           first_name?: string | null
           id?: string
+          last_bounce_at?: string | null
+          last_bounce_reason?: string | null
           last_name?: string | null
           linkedin?: string | null
           reoon_status?: string | null
@@ -581,6 +589,8 @@ export type Database = {
         Update: {
           ai_verdict?: string | null
           approved?: boolean
+          bounce_count?: number
+          bounce_type?: string | null
           campaign_id?: string | null
           company?: string | null
           created_at?: string
@@ -592,6 +602,8 @@ export type Database = {
           excluded?: boolean
           first_name?: string | null
           id?: string
+          last_bounce_at?: string | null
+          last_bounce_reason?: string | null
           last_name?: string | null
           linkedin?: string | null
           reoon_status?: string | null
