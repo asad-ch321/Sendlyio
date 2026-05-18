@@ -249,16 +249,28 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
       return { generated: 0, skipped: 0, failed: 0 };
     }
 
-    const { data: existing } = await supabase
-      .from("emails")
-      .select("lead_id")
-      .eq("campaign_id", data.campaignId)
-      .eq("user_id", userId)
-      .in("status", ["draft", "queued", "sent"]);
+    const [{ data: existing }, { data: suppressed }] = await Promise.all([
+      supabase
+        .from("emails")
+        .select("lead_id")
+        .eq("campaign_id", data.campaignId)
+        .eq("user_id", userId)
+        .in("status", ["draft", "approved", "queued", "sent"]),
+      supabase
+        .from("suppressions")
+        .select("email")
+        .eq("user_id", userId),
+    ]);
     const skipSet = new Set((existing ?? []).map((e) => e.lead_id).filter(Boolean) as string[]);
+    const suppressedSet = new Set(
+      (suppressed ?? []).map((s) => s.email.toLowerCase()),
+    );
 
-    const todo = approvedLeads.filter((l) => !skipSet.has(l.id)) as LeadForGen[];
+    const todo = approvedLeads.filter(
+      (l) => !skipSet.has(l.id) && !suppressedSet.has(l.email.toLowerCase()),
+    ) as LeadForGen[];
     const skipped = approvedLeads.length - todo.length;
+    const appUrl = getAppUrl();
 
     if (todo.length === 0) {
       return { generated: 0, skipped, failed: 0 };
@@ -277,17 +289,21 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
         const lead = todo[i];
         try {
           const triple = await generateEmailsForLead(apiKey!, icp!, sender, lead);
-          const rows = [
-            { step: 0, subject: triple.first.subject, body: triple.first.body },
-            { step: 1, subject: triple.followup1.subject, body: triple.followup1.body },
-            { step: 2, subject: triple.followup2.subject, body: triple.followup2.body },
-          ].map((r) => ({
+          const unsubToken = await ensureUnsubscribeToken(supabase, {
+            userId,
+            campaignId: data.campaignId,
+            leadId: lead.id,
+            email: lead.email,
+          });
+          const unsubUrl = `${appUrl}/api/public/unsubscribe?t=${unsubToken}`;
+          const rows = [triple.first, triple.followup1, triple.followup2].map((r) => ({
             user_id: userId,
             campaign_id: data.campaignId,
             lead_id: lead.id,
             status: "draft",
             subject: r.subject,
-            body: r.body,
+            body: appendUnsubscribeFooter(r.body, unsubUrl),
+            tracking_token: randomToken(),
             created_at: nowIso,
           }));
           const { error: insErr } = await supabase.from("emails").insert(rows);
