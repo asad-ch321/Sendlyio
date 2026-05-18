@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchNewMessages } from "@/lib/send/gmail-reader.server";
 import { fetchNewImapMessages } from "@/lib/send/imap-reader.server";
 import { stopFollowupsForLead } from "@/lib/send/followup-scheduler.server";
+import { classifyAndDraftInbound } from "@/lib/replies/classify-reply.server";
 
 export const Route = createFileRoute("/api/public/hooks/check-replies")({
   server: {
