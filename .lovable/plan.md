@@ -1,91 +1,100 @@
-# Phone OTP via Infobip (replaces Twilio/Telnyx/Plivo)
+# Sendlyio Public Website — Plan
 
-## Why Infobip
-- Pakistan se signup easy, KYC narm (Twilio/Telnyx/Plivo block ho gaye)
-- Built-in **2FA / Verify API** — OTP generation + verification dono Infobip handle karta hai (hum code khud generate karne ki zaroorat nhi)
-- Free trial credit signup pe milta hai
-- Pricing: ~$0.0075/SMS US, ~$0.04/SMS PK — Twilio se sasta
-- No sender number rent — sender ID directly use hota hai
-- Global delivery strong (US/international audience ke liye fit)
+Existing dark theme, gradients, brand colors aur typography sab same rahegi. Sirf naye public marketing pages add honge. Authenticated app (dashboard, campaigns, inboxes, etc.) ko haath nahi lagega.
 
-## Signup steps (user karega)
-1. `infobip.com` → "Try for free" → email + phone verify
-2. Dashboard → **Developers → API Keys** → "Create API Key" → copy
-3. Dashboard URL note karein (e.g. `xyz123.api.infobip.com`) — har account ka unique base URL hota hai
-4. (Optional) **Apps → 2FA** → create application + message template → IDs note karein
+## Final pages list (10 naye + 1 existing redesign-light)
 
-User ko 3 cheezein chahiyen:
-- `INFOBIP_API_KEY`
-- `INFOBIP_BASE_URL` (e.g. `https://xyz123.api.infobip.com`)
-- `INFOBIP_SENDER` (alphanumeric sender ID, e.g. `Sendlyio`)
+| Route | Purpose |
+|---|---|
+| `/` | Landing (already exists — small polish only) |
+| `/features` | Full feature breakdown: multi-inbox, AI personalization, warmup, reply detection, analytics, scheduling |
+| `/pricing` | Plans + comparison table + FAQ (plans table se data) |
+| `/contact` | Form → email aapke inbox pe forward (Resend connector) |
+| `/integrations` | Gmail, Outlook, SMTP + future CRM logos grid |
+| `/blog` | Public blog listing (DB-backed) |
+| `/blog/$slug` | Individual blog post page |
+| `/vs/instantly` | Comparison vs Instantly |
+| `/vs/smartlead` | Comparison vs Smartlead |
+| `/vs/lemlist` | Comparison vs Lemlist |
+| `/partners` | Affiliate program landing |
+| `/privacy` | Privacy Policy |
+| `/terms` | Terms of Service |
 
-## What we'll build
+Plus: admin-only blog CMS (`/admin/blog`) — sirf `admin` role wale users posts likh/edit/delete kar sakte hain.
 
-### 1. Secrets (via add_secret)
-- `INFOBIP_API_KEY`
-- `INFOBIP_BASE_URL`
-- `INFOBIP_SENDER`
+## Backend changes
 
-### 2. DB migration
-- `phone_otps` table: `user_id`, `phone_e164`, `code_hash` (sha256), `expires_at` (5 min), `attempts` (max 3), `verified_at`
-- `trial_fingerprints` table: `user_id`, `phone_hash` (sha256, unique 6mo lookup), `ip_hash`, `email_domain`, `created_at`
-- RLS: user sirf apni rows dekh sake, writes only via server functions
-- Index on `phone_hash` for 1-phone = 1-trial check
+1. **`blog_posts` table** (DB-backed CMS)
+   - Fields: `id`, `slug` (unique), `title`, `excerpt`, `body` (markdown), `cover_image_url`, `author_name`, `published`, `published_at`, `created_at`, `updated_at`
+   - RLS: anyone reads `published = true`; admin role full CRUD
 
-### 3. Server functions (`src/lib/otp.functions.ts`)
-- `sendOtp({ phone })` — middleware: requireSupabaseAuth
-  - Phone fingerprint check (1 phone = 1 trial per 6 months)
-  - Generate 6-digit code, hash, store in `phone_otps` with 5-min TTL
-  - Call Infobip `POST /sms/2/text/advanced` with sender + text "Your Sendlyio code: 123456"
-  - Rate limit: 1 send per 60s per user (DB check on latest row)
-- `verifyOtp({ phone, code })` — middleware: requireSupabaseAuth
-  - Lookup latest unverified row, check expiry + attempts
-  - Increment attempts, compare hash
-  - On success: mark verified, insert `trial_fingerprints` row, return ok
-  - On 3 failed attempts: invalidate row
+2. **`contact_submissions` table** (audit log)
+   - Fields: `id`, `name`, `email`, `company`, `message`, `created_at`
+   - RLS: insert public allowed; select admin-only
+   - Server function bhi email forward karega aapke inbox pe
 
-### 4. UI — `/verify-phone` route (gated between signup and onboarding)
-- Phone input (E.164 with country picker — use `react-phone-number-input`)
-- "Send code" button → calls `sendOtp`
-- 6-digit OTP input (shadcn `input-otp`)
-- "Verify" button → calls `verifyOtp` → redirect to `/onboarding`
-- 60s resend countdown
-- Error states: invalid code, expired, too many attempts, duplicate phone
+3. **Contact email forwarding** — `send-contact-email` server function (Resend connector use karega, ya Lovable Emails). Aapko apna receiving email batana hoga.
 
-### 5. Auth flow wiring
-- After `supabase.auth.signUp` → redirect to `/verify-phone` (not `/onboarding`)
-- `_authenticated` layout: agar `trial_fingerprints` row nahi hai user ke liye, redirect to `/verify-phone`
-- Google OAuth signup → same `/verify-phone` redirect
+## Frontend changes
 
-### 6. Abuse prevention
-- 1 phone (sha256 hash) = 1 trial per 6 months (DB unique constraint check)
-- IP hash captured but soft-limit (max 3 per IP per 6 months — warning only)
-- Disposable email domains: existing `signup-allowlist` already handles
+- Naya shared `PublicLayout` component: header (logo + nav: Features, Pricing, Integrations, Blog, Compare ▾, Contact) + footer (links, legal, social)
+- Har route apni `head()` metadata ke saath (SEO: unique title, description, og tags)
+- Existing dark theme tokens (`src/styles.css`) use honge — koi naye colors nahi
+- Comparison pages: feature-by-feature table + pricing comparison + "why switch" CTA
+- Blog: card grid listing, individual post pages with markdown rendering
 
-## Out of scope (V2)
-- WhatsApp OTP fallback
-- Voice OTP
-- Country-level SMS geo-blocking (Infobip dashboard mein manually)
+## Technical details
 
-## Cost estimate
-- US user signup: ~$0.0075 = Rs 2.10 per OTP
-- PK user signup: ~$0.04 = Rs 11 per OTP
-- 1000 trial signups (mostly US) ≈ $7.50 = ~Rs 2100
+```text
+src/routes/
+  index.tsx                  (existing — minor polish)
+  features.tsx               (new)
+  pricing.tsx                (new)
+  contact.tsx                (new)
+  integrations.tsx           (new)
+  blog.tsx                   (new — listing)
+  blog.$slug.tsx             (new — post detail)
+  vs.instantly.tsx           (new)
+  vs.smartlead.tsx           (new)
+  vs.lemlist.tsx             (new)
+  partners.tsx               (new)
+  privacy.tsx                (new)
+  terms.tsx                  (new)
+  _authenticated/
+    admin.blog.tsx           (new — list/manage posts)
+    admin.blog.new.tsx       (new — create post)
+    admin.blog.$id.edit.tsx  (new — edit post)
+  api/
+    contact.ts               (new — POST handler, validation, email forward)
 
-## Technical notes
-- Infobip Send SMS endpoint: `POST {BASE_URL}/sms/2/text/advanced`
-- Auth header: `Authorization: App {INFOBIP_API_KEY}` (NOT Bearer)
-- Body shape:
-  ```text
-  { "messages": [{ "from": "Sendlyio", "destinations": [{"to":"+1..."}], "text": "Your code: 123456" }] }
-  ```
-- All server fns use `requireSupabaseAuth` middleware
-- Phone hashing: `sha256(normalized_e164)` — never store raw phone in fingerprints table
+src/components/public/
+  PublicLayout.tsx
+  PublicHeader.tsx
+  PublicFooter.tsx
+```
 
-## Execution order
-1. Confirm Infobip pick → add 3 secrets
-2. DB migration (phone_otps + trial_fingerprints)
-3. `otp.functions.ts` server functions
-4. `/verify-phone` route + UI
-5. Wire signup → verify-phone → onboarding redirect chain
-6. Test end-to-end with real Pakistan + US numbers
+- Server function `getPublishedPosts`, `getPostBySlug` (no auth)
+- Server function `createPost`, `updatePost`, `deletePost` (admin role check via `has_role`)
+- Markdown rendering: `react-markdown` + `remark-gfm`
+- Contact form: zod validation, rate limit per IP
+
+## Implementation order
+
+1. DB migration: `blog_posts` + `contact_submissions` tables + RLS
+2. PublicLayout / Header / Footer shared components
+3. Static pages first: `/features`, `/pricing`, `/integrations`, `/privacy`, `/terms`, `/partners`
+4. Comparison pages: 3x `/vs/*`
+5. Contact page + email forwarding (need your receiving email)
+6. Blog: public listing + post pages + admin CMS
+7. Landing page polish (nav update, footer)
+
+## Out of scope (confirmed skipped)
+
+- About, Use Cases, Changelog, Security pages
+- Public roadmap (login-only rahega)
+- Auth/dashboard pages mein koi change nahi
+
+## Need from you before starting
+
+- **Contact form recipient email** — kahan emails forward karein?
+- **Email provider** — Lovable Emails use karein (domain setup karna hoga) ya Resend connector?
