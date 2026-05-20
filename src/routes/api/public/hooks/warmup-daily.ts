@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { verifyCronAuth } from "@/lib/cron-auth.server";
 
 // Cron: 0 2 * * *  (daily 02:00 UTC)
 // - Compute rolling 7-day reputation per warmup-enabled inbox
@@ -15,7 +16,9 @@ const MIN_VOLUME = 5;
 export const Route = createFileRoute("/api/public/hooks/warmup-daily")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const unauthorized = verifyCronAuth(request);
+        if (unauthorized) return unauthorized;
         const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
         const { data: inboxes, error } = await supabaseAdmin

@@ -6,11 +6,14 @@ import { stopFollowupsForLead } from "@/lib/send/followup-scheduler.server";
 import { classifyAndDraftInbound } from "@/lib/replies/classify-reply.server";
 import { parseBounceNotification } from "@/lib/send/gmail-bounce-parser.server";
 import { handleBounce } from "@/lib/send/bounce.server";
+import { verifyCronAuth } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/check-replies")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const unauthorized = verifyCronAuth(request);
+        if (unauthorized) return unauthorized;
         const { data: inboxes, error } = await supabaseAdmin
           .from("inboxes")
           .select(

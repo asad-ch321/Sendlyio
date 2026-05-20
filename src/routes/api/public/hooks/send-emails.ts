@@ -5,6 +5,8 @@ import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { scheduleNextStep } from "@/lib/send/followup-scheduler.server";
 import { getEffectiveDailyLimit } from "@/lib/inboxes/warmup-limit";
 import { classifySmtpError, handleBounce } from "@/lib/send/bounce.server";
+import { verifyCronAuth } from "@/lib/cron-auth.server";
+import { secureToken } from "@/lib/secure-token";
 
 const BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 3;
@@ -28,10 +30,7 @@ async function getOrCreateUnsubToken(
     .eq("user_id", userId)
     .maybeSingle();
   if (existing?.token) return existing.token;
-  const token =
-    Math.random().toString(36).slice(2) +
-    Math.random().toString(36).slice(2) +
-    Date.now().toString(36);
+  const token = secureToken(32);
   await supabaseAdmin.from("unsubscribe_tokens").insert({
     email, user_id: userId, campaign_id: campaignId, lead_id: leadId, token,
   });
@@ -42,6 +41,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const unauthorized = verifyCronAuth(request);
+        if (unauthorized) return unauthorized;
         const appUrl = appUrlFromRequest(request);
         const nowIso = new Date().toISOString();
 

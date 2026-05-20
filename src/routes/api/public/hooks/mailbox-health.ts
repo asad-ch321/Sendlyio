@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { verifyCronAuth } from "@/lib/cron-auth.server";
 
 // Daily mailbox health computation + auto-pause on threshold breach.
 // Cron: 03:00 UTC daily.
@@ -12,7 +13,9 @@ const MIN_SENT_FOR_PAUSE = 20;         // need a minimum sample size
 export const Route = createFileRoute("/api/public/hooks/mailbox-health")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const unauthorized = verifyCronAuth(request);
+        if (unauthorized) return unauthorized;
         const today = new Date();
         const todayStr = today.toISOString().slice(0, 10);
         const since = new Date(today.getTime() - 24 * 60 * 60 * 1000).toISOString();
