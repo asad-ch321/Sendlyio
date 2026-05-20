@@ -18,7 +18,6 @@ const navLinks = [
   { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
   { to: "/integrations", label: "Integrations" },
-  { to: "/blog", label: "Blog" },
 ] as const;
 
 const compareLinks = [
