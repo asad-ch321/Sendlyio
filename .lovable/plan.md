@@ -1,57 +1,60 @@
-# Full Admin Dashboard
+# Admin: Invite Users, Roles & Post-Create Fix
 
-Ek dedicated admin section banayenge jisme blog CMS, contact submissions viewer, users list, aur existing roadmap manager sab ek jagah hon. Sirf `admin` role wale users hi access kar payenge.
+Teen cheezein theek karenge: post create wala silent break, "Make admin" button ko proper invite + role assign flow se replace, aur moderator role support.
 
-## Scope
+## 1. Post create bug fix
 
-### 1. Admin layout + access control
-- Naya pathless layout route `_authenticated/_admin.tsx` jo `has_role(auth.uid(), 'admin')` check karega. Non-admin ko `/dashboard` pe redirect.
-- Admin sidebar (left nav) ke saath header — Overview, Blog, Contact, Users, Roadmap.
-- Existing `/admin/roadmap` ko nayi layout ke andar move karenge (`/admin/roadmap` URL same rahega).
+`src/routes/_authenticated/admin.blog.tsx` parent route hai jiske children `admin.blog.new` (`/admin/blog/new`) aur `admin.blog.$id` (`/admin/blog/$id`) hain. Lekin parent ka component `<Outlet />` render nahi karta — sirf list dikhata hai. Isliye "New Post" pe click karne par URL to `/admin/blog/new` ho jata hai par UI me kuch nahi hota (child route mount nahi hota).
 
-### 2. `/admin` — Overview
-- Quick stats cards: total published posts, draft posts, contact submissions (last 7 days), total users, admin count.
-- Recent contact submissions (last 5) ka preview.
+Fix: list ko nayi file `admin.blog.index.tsx` me move karenge, aur `admin.blog.tsx` ko sirf layout banayenge jo `<Outlet />` render kare.
 
-### 3. `/admin/blog` — Blog CMS
-- **List page**: saare posts (published + draft), search by title, filter by status, "New Post" button.
-- **Editor page** (`/admin/blog/new` aur `/admin/blog/$id`):
-  - Fields: title, slug (auto-generate from title, editable), excerpt, cover image URL, author name, body (markdown textarea with live preview using existing `react-markdown`).
-  - Publish toggle + "Save draft" / "Publish" buttons.
-  - Delete confirmation dialog.
-- Server functions: `listAllPosts`, `getPostById`, `createPost`, `updatePost`, `deletePost` — sab `requireSupabaseAuth` + admin role check ke peeche.
+```text
+admin.blog.tsx         → layout: () => <Outlet />
+admin.blog.index.tsx   → /admin/blog list (moved from admin.blog.tsx)
+admin.blog.new.tsx     → /admin/blog/new (existing)
+admin.blog.$id.tsx     → /admin/blog/$id (existing)
+```
 
-### 4. `/admin/contact` — Contact submissions
-- Table: date, name, email, company, message preview.
-- Row click → side panel with full message + mailto link.
-- Server function `listContactSubmissions` (admin-only).
+## 2. User invitation + role assignment
 
-### 5. `/admin/users` — Users list
-- Table: email, signup date, role, plan, onboarded status.
-- Promote/demote admin role action (insert/delete in `user_roles`).
-- Server function `listUsers` (joins `profiles` + `user_roles` + `subscriptions` via `supabaseAdmin`).
+Existing "Make admin / Remove admin" buttons hata denge. Inki jagah:
 
-### 6. Bootstrap first admin
-- DB migration nahi chahiye (schema ready hai), lekin user ko ek baar manually admin banana hoga: ek SQL insert `user_roles` me. Plan approve hone ke baad puchhunga user ka email ya UUID.
+- **Invite User dialog** (top-right "Invite user" button)
+  - Fields: email, role select (admin / moderator / user)
+  - Server fn `inviteUser`: `supabaseAdmin.auth.admin.inviteUserByEmail(email, { redirectTo: <site>/onboarding })` bhejega. Phir target user_id (existing ya naya) par chosen role insert karega (`user_roles` me).
+  - Lovable Cloud ka built-in auth email infra invite email send karega.
+  - Agar user pehle se exist karta hai → invite skip kar ke seedha role assign.
 
-## Technical Details
+- **Per-row role dropdown** (existing user list me)
+  - Replace single button: dropdown `user | moderator | admin` (current role pre-selected).
+  - Change karne par server fn `setUserRole({ userId, role })` chalega:
+    1. Pehle target user ke purane non-`user` roles delete karega.
+    2. Naya role insert (agar `user` nahi to).
+  - Apna khud ka admin role nahi hata sakte (existing safeguard rakhenge).
 
-- Files banenge:
-  - `src/routes/_authenticated/_admin.tsx` (guard + sidebar layout)
-  - `src/routes/_authenticated/_admin/index.tsx` (overview)
-  - `src/routes/_authenticated/_admin/blog.tsx` (list)
-  - `src/routes/_authenticated/_admin/blog.new.tsx`, `blog.$id.tsx` (editor)
-  - `src/routes/_authenticated/_admin/contact.tsx`
-  - `src/routes/_authenticated/_admin/users.tsx`
-  - `src/routes/_authenticated/_admin/roadmap.tsx` (move existing)
-  - `src/components/admin/AdminSidebar.tsx`
-  - `src/lib/admin.functions.ts` (saare admin server fns, har ek me admin role recheck)
-- Saare server fns ke andar `has_role(userId, 'admin')` recheck — defense in depth.
-- Existing top-level `src/routes/admin.roadmap.tsx` delete kar denge.
-- Koi DB migration nahi (saari tables + RLS pehle se ready).
+## 3. Technical details
+
+Files banane / badalne wale:
+
+- `src/lib/admin.functions.ts`
+  - `setUserAdmin` hatao → `setUserRole({ userId, role: 'admin' | 'moderator' | 'user' })`
+  - Naya `inviteUser({ email, role })` — uses `supabaseAdmin.auth.admin.inviteUserByEmail`. Email lowercase normalize, zod validate. Agar user existing hai to invite skip karke seedha role assign.
+  - `listUsers` me roles array already aati hai — koi change nahi.
+- `src/routes/_authenticated/admin.users.tsx`
+  - "Make admin / Remove admin" button hatao.
+  - Har row me role dropdown (`Select` from shadcn).
+  - Top-right "Invite user" button + `Dialog` form (email input + role select + submit).
+  - Toast on success/error; query invalidate.
+- `src/routes/_authenticated/admin.blog.tsx` → `() => <Outlet />` (layout only).
+- `src/routes/_authenticated/admin.blog.index.tsx` (naya) — current list UI yahan move.
+
+DB changes: zero. `app_role` enum me `admin | moderator | user` pehle se hai, `user_roles` table aur RLS bhi ready hain. `has_role` function moderator ko bhi support karta hai by design (parameterized).
+
+Invite email Lovable Cloud ki default auth email templates use karega (already configured at `notify.sendlyio.com`). Koi naya secret nahi chahiye.
 
 ## Out of scope
-- Audit log of admin actions.
-- Bulk operations (bulk delete posts etc.).
-- Image upload for blog cover (URL field for now).
-- Email templates editor.
+
+- Bulk invite / CSV import
+- Custom invite email template (default template chalega)
+- Audit log of role changes
+- Per-permission granularity (sirf role-level)
