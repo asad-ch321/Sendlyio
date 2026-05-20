@@ -49,12 +49,11 @@ function SignupPage() {
   };
 
   const handleGoogle = async () => {
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: `${window.location.origin}/onboarding`,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/onboarding` },
     });
-    if (result.error) return toast.error(result.error.message);
-    if (result.redirected) return;
-    navigate({ to: "/onboarding" });
+    if (error) toast.error(error.message);
   };
 
   return <AuthShell title="Create your account" subtitle="Start sending smarter cold emails">
