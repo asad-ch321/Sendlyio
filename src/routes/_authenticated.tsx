@@ -10,8 +10,6 @@ import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, L
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-logo.png";
-import { isAllowedEmail, COMING_SOON_MESSAGE } from "@/lib/signup-allowlist";
-import { enforceSignupAllowlist } from "@/lib/allowlist.functions";
 import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -44,18 +42,6 @@ function AuthLayout() {
     if (loading) return;
     if (!user) {
       router.navigate({ to: "/login" });
-      return;
-    }
-    if (!isAllowedEmail(user.email)) {
-      toast.error(COMING_SOON_MESSAGE);
-      // Server-side enforcement: deletes the auth user via admin client so
-      // the account doesn't persist even if signup/oauth was used to bypass
-      // the client-side allowlist check.
-      enforceSignupAllowlist()
-        .catch((err) => console.error("Allowlist enforcement failed", err))
-        .finally(() => {
-          supabase.auth.signOut().finally(() => router.navigate({ to: "/" }));
-        });
       return;
     }
     // Onboarding gate: send unfinished users to /onboarding
