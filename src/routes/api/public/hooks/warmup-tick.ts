@@ -8,6 +8,7 @@ import {
 import { buildWarmupMessage } from "@/lib/warmup/warmup-templates.server";
 import { sendWarmupEmail } from "@/lib/warmup/warmup-sender.server";
 import { readAndRescueWarmupForInbox } from "@/lib/warmup/warmup-reader.server";
+import { verifyCronAuth } from "@/lib/cron-auth.server";
 
 // Cron: */30 * * * *  (every 30 min = 48 ticks/day)
 const TICKS_PER_DAY = 48;
