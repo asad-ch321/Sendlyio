@@ -56,7 +56,7 @@ function PartnersPage() {
         <div className="glass-strong rounded-3xl p-12">
           <h2 className="text-3xl font-extrabold tracking-tight">Apply to the program</h2>
           <p className="mt-3 text-muted-foreground">
-            The affiliate program opens with our public launch on August 1, 2026. Drop us a line and we'll prioritize your application.
+            Our affiliate program is open. Drop us a line and we'll get you set up with everything you need to start earning.
           </p>
           <Link to="/contact" className="mt-6 inline-block">
             <Button size="lg" className="gradient-primary border-0 text-primary-foreground">

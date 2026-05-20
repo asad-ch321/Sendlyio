@@ -66,7 +66,7 @@ function FeaturesPage() {
       <section className="mx-auto max-w-4xl px-6 pb-24 text-center">
         <div className="glass-strong rounded-3xl p-12">
           <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">Ready to send smarter?</h2>
-          <p className="mt-3 text-muted-foreground">Sendlyio is launching August 1, 2026.</p>
+          <p className="mt-3 text-muted-foreground">Start free in minutes — no credit card required.</p>
           <div className="mt-6 flex justify-center gap-3">
             <Link to="/pricing"><Button size="lg" variant="outline">See pricing</Button></Link>
             <Link to="/signup"><Button size="lg" className="gradient-primary border-0 text-primary-foreground">Get started</Button></Link>
