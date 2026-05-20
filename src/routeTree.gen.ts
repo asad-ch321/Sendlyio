@@ -22,8 +22,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as BlogRouteImport } from './routes/blog'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as VsSmartleadRouteImport } from './routes/vs.smartlead'
+import { Route as VsLemlistRouteImport } from './routes/vs.lemlist'
+import { Route as VsInstantlyRouteImport } from './routes/vs.instantly'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthenticatedSuppressionsRouteImport } from './routes/_authenticated/suppressions'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticated/roadmap'
@@ -112,6 +118,16 @@ const FeaturesRoute = FeaturesRouteImport.update({
   path: '/features',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -120,6 +136,26 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const VsSmartleadRoute = VsSmartleadRouteImport.update({
+  id: '/vs/smartlead',
+  path: '/vs/smartlead',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VsLemlistRoute = VsLemlistRouteImport.update({
+  id: '/vs/lemlist',
+  path: '/vs/lemlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VsInstantlyRoute = VsInstantlyRouteImport.update({
+  id: '/vs/instantly',
+  path: '/vs/instantly',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => BlogRoute,
 } as any)
 const AuthenticatedSuppressionsRoute =
   AuthenticatedSuppressionsRouteImport.update({
@@ -245,6 +281,8 @@ const AuthenticatedInboxesIdWarmupRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/blog': typeof BlogRouteWithChildren
+  '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/integrations': typeof IntegrationsRoute
@@ -267,6 +305,10 @@ export interface FileRoutesByFullPath {
   '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/suppressions': typeof AuthenticatedSuppressionsRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/vs/instantly': typeof VsInstantlyRoute
+  '/vs/lemlist': typeof VsLemlistRoute
+  '/vs/smartlead': typeof VsSmartleadRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
@@ -283,6 +325,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/blog': typeof BlogRouteWithChildren
+  '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/integrations': typeof IntegrationsRoute
@@ -305,6 +349,10 @@ export interface FileRoutesByTo {
   '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/suppressions': typeof AuthenticatedSuppressionsRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/vs/instantly': typeof VsInstantlyRoute
+  '/vs/lemlist': typeof VsLemlistRoute
+  '/vs/smartlead': typeof VsSmartleadRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/campaigns/new': typeof AuthenticatedCampaignsNewRoute
@@ -323,6 +371,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/blog': typeof BlogRouteWithChildren
+  '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/integrations': typeof IntegrationsRoute
@@ -345,6 +395,10 @@ export interface FileRoutesById {
   '/_authenticated/roadmap': typeof AuthenticatedRoadmapRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/suppressions': typeof AuthenticatedSuppressionsRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/vs/instantly': typeof VsInstantlyRoute
+  '/vs/lemlist': typeof VsLemlistRoute
+  '/vs/smartlead': typeof VsSmartleadRoute
   '/_authenticated/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
   '/_authenticated/campaigns/new': typeof AuthenticatedCampaignsNewRoute
@@ -363,6 +417,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/blog'
+    | '/contact'
     | '/features'
     | '/forgot-password'
     | '/integrations'
@@ -385,6 +441,10 @@ export interface FileRouteTypes {
     | '/roadmap'
     | '/settings'
     | '/suppressions'
+    | '/blog/$slug'
+    | '/vs/instantly'
+    | '/vs/lemlist'
+    | '/vs/smartlead'
     | '/admin/roadmap'
     | '/campaigns/$id'
     | '/campaigns/new'
@@ -401,6 +461,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/blog'
+    | '/contact'
     | '/features'
     | '/forgot-password'
     | '/integrations'
@@ -423,6 +485,10 @@ export interface FileRouteTypes {
     | '/roadmap'
     | '/settings'
     | '/suppressions'
+    | '/blog/$slug'
+    | '/vs/instantly'
+    | '/vs/lemlist'
+    | '/vs/smartlead'
     | '/admin/roadmap'
     | '/campaigns/$id'
     | '/campaigns/new'
@@ -440,6 +506,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/blog'
+    | '/contact'
     | '/features'
     | '/forgot-password'
     | '/integrations'
@@ -462,6 +530,10 @@ export interface FileRouteTypes {
     | '/_authenticated/roadmap'
     | '/_authenticated/settings'
     | '/_authenticated/suppressions'
+    | '/blog/$slug'
+    | '/vs/instantly'
+    | '/vs/lemlist'
+    | '/vs/smartlead'
     | '/_authenticated/admin/roadmap'
     | '/_authenticated/campaigns/$id'
     | '/_authenticated/campaigns/new'
@@ -480,6 +552,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  BlogRoute: typeof BlogRouteWithChildren
+  ContactRoute: typeof ContactRoute
   FeaturesRoute: typeof FeaturesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   IntegrationsRoute: typeof IntegrationsRoute
@@ -493,6 +567,9 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  VsInstantlyRoute: typeof VsInstantlyRoute
+  VsLemlistRoute: typeof VsLemlistRoute
+  VsSmartleadRoute: typeof VsSmartleadRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
@@ -596,6 +673,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeaturesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -609,6 +700,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/vs/smartlead': {
+      id: '/vs/smartlead'
+      path: '/vs/smartlead'
+      fullPath: '/vs/smartlead'
+      preLoaderRoute: typeof VsSmartleadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vs/lemlist': {
+      id: '/vs/lemlist'
+      path: '/vs/lemlist'
+      fullPath: '/vs/lemlist'
+      preLoaderRoute: typeof VsLemlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vs/instantly': {
+      id: '/vs/instantly'
+      path: '/vs/instantly'
+      fullPath: '/vs/instantly'
+      preLoaderRoute: typeof VsInstantlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof BlogRoute
     }
     '/_authenticated/suppressions': {
       id: '/_authenticated/suppressions'
@@ -814,9 +933,21 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 )
 
+interface BlogRouteChildren {
+  BlogSlugRoute: typeof BlogSlugRoute
+}
+
+const BlogRouteChildren: BlogRouteChildren = {
+  BlogSlugRoute: BlogSlugRoute,
+}
+
+const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  BlogRoute: BlogRouteWithChildren,
+  ContactRoute: ContactRoute,
   FeaturesRoute: FeaturesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   IntegrationsRoute: IntegrationsRoute,
@@ -830,6 +961,9 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  VsInstantlyRoute: VsInstantlyRoute,
+  VsLemlistRoute: VsLemlistRoute,
+  VsSmartleadRoute: VsSmartleadRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
@@ -842,3 +976,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
