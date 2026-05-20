@@ -41,6 +41,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const unauthorized = verifyCronAuth(request);
+        if (unauthorized) return unauthorized;
         const appUrl = appUrlFromRequest(request);
         const nowIso = new Date().toISOString();
 
