@@ -974,6 +974,174 @@ export type Database = {
         }
         Relationships: []
       }
+      referral_clicks: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          ip_hash: string | null
+          referrer_url: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          referrer_url?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          referrer_url?: string | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
+      referral_codes: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      referral_commissions: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          id: string
+          note: string | null
+          period_month: number
+          referred_user_id: string
+          referrer_user_id: string
+          status: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          period_month?: number
+          referred_user_id: string
+          referrer_user_id: string
+          status?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          period_month?: number
+          referred_user_id?: string
+          referrer_user_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      referral_payouts: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          id: string
+          note: string | null
+          paid_at: string | null
+          referrer_user_id: string
+          status: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          paid_at?: string | null
+          referrer_user_id: string
+          status?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          paid_at?: string | null
+          referrer_user_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      referral_settings: {
+        Row: {
+          commission_rate: number
+          cookie_days: number
+          duration_months: number
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          commission_rate?: number
+          cookie_days?: number
+          duration_months?: number
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          commission_rate?: number
+          cookie_days?: number
+          duration_months?: number
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      referrals: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          paid_at: string | null
+          referred_user_id: string
+          referrer_user_id: string
+          signed_up_at: string
+          status: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          referred_user_id: string
+          referrer_user_id: string
+          signed_up_at?: string
+          status?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          referred_user_id?: string
+          referrer_user_id?: string
+          signed_up_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       reply_drafts: {
         Row: {
           campaign_id: string | null
