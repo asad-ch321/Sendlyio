@@ -12,4 +12,4 @@ Disallow: /billing
 Disallow: /onboarding
 Disallow: /admin
 
-Sitemap: https://sendly-ai-spark.lovable.app/sitemap.xml
+Sitemap: https://sendlyio.com/sitemap.xml
