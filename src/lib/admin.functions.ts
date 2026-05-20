@@ -111,7 +111,9 @@ export const updatePost = createServerFn({ method: "POST" })
       .select("published, published_at")
       .eq("id", data.id)
       .single();
-    const payload: Record<string, unknown> = {
+    const nowIso = new Date().toISOString();
+    const shouldSetPublishedAt = data.published && !existing?.published;
+    const payload = {
       title: data.title,
       slug: data.slug,
       excerpt: data.excerpt || null,
@@ -119,12 +121,9 @@ export const updatePost = createServerFn({ method: "POST" })
       author_name: data.author_name,
       cover_image_url: data.cover_image_url || null,
       published: data.published,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
+      ...(shouldSetPublishedAt ? { published_at: nowIso } : {}),
     };
-    // Set published_at when transitioning to published
-    if (data.published && !existing?.published) {
-      payload.published_at = new Date().toISOString();
-    }
     const { error } = await supabaseAdmin.from("blog_posts").update(payload).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
