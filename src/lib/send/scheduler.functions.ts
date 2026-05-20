@@ -1,13 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { secureToken } from "@/lib/secure-token";
 
 function randomToken(): string {
-  return (
-    Math.random().toString(36).slice(2) +
-    Math.random().toString(36).slice(2) +
-    Date.now().toString(36)
-  );
+  return secureToken(32);
 }
 
 // Compute next datetime that falls within campaign's allowed window/days, in UTC.
