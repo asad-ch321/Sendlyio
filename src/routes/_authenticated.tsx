@@ -135,10 +135,10 @@ function AuthLayout() {
                   ))}
                   {isAdmin && (
                     <SidebarMenuItem>
-                      <SidebarMenuButton asChild isActive={path.startsWith("/admin/roadmap")}>
-                        <Link to="/admin/roadmap">
+                      <SidebarMenuButton asChild isActive={path === "/admin" || path.startsWith("/admin/")}>
+                        <Link to="/admin">
                           <ShieldCheck />
-                          <span>Manage Roadmap</span>
+                          <span>Admin</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
