@@ -49,6 +49,7 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
 import { Route as AuthenticatedAdminContactRouteImport } from './routes/_authenticated/admin.contact'
 import { Route as AuthenticatedAdminBlogRouteImport } from './routes/_authenticated/admin.blog'
+import { Route as AuthenticatedAdminBlogIndexRouteImport } from './routes/_authenticated/admin.blog.index'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
 import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
@@ -266,6 +267,12 @@ const AuthenticatedAdminBlogRoute = AuthenticatedAdminBlogRouteImport.update({
   path: '/blog',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminBlogIndexRoute =
+  AuthenticatedAdminBlogIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAdminBlogRoute,
+  } as any)
 const LovableEmailQueueProcessRoute =
   LovableEmailQueueProcessRouteImport.update({
     id: '/lovable/email/queue/process',
@@ -382,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/admin/blog/': typeof AuthenticatedAdminBlogIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -413,7 +421,6 @@ export interface FileRoutesByTo {
   '/vs/instantly': typeof VsInstantlyRoute
   '/vs/lemlist': typeof VsLemlistRoute
   '/vs/smartlead': typeof VsSmartleadRoute
-  '/admin/blog': typeof AuthenticatedAdminBlogRouteWithChildren
   '/admin/contact': typeof AuthenticatedAdminContactRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -433,6 +440,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/admin/blog': typeof AuthenticatedAdminBlogIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -487,6 +495,7 @@ export interface FileRoutesById {
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/_authenticated/admin/blog/': typeof AuthenticatedAdminBlogIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -541,6 +550,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/warmup-tick'
     | '/api/public/track/open'
     | '/lovable/email/queue/process'
+    | '/admin/blog/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -572,7 +582,6 @@ export interface FileRouteTypes {
     | '/vs/instantly'
     | '/vs/lemlist'
     | '/vs/smartlead'
-    | '/admin/blog'
     | '/admin/contact'
     | '/admin/roadmap'
     | '/admin/users'
@@ -592,6 +601,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/warmup-tick'
     | '/api/public/track/open'
     | '/lovable/email/queue/process'
+    | '/admin/blog'
   id:
     | '__root__'
     | '/'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/warmup-tick'
     | '/api/public/track/open'
     | '/lovable/email/queue/process'
+    | '/_authenticated/admin/blog/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -961,6 +972,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminBlogRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/blog/': {
+      id: '/_authenticated/admin/blog/'
+      path: '/'
+      fullPath: '/admin/blog/'
+      preLoaderRoute: typeof AuthenticatedAdminBlogIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminBlogRoute
+    }
     '/lovable/email/queue/process': {
       id: '/lovable/email/queue/process'
       path: '/lovable/email/queue/process'
@@ -1044,12 +1062,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAdminBlogRouteChildren {
   AuthenticatedAdminBlogIdRoute: typeof AuthenticatedAdminBlogIdRoute
   AuthenticatedAdminBlogNewRoute: typeof AuthenticatedAdminBlogNewRoute
+  AuthenticatedAdminBlogIndexRoute: typeof AuthenticatedAdminBlogIndexRoute
 }
 
 const AuthenticatedAdminBlogRouteChildren: AuthenticatedAdminBlogRouteChildren =
   {
     AuthenticatedAdminBlogIdRoute: AuthenticatedAdminBlogIdRoute,
     AuthenticatedAdminBlogNewRoute: AuthenticatedAdminBlogNewRoute,
+    AuthenticatedAdminBlogIndexRoute: AuthenticatedAdminBlogIndexRoute,
   }
 
 const AuthenticatedAdminBlogRouteWithChildren =

@@ -185,25 +185,88 @@ export const listUsers = createServerFn({ method: "GET" })
     }));
   });
 
-export const setUserAdmin = createServerFn({ method: "POST" })
+const roleEnum = z.enum(["admin", "moderator", "user"]);
+
+export const setUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ userId: z.string().uuid(), makeAdmin: z.boolean() }).parse(input))
+  .inputValidator((input) => z.object({ userId: z.string().uuid(), role: roleEnum }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
-    if (data.makeAdmin) {
+    // Prevent self-demotion from admin
+    if (data.userId === context.userId && data.role !== "admin") {
+      throw new Error("You cannot change your own admin role");
+    }
+    // Clear existing non-'user' roles, then insert new one (idempotent)
+    const { error: delErr } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.userId)
+      .in("role", ["admin", "moderator"]);
+    if (delErr) throw new Error(delErr.message);
+
+    if (data.role === "user") {
+      // Ensure the baseline 'user' row exists
       const { error } = await supabaseAdmin
         .from("user_roles")
-        .insert({ user_id: data.userId, role: "admin" });
-      if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+        .upsert({ user_id: data.userId, role: "user" }, { onConflict: "user_id,role" });
+      if (error) throw new Error(error.message);
     } else {
-      // Prevent removing your own admin
-      if (data.userId === context.userId) throw new Error("You cannot remove your own admin role");
       const { error } = await supabaseAdmin
         .from("user_roles")
-        .delete()
-        .eq("user_id", data.userId)
-        .eq("role", "admin");
+        .upsert({ user_id: data.userId, role: data.role }, { onConflict: "user_id,role" });
       if (error) throw new Error(error.message);
     }
     return { ok: true };
+  });
+
+export const inviteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({
+      email: z.string().trim().toLowerCase().email().max(255),
+      role: roleEnum,
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+
+    // Check if user already exists in profiles by email
+    const { data: existing } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("email", data.email)
+      .maybeSingle();
+
+    let targetUserId: string | null = existing?.id ?? null;
+    let invited = false;
+
+    if (!targetUserId) {
+      const origin =
+        process.env.SITE_URL ||
+        process.env.PUBLIC_SITE_URL ||
+        "https://sendlyio.com";
+      const { data: invite, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(
+        data.email,
+        { redirectTo: `${origin}/onboarding` },
+      );
+      if (error) throw new Error(error.message);
+      targetUserId = invite.user?.id ?? null;
+      invited = true;
+      if (!targetUserId) throw new Error("Invite sent but no user id returned");
+    }
+
+    // Assign role (clear admin/moderator first, then insert)
+    const { error: delErr } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", targetUserId)
+      .in("role", ["admin", "moderator"]);
+    if (delErr) throw new Error(delErr.message);
+
+    const { error: insErr } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: targetUserId, role: data.role }, { onConflict: "user_id,role" });
+    if (insErr) throw new Error(insErr.message);
+
+    return { ok: true, invited, userId: targetUserId };
   });
