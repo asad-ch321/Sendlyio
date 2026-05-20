@@ -1,100 +1,57 @@
-# Sendlyio Public Website — Plan
+# Full Admin Dashboard
 
-Existing dark theme, gradients, brand colors aur typography sab same rahegi. Sirf naye public marketing pages add honge. Authenticated app (dashboard, campaigns, inboxes, etc.) ko haath nahi lagega.
+Ek dedicated admin section banayenge jisme blog CMS, contact submissions viewer, users list, aur existing roadmap manager sab ek jagah hon. Sirf `admin` role wale users hi access kar payenge.
 
-## Final pages list (10 naye + 1 existing redesign-light)
+## Scope
 
-| Route | Purpose |
-|---|---|
-| `/` | Landing (already exists — small polish only) |
-| `/features` | Full feature breakdown: multi-inbox, AI personalization, warmup, reply detection, analytics, scheduling |
-| `/pricing` | Plans + comparison table + FAQ (plans table se data) |
-| `/contact` | Form → email aapke inbox pe forward (Resend connector) |
-| `/integrations` | Gmail, Outlook, SMTP + future CRM logos grid |
-| `/blog` | Public blog listing (DB-backed) |
-| `/blog/$slug` | Individual blog post page |
-| `/vs/instantly` | Comparison vs Instantly |
-| `/vs/smartlead` | Comparison vs Smartlead |
-| `/vs/lemlist` | Comparison vs Lemlist |
-| `/partners` | Affiliate program landing |
-| `/privacy` | Privacy Policy |
-| `/terms` | Terms of Service |
+### 1. Admin layout + access control
+- Naya pathless layout route `_authenticated/_admin.tsx` jo `has_role(auth.uid(), 'admin')` check karega. Non-admin ko `/dashboard` pe redirect.
+- Admin sidebar (left nav) ke saath header — Overview, Blog, Contact, Users, Roadmap.
+- Existing `/admin/roadmap` ko nayi layout ke andar move karenge (`/admin/roadmap` URL same rahega).
 
-Plus: admin-only blog CMS (`/admin/blog`) — sirf `admin` role wale users posts likh/edit/delete kar sakte hain.
+### 2. `/admin` — Overview
+- Quick stats cards: total published posts, draft posts, contact submissions (last 7 days), total users, admin count.
+- Recent contact submissions (last 5) ka preview.
 
-## Backend changes
+### 3. `/admin/blog` — Blog CMS
+- **List page**: saare posts (published + draft), search by title, filter by status, "New Post" button.
+- **Editor page** (`/admin/blog/new` aur `/admin/blog/$id`):
+  - Fields: title, slug (auto-generate from title, editable), excerpt, cover image URL, author name, body (markdown textarea with live preview using existing `react-markdown`).
+  - Publish toggle + "Save draft" / "Publish" buttons.
+  - Delete confirmation dialog.
+- Server functions: `listAllPosts`, `getPostById`, `createPost`, `updatePost`, `deletePost` — sab `requireSupabaseAuth` + admin role check ke peeche.
 
-1. **`blog_posts` table** (DB-backed CMS)
-   - Fields: `id`, `slug` (unique), `title`, `excerpt`, `body` (markdown), `cover_image_url`, `author_name`, `published`, `published_at`, `created_at`, `updated_at`
-   - RLS: anyone reads `published = true`; admin role full CRUD
+### 4. `/admin/contact` — Contact submissions
+- Table: date, name, email, company, message preview.
+- Row click → side panel with full message + mailto link.
+- Server function `listContactSubmissions` (admin-only).
 
-2. **`contact_submissions` table** (audit log)
-   - Fields: `id`, `name`, `email`, `company`, `message`, `created_at`
-   - RLS: insert public allowed; select admin-only
-   - Server function bhi email forward karega aapke inbox pe
+### 5. `/admin/users` — Users list
+- Table: email, signup date, role, plan, onboarded status.
+- Promote/demote admin role action (insert/delete in `user_roles`).
+- Server function `listUsers` (joins `profiles` + `user_roles` + `subscriptions` via `supabaseAdmin`).
 
-3. **Contact email forwarding** — `send-contact-email` server function (Resend connector use karega, ya Lovable Emails). Aapko apna receiving email batana hoga.
+### 6. Bootstrap first admin
+- DB migration nahi chahiye (schema ready hai), lekin user ko ek baar manually admin banana hoga: ek SQL insert `user_roles` me. Plan approve hone ke baad puchhunga user ka email ya UUID.
 
-## Frontend changes
+## Technical Details
 
-- Naya shared `PublicLayout` component: header (logo + nav: Features, Pricing, Integrations, Blog, Compare ▾, Contact) + footer (links, legal, social)
-- Har route apni `head()` metadata ke saath (SEO: unique title, description, og tags)
-- Existing dark theme tokens (`src/styles.css`) use honge — koi naye colors nahi
-- Comparison pages: feature-by-feature table + pricing comparison + "why switch" CTA
-- Blog: card grid listing, individual post pages with markdown rendering
+- Files banenge:
+  - `src/routes/_authenticated/_admin.tsx` (guard + sidebar layout)
+  - `src/routes/_authenticated/_admin/index.tsx` (overview)
+  - `src/routes/_authenticated/_admin/blog.tsx` (list)
+  - `src/routes/_authenticated/_admin/blog.new.tsx`, `blog.$id.tsx` (editor)
+  - `src/routes/_authenticated/_admin/contact.tsx`
+  - `src/routes/_authenticated/_admin/users.tsx`
+  - `src/routes/_authenticated/_admin/roadmap.tsx` (move existing)
+  - `src/components/admin/AdminSidebar.tsx`
+  - `src/lib/admin.functions.ts` (saare admin server fns, har ek me admin role recheck)
+- Saare server fns ke andar `has_role(userId, 'admin')` recheck — defense in depth.
+- Existing top-level `src/routes/admin.roadmap.tsx` delete kar denge.
+- Koi DB migration nahi (saari tables + RLS pehle se ready).
 
-## Technical details
-
-```text
-src/routes/
-  index.tsx                  (existing — minor polish)
-  features.tsx               (new)
-  pricing.tsx                (new)
-  contact.tsx                (new)
-  integrations.tsx           (new)
-  blog.tsx                   (new — listing)
-  blog.$slug.tsx             (new — post detail)
-  vs.instantly.tsx           (new)
-  vs.smartlead.tsx           (new)
-  vs.lemlist.tsx             (new)
-  partners.tsx               (new)
-  privacy.tsx                (new)
-  terms.tsx                  (new)
-  _authenticated/
-    admin.blog.tsx           (new — list/manage posts)
-    admin.blog.new.tsx       (new — create post)
-    admin.blog.$id.edit.tsx  (new — edit post)
-  api/
-    contact.ts               (new — POST handler, validation, email forward)
-
-src/components/public/
-  PublicLayout.tsx
-  PublicHeader.tsx
-  PublicFooter.tsx
-```
-
-- Server function `getPublishedPosts`, `getPostBySlug` (no auth)
-- Server function `createPost`, `updatePost`, `deletePost` (admin role check via `has_role`)
-- Markdown rendering: `react-markdown` + `remark-gfm`
-- Contact form: zod validation, rate limit per IP
-
-## Implementation order
-
-1. DB migration: `blog_posts` + `contact_submissions` tables + RLS
-2. PublicLayout / Header / Footer shared components
-3. Static pages first: `/features`, `/pricing`, `/integrations`, `/privacy`, `/terms`, `/partners`
-4. Comparison pages: 3x `/vs/*`
-5. Contact page + email forwarding (need your receiving email)
-6. Blog: public listing + post pages + admin CMS
-7. Landing page polish (nav update, footer)
-
-## Out of scope (confirmed skipped)
-
-- About, Use Cases, Changelog, Security pages
-- Public roadmap (login-only rahega)
-- Auth/dashboard pages mein koi change nahi
-
-## Need from you before starting
-
-- **Contact form recipient email** — kahan emails forward karein?
-- **Email provider** — Lovable Emails use karein (domain setup karna hoga) ya Resend connector?
+## Out of scope
+- Audit log of admin actions.
+- Bulk operations (bulk delete posts etc.).
+- Image upload for blog cover (URL field for now).
+- Email templates editor.
