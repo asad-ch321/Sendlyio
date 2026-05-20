@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, Pencil, ShieldAlert } from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/_admin/roadmap")({
+export const Route = createFileRoute("/_authenticated/admin/roadmap")({
   component: AdminRoadmapPage,
 });
 

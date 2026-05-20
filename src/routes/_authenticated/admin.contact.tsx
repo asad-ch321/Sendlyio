@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { useState } from "react";
 import { format } from "date-fns";
 
-export const Route = createFileRoute("/_authenticated/_admin/contact")({
+export const Route = createFileRoute("/_authenticated/admin/contact")({
   component: AdminContactPage,
 });
 

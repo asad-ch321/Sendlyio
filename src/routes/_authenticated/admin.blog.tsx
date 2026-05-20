@@ -11,7 +11,7 @@ import { Loader2, Plus, Pencil } from "lucide-react";
 import { useState, useMemo } from "react";
 import { formatDistanceToNow } from "date-fns";
 
-export const Route = createFileRoute("/_authenticated/_admin/blog")({
+export const Route = createFileRoute("/_authenticated/admin/blog")({
   component: AdminBlogList,
 });
 

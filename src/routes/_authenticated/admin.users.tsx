@@ -9,7 +9,7 @@ import { Loader2, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-export const Route = createFileRoute("/_authenticated/_admin/users")({
+export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsersPage,
 });
 

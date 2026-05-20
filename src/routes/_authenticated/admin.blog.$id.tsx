@@ -5,7 +5,7 @@ import { getPostById } from "@/lib/admin.functions";
 import { BlogEditor } from "@/components/admin/BlogEditor";
 import { Loader2 } from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/_admin/blog/$id")({
+export const Route = createFileRoute("/_authenticated/admin/blog/$id")({
   component: EditPage,
 });
 
