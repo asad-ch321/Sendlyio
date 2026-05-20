@@ -14,8 +14,23 @@ export const Route = createFileRoute("/pricing")({
       { name: "description", content: "Simple, transparent pricing for cold email at scale. Start free. Upgrade when you grow. No per-inbox fees." },
       { property: "og:title", content: "Pricing — Sendlyio" },
       { property: "og:description", content: "Simple, transparent pricing. No per-inbox fees. Scale outreach without surprises." },
+      { property: "og:url", content: "https://sendlyio.com/pricing" },
     ],
-    links: [{ rel: "canonical", href: "/pricing" }],
+    links: [{ rel: "canonical", href: "https://sendlyio.com/pricing" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }),
+      },
+    ],
   }),
 });
 

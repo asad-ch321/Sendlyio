@@ -9,14 +9,48 @@ import { getPostBySlug } from "@/lib/public.functions";
 
 export const Route = createFileRoute("/blog/$slug")({
   component: BlogPost,
-  head: ({ params }) => ({
-    meta: [
-      { title: `${params.slug.replace(/-/g, " ")} — Sendlyio Blog` },
-      { name: "description", content: "Read the latest from the Sendlyio blog." },
-      { property: "og:title", content: `Sendlyio Blog — ${params.slug.replace(/-/g, " ")}` },
-    ],
-    links: [{ rel: "canonical", href: `/blog/${params.slug}` }],
-  }),
+  loader: async ({ params }) => {
+    const result = await getPostBySlug({ data: { slug: params.slug } });
+    return { post: result.post };
+  },
+  head: ({ params, loaderData }) => {
+    const post = loaderData?.post;
+    const title = post?.title ?? params.slug.replace(/-/g, " ");
+    const description =
+      post?.excerpt ?? "Read the latest from the Sendlyio blog.";
+    const url = `https://sendlyio.com/blog/${params.slug}`;
+    return {
+      meta: [
+        { title: `${title} — Sendlyio Blog` },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { property: "og:type", content: "article" },
+        ...(post?.cover_image_url
+          ? [{ property: "og:image", content: post.cover_image_url }]
+          : []),
+      ],
+      links: [{ rel: "canonical", href: url }],
+      scripts: post
+        ? [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "Article",
+                headline: post.title,
+                description: post.excerpt ?? undefined,
+                image: post.cover_image_url ?? undefined,
+                author: { "@type": "Person", name: post.author_name },
+                datePublished: post.published_at ?? undefined,
+                mainEntityOfPage: url,
+              }),
+            },
+          ]
+        : [],
+    };
+  },
 });
 
 function BlogPost() {
