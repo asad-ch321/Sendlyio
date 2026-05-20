@@ -1,105 +1,178 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listUsers, setUserAdmin } from "@/lib/admin.functions";
+import { listUsers, setUserRole, inviteUser } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ShieldCheck, ShieldOff } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger,
+} from "@/components/ui/dialog";
+import { Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { useState } from "react";
+
+type Role = "admin" | "moderator" | "user";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsersPage,
 });
 
+function currentRole(roles: string[]): Role {
+  if (roles.includes("admin")) return "admin";
+  if (roles.includes("moderator")) return "moderator";
+  return "user";
+}
+
 function AdminUsersPage() {
   const fetchUsers = useServerFn(listUsers);
-  const setAdmin = useServerFn(setUserAdmin);
+  const setRole = useServerFn(setUserRole);
+  const invite = useServerFn(inviteUser);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "users"],
     queryFn: () => fetchUsers(),
   });
 
-  const m = useMutation({
-    mutationFn: (args: { userId: string; makeAdmin: boolean }) => setAdmin({ data: args }),
-    onSuccess: (_d, args) => {
-      toast.success(args.makeAdmin ? "Promoted to admin" : "Removed admin role");
+  const roleMutation = useMutation({
+    mutationFn: (args: { userId: string; role: Role }) => setRole({ data: args }),
+    onSuccess: () => {
+      toast.success("Role updated");
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
       qc.invalidateQueries({ queryKey: ["admin", "overview"] });
     },
-    onError: (e: any) => toast.error(e.message ?? "Failed"),
+    onError: (e: Error) => toast.error(e.message ?? "Failed to update role"),
   });
 
-  if (isLoading) {
-    return <div className="grid place-items-center py-20"><Loader2 className="size-6 animate-spin text-primary" /></div>;
-  }
-  if (!data || data.length === 0) {
-    return <Card><CardContent className="py-16 text-center text-muted-foreground">No users yet.</CardContent></Card>;
-  }
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<Role>("user");
+
+  const inviteMutation = useMutation({
+    mutationFn: () => invite({ data: { email: inviteEmail, role: inviteRole } }),
+    onSuccess: (res) => {
+      toast.success(res.invited ? `Invite sent to ${inviteEmail}` : `Role assigned to ${inviteEmail}`);
+      setInviteOpen(false);
+      setInviteEmail("");
+      setInviteRole("user");
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      qc.invalidateQueries({ queryKey: ["admin", "overview"] });
+    },
+    onError: (e: Error) => toast.error(e.message ?? "Failed to invite"),
+  });
 
   return (
-    <Card>
-      <CardContent className="p-0 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/30">
-            <tr className="text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2 font-medium">Email</th>
-              <th className="px-4 py-2 font-medium">Signed up</th>
-              <th className="px-4 py-2 font-medium">Plan</th>
-              <th className="px-4 py-2 font-medium">Onboarded</th>
-              <th className="px-4 py-2 font-medium">Roles</th>
-              <th className="px-4 py-2 font-medium text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((u) => {
-              const isAdmin = u.roles.includes("admin");
-              return (
-                <tr key={u.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 font-medium">{u.email ?? "—"}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{format(new Date(u.created_at), "MMM d, yyyy")}</td>
-                  <td className="px-4 py-3"><Badge variant="outline">{u.plan}</Badge></td>
-                  <td className="px-4 py-3 text-xs">{u.onboarded ? "Yes" : "No"}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-1 flex-wrap">
-                      {u.roles.map((r) => (
-                        <Badge key={r} variant={r === "admin" ? "default" : "secondary"}>{r}</Badge>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {isAdmin ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={m.isPending}
-                        onClick={() => {
-                          if (confirm(`Remove admin role from ${u.email}?`)) {
-                            m.mutate({ userId: u.id, makeAdmin: false });
-                          }
-                        }}
-                      >
-                        <ShieldOff className="size-3 mr-1" /> Remove admin
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={m.isPending}
-                        onClick={() => m.mutate({ userId: u.id, makeAdmin: true })}
-                      >
-                        <ShieldCheck className="size-3 mr-1" /> Make admin
-                      </Button>
-                    )}
-                  </td>
+    <div className="space-y-4">
+      <div className="flex items-center justify-end">
+        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+          <DialogTrigger asChild>
+            <Button><UserPlus className="size-4 mr-1" /> Invite user</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Invite user</DialogTitle>
+              <DialogDescription>
+                An invitation email will be sent. If the user already exists, the role will just be assigned.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <div>
+                <Label htmlFor="invite-email">Email</Label>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  placeholder="person@example.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Role</Label>
+                <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as Role)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="user">User</SelectItem>
+                    <SelectItem value="moderator">Moderator</SelectItem>
+                    <SelectItem value="admin">Admin</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
+              <Button
+                disabled={!inviteEmail.trim() || inviteMutation.isPending}
+                onClick={() => inviteMutation.mutate()}
+              >
+                {inviteMutation.isPending && <Loader2 className="size-4 mr-1 animate-spin" />}
+                Send invite
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {isLoading ? (
+        <div className="grid place-items-center py-20"><Loader2 className="size-6 animate-spin text-primary" /></div>
+      ) : !data || data.length === 0 ? (
+        <Card><CardContent className="py-16 text-center text-muted-foreground">No users yet.</CardContent></Card>
+      ) : (
+        <Card>
+          <CardContent className="p-0 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border bg-muted/30">
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th className="px-4 py-2 font-medium">Email</th>
+                  <th className="px-4 py-2 font-medium">Signed up</th>
+                  <th className="px-4 py-2 font-medium">Plan</th>
+                  <th className="px-4 py-2 font-medium">Onboarded</th>
+                  <th className="px-4 py-2 font-medium">Role</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </CardContent>
-    </Card>
+              </thead>
+              <tbody>
+                {data.map((u) => {
+                  const role = currentRole(u.roles);
+                  return (
+                    <tr key={u.id} className="border-b border-border last:border-0">
+                      <td className="px-4 py-3 font-medium">{u.email ?? "—"}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                        {format(new Date(u.created_at), "MMM d, yyyy")}
+                      </td>
+                      <td className="px-4 py-3"><Badge variant="outline">{u.plan}</Badge></td>
+                      <td className="px-4 py-3 text-xs">{u.onboarded ? "Yes" : "No"}</td>
+                      <td className="px-4 py-3">
+                        <Select
+                          value={role}
+                          disabled={roleMutation.isPending}
+                          onValueChange={(v) => {
+                            const next = v as Role;
+                            if (next === role) return;
+                            if (role === "admin" && next !== "admin") {
+                              if (!confirm(`Remove admin role from ${u.email}?`)) return;
+                            }
+                            roleMutation.mutate({ userId: u.id, role: next });
+                          }}
+                        >
+                          <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="user">User</SelectItem>
+                            <SelectItem value="moderator">Moderator</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }
