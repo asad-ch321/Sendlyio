@@ -30,10 +30,7 @@ async function getOrCreateUnsubToken(
     .eq("user_id", userId)
     .maybeSingle();
   if (existing?.token) return existing.token;
-  const token =
-    Math.random().toString(36).slice(2) +
-    Math.random().toString(36).slice(2) +
-    Date.now().toString(36);
+  const token = secureToken(32);
   await supabaseAdmin.from("unsubscribe_tokens").insert({
     email, user_id: userId, campaign_id: campaignId, lead_id: leadId, token,
   });
