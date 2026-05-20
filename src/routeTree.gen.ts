@@ -52,6 +52,7 @@ import { Route as AuthenticatedAdminBlogRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAdminBlogIndexRouteImport } from './routes/_authenticated/admin.blog.index'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
+import { Route as ApiPublicRCodeRouteImport } from './routes/api/public/r.$code'
 import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
 import { Route as ApiPublicHooksWarmupDailyRouteImport } from './routes/api/public/hooks/warmup-daily'
 import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
@@ -284,6 +285,11 @@ const ApiPublicTrackOpenRoute = ApiPublicTrackOpenRouteImport.update({
   path: '/api/public/track/open',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRCodeRoute = ApiPublicRCodeRouteImport.update({
+  id: '/api/public/r/$code',
+  path: '/api/public/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksWarmupTickRoute =
   ApiPublicHooksWarmupTickRouteImport.update({
     id: '/api/public/hooks/warmup-tick',
@@ -387,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
+  '/api/public/r/$code': typeof ApiPublicRCodeRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/admin/blog/': typeof AuthenticatedAdminBlogIndexRoute
@@ -438,6 +445,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
+  '/api/public/r/$code': typeof ApiPublicRCodeRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/admin/blog': typeof AuthenticatedAdminBlogIndexRoute
@@ -493,6 +501,7 @@ export interface FileRoutesById {
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
+  '/api/public/r/$code': typeof ApiPublicRCodeRoute
   '/api/public/track/open': typeof ApiPublicTrackOpenRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/_authenticated/admin/blog/': typeof AuthenticatedAdminBlogIndexRoute
@@ -548,6 +557,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
+    | '/api/public/r/$code'
     | '/api/public/track/open'
     | '/lovable/email/queue/process'
     | '/admin/blog/'
@@ -599,6 +609,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
+    | '/api/public/r/$code'
     | '/api/public/track/open'
     | '/lovable/email/queue/process'
     | '/admin/blog'
@@ -653,6 +664,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
+    | '/api/public/r/$code'
     | '/api/public/track/open'
     | '/lovable/email/queue/process'
     | '/_authenticated/admin/blog/'
@@ -686,6 +698,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSendEmailsRoute: typeof ApiPublicHooksSendEmailsRoute
   ApiPublicHooksWarmupDailyRoute: typeof ApiPublicHooksWarmupDailyRoute
   ApiPublicHooksWarmupTickRoute: typeof ApiPublicHooksWarmupTickRoute
+  ApiPublicRCodeRoute: typeof ApiPublicRCodeRoute
   ApiPublicTrackOpenRoute: typeof ApiPublicTrackOpenRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
 }
@@ -993,6 +1006,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTrackOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/r/$code': {
+      id: '/api/public/r/$code'
+      path: '/api/public/r/$code'
+      fullPath: '/api/public/r/$code'
+      preLoaderRoute: typeof ApiPublicRCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/warmup-tick': {
       id: '/api/public/hooks/warmup-tick'
       path: '/api/public/hooks/warmup-tick'
@@ -1181,6 +1201,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSendEmailsRoute: ApiPublicHooksSendEmailsRoute,
   ApiPublicHooksWarmupDailyRoute: ApiPublicHooksWarmupDailyRoute,
   ApiPublicHooksWarmupTickRoute: ApiPublicHooksWarmupTickRoute,
+  ApiPublicRCodeRoute: ApiPublicRCodeRoute,
   ApiPublicTrackOpenRoute: ApiPublicTrackOpenRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
 }
