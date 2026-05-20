@@ -58,7 +58,9 @@ async function upsertStat(
 export const Route = createFileRoute("/api/public/hooks/warmup-tick")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const unauthorized = verifyCronAuth(request);
+        if (unauthorized) return unauthorized;
         const startedAt = Date.now();
         const all = await getActiveWarmupInboxes();
         if (all.length < 2) {
