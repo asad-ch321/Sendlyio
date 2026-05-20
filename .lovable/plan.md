@@ -1,157 +1,91 @@
-# Sendly V1 — Pricing, Trial, Billing + Onboarding
+# Phone OTP via Infobip (replaces Twilio/Telnyx/Plivo)
 
-## Pricing (Premium Positioning — "AI Sales Agent", not "another cold email tool")
+## Why Infobip
+- Pakistan se signup easy, KYC narm (Twilio/Telnyx/Plivo block ho gaye)
+- Built-in **2FA / Verify API** — OTP generation + verification dono Infobip handle karta hai (hum code khud generate karne ki zaroorat nhi)
+- Free trial credit signup pe milta hai
+- Pricing: ~$0.0075/SMS US, ~$0.04/SMS PK — Twilio se sasta
+- No sender number rent — sender ID directly use hota hai
+- Global delivery strong (US/international audience ke liye fit)
 
-### Starter — $79/mo ($63/mo annual, $756/yr — save $192)
-- 1 inbox, 1,000 leads/mo, 3,000 sends/mo
-- **AI Agent on every lead** (default behavior)
-- Auto-reply + intent classification + sentiment
-- Warmup, unlimited campaigns, CSV+PDF reports
-- Email support (24h)
-- **Cost ~$10/user → 87% margin**
+## Signup steps (user karega)
+1. `infobip.com` → "Try for free" → email + phone verify
+2. Dashboard → **Developers → API Keys** → "Create API Key" → copy
+3. Dashboard URL note karein (e.g. `xyz123.api.infobip.com`) — har account ka unique base URL hota hai
+4. (Optional) **Apps → 2FA** → create application + message template → IDs note karein
 
-### Pro — $149/mo ($119/mo annual, $1,428/yr — save $360)
-- 3 inboxes, 3,000 leads/mo, 8,000 sends/mo
-- Everything in Starter +
-- **Meeting booking automation** (Cal.com / Calendly)
-- **Multi-step custom workflows** (if reply contains X → do Y)
-- **A/B testing** (agent picks winner)
-- Priority sentiment + intent
-- Slack / webhook integrations
-- Email + chat support (12h)
-- **Cost ~$22/user → 85% margin**
+User ko 3 cheezein chahiyen:
+- `INFOBIP_API_KEY`
+- `INFOBIP_BASE_URL` (e.g. `https://xyz123.api.infobip.com`)
+- `INFOBIP_SENDER` (alphanumeric sender ID, e.g. `Sendlyio`)
 
-### Annual discount: 20% off
-### Refund: 7-day money-back (Paddle managed)
-### No free plan — trial only
+## What we'll build
 
----
+### 1. Secrets (via add_secret)
+- `INFOBIP_API_KEY`
+- `INFOBIP_BASE_URL`
+- `INFOBIP_SENDER`
 
-## Free Trial — 14 days, NO card
+### 2. DB migration
+- `phone_otps` table: `user_id`, `phone_e164`, `code_hash` (sha256), `expires_at` (5 min), `attempts` (max 3), `verified_at`
+- `trial_fingerprints` table: `user_id`, `phone_hash` (sha256, unique 6mo lookup), `ip_hash`, `email_domain`, `created_at`
+- RLS: user sirf apni rows dekh sake, writes only via server functions
+- Index on `phone_hash` for 1-phone = 1-trial check
 
-**Trial caps:**
-- 1 inbox, 50 leads, 100 sends, 50 verifications, full agent enabled
-- Agent on every lead (so user experiences full value)
-- Meeting booking + multi-step locked (Pro upsell)
+### 3. Server functions (`src/lib/otp.functions.ts`)
+- `sendOtp({ phone })` — middleware: requireSupabaseAuth
+  - Phone fingerprint check (1 phone = 1 trial per 6 months)
+  - Generate 6-digit code, hash, store in `phone_otps` with 5-min TTL
+  - Call Infobip `POST /sms/2/text/advanced` with sender + text "Your Sendlyio code: 123456"
+  - Rate limit: 1 send per 60s per user (DB check on latest row)
+- `verifyOtp({ phone, code })` — middleware: requireSupabaseAuth
+  - Lookup latest unverified row, check expiry + attempts
+  - Increment attempts, compare hash
+  - On success: mark verified, insert `trial_fingerprints` row, return ok
+  - On 3 failed attempts: invalidate row
 
-**Mandatory verification BEFORE trial activates:**
-1. Email verification link (Lovable Emails)
-2. Phone OTP via Twilio SMS (6-digit, 60s resend, all countries allowed)
-3. IP fingerprint capture (hashed, stored)
+### 4. UI — `/verify-phone` route (gated between signup and onboarding)
+- Phone input (E.164 with country picker — use `react-phone-number-input`)
+- "Send code" button → calls `sendOtp`
+- 6-digit OTP input (shadcn `input-otp`)
+- "Verify" button → calls `verifyOtp` → redirect to `/onboarding`
+- 60s resend countdown
+- Error states: invalid code, expired, too many attempts, duplicate phone
 
-**Abuse limits:**
-- 1 phone = 1 trial per 6 months (lookup `trial_fingerprints.phone_hash`)
-- 1 IP = max 3 trials per 6 months (soft block, manual override possible)
-- Disposable email domains blocked
-- Twilio SMS Pumping Protection enabled (recommend user activate in Twilio console post-launch)
+### 5. Auth flow wiring
+- After `supabase.auth.signUp` → redirect to `/verify-phone` (not `/onboarding`)
+- `_authenticated` layout: agar `trial_fingerprints` row nahi hai user ke liye, redirect to `/verify-phone`
+- Google OAuth signup → same `/verify-phone` redirect
 
-Trial expiry → soft wall ("Pick a plan to continue"), no auto-charge.
+### 6. Abuse prevention
+- 1 phone (sha256 hash) = 1 trial per 6 months (DB unique constraint check)
+- IP hash captured but soft-limit (max 3 per IP per 6 months — warning only)
+- Disposable email domains: existing `signup-allowlist` already handles
 
----
+## Out of scope (V2)
+- WhatsApp OTP fallback
+- Voice OTP
+- Country-level SMS geo-blocking (Infobip dashboard mein manually)
 
-## Build Scope
+## Cost estimate
+- US user signup: ~$0.0075 = Rs 2.10 per OTP
+- PK user signup: ~$0.04 = Rs 11 per OTP
+- 1000 trial signups (mostly US) ≈ $7.50 = ~Rs 2100
 
-### 1. Payments — Paddle (Lovable Payments)
-- Run `recommend_payment_provider` → `enable_paddle_payments`
-- Create 4 Paddle products via `batch_create_product`:
-  - Starter Monthly $79, Starter Annual $756
-  - Pro Monthly $149, Pro Annual $1,428
-- Webhook: `src/routes/api/public/hooks/paddle-webhook.ts` (signature verify, handle subscription lifecycle)
+## Technical notes
+- Infobip Send SMS endpoint: `POST {BASE_URL}/sms/2/text/advanced`
+- Auth header: `Authorization: App {INFOBIP_API_KEY}` (NOT Bearer)
+- Body shape:
+  ```text
+  { "messages": [{ "from": "Sendlyio", "destinations": [{"to":"+1..."}], "text": "Your code: 123456" }] }
+  ```
+- All server fns use `requireSupabaseAuth` middleware
+- Phone hashing: `sha256(normalized_e164)` — never store raw phone in fingerprints table
 
-### 2. Twilio (Phone OTP)
-- Connect Twilio via `standard_connectors--connect`
-- Server fn `sendOtp(phone)` + `verifyOtp(phone, code)` via gateway
-- Store OTP hash + expiry in new `phone_otps` table (5-min TTL, 3 attempts max)
-
-### 3. Database (migration)
-```
-plans                  (already exists — UPDATE rows: prices, limits, features)
-subscriptions          (already exists — extend: billing_cycle, trial_ends_at, paddle_customer_id)
-usage_meters           (NEW: user_id, period_start/end, leads_used, sends_used, ai_gens_used, verifications_used)
-trial_fingerprints     (NEW: user_id, email_domain, phone_hash, ip_hash, created_at, INDEX on phone_hash + ip_hash)
-phone_otps             (NEW: user_id, phone, code_hash, expires_at, attempts)
-```
-All RLS-protected (user owns rows), service-role for webhook writes.
-
-### 4. Plan limits constants
-`src/lib/plan-limits.ts` — single source of truth. All gates read here.
-
-### 5. Server functions (`src/lib/`)
-- `checkout.functions.ts` — `createCheckoutSession(planId, cycle)`
-- `subscription.functions.ts` — `getMySubscription()`, `cancelSubscription()`
-- `usage.functions.ts` — `getMyUsage()`, `checkLimit(metric)` (called before send/AI/verify)
-- `trial.functions.ts` — `startTrial()` (after email+phone verified), fingerprint check
-- `otp.functions.ts` — `sendOtp()`, `verifyOtp()`
-
-Wire `checkLimit()` into existing send-email, AI-gen, enrich, inbox-connect flows.
-
-### 6. Auth + Onboarding
-**Auth flow update:**
-1. Email/password signup (existing) → email verify (Lovable Emails)
-2. After email verified → **Phone verification screen** (mandatory)
-3. After phone verified → fingerprint check → trial created
-4. Then → 5-step onboarding wizard
-
-**Onboarding wizard (`/onboarding`)** (uses existing `profiles.onboarding_step`):
-1. Welcome + 3 value props
-2. Business info (ICP, tone) — agent training
-3. Connect inbox (Gmail OAuth / Outlook / SMTP)
-4. Import first leads (CSV or skip)
-5. Launch first campaign or skip → dashboard
-
-### 7. Billing page (`/billing`)
-- Current plan + status badge + renewal date
-- Usage bars (leads, sends, AI gens, verifications) with reset date
-- Monthly/Annual toggle showing savings
-- Upgrade → Paddle checkout overlay
-- Cancel + Paddle invoice history link
-
-### 8. Trial enforcement (pg_cron)
-- Daily cron → `/api/public/hooks/trial-check`
-  - Expired trials → mark `subscription.status = 'trial_expired'`, lock sending
-  - 3-day warning email
-  - 1-day warning email
-
-### 9. UI Upgrade nudges
-- 80% usage banner: "Upgrade to Pro for 3x leads"
-- Pro-only feature lock icons + tooltips on Starter
-- Trial countdown badge in nav (Day X of 14)
-
----
-
-## Lovable Emails Setup
-- Configure `notify.sendlyio.com` as sender domain
-- Auth email templates (verify, magic link, password reset)
-- Transactional templates (trial expiry warnings, payment receipts, invoice failed)
-
----
-
-## Order of Execution
-
-**Session 1 — Foundation (~12 credits)**
-1. Update `plans` table rows with new prices/limits
-2. DB migration: extend `subscriptions`, create `usage_meters`, `trial_fingerprints`, `phone_otps`
-3. `plan-limits.ts` constants
-4. Twilio connector + OTP server fns
-5. Email/phone verification UI flow
-6. Paddle eligibility check + enable + 4 products + webhook
-
-**Session 2 — Enforcement + UI (~12 credits)**
-7. `checkLimit()` gates wired into send/AI/verify
-8. `/billing` page (plan cards, usage bars, upgrade)
-9. 5-step onboarding wizard
-10. Trial creation + fingerprint check on signup
-11. pg_cron trial expiry job + warning emails
-12. Upgrade nudges + Pro lock icons
-13. Lovable Emails domain setup + templates
-14. End-to-end test: signup → email verify → phone verify → trial → upgrade → cancel
-
----
-
-## Out of Scope (V2)
-- Scale tier ($299/mo, 10 inboxes, 10K leads)
-- Regional pricing / PPP discount
-- Add-on packs (extra leads/sends mid-cycle)
-- Launch promo codes
-- White-label / agency multi-workspace
-- Voice OTP fallback
+## Execution order
+1. Confirm Infobip pick → add 3 secrets
+2. DB migration (phone_otps + trial_fingerprints)
+3. `otp.functions.ts` server functions
+4. `/verify-phone` route + UI
+5. Wire signup → verify-phone → onboarding redirect chain
+6. Test end-to-end with real Pakistan + US numbers
