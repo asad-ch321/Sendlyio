@@ -448,10 +448,7 @@ export const approveDraft = createServerFn({ method: "POST" })
       .maybeSingle();
     let unsubscribeToken = existingTok?.token as string | undefined;
     if (!unsubscribeToken) {
-      unsubscribeToken =
-        Math.random().toString(36).slice(2) +
-        Math.random().toString(36).slice(2) +
-        Date.now().toString(36);
+      unsubscribeToken = secureToken(32);
       await sb.from("unsubscribe_tokens").insert({
         email: lead.email,
         user_id: draft.user_id,
