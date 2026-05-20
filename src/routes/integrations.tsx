@@ -17,11 +17,11 @@ export const Route = createFileRoute("/integrations")({
 
 const live = [
   { icon: Mail, name: "Gmail", desc: "OAuth-based Gmail and Google Workspace sending and reply sync." },
-  { icon: Mail, name: "Outlook", desc: "Microsoft 365 and Outlook.com via OAuth — full inbox and sent items sync." },
   { icon: Server, name: "Custom SMTP / IMAP", desc: "Any provider — Zoho, Fastmail, or your own mail server." },
 ];
 
 const soon = [
+  { icon: Mail, name: "Outlook", desc: "Microsoft 365 and Outlook.com via OAuth — full inbox and sent items sync." },
   { icon: Database, name: "HubSpot", desc: "Two-way contact and deal sync." },
   { icon: Database, name: "Salesforce", desc: "Push leads and replies into your pipeline." },
   { icon: Database, name: "Pipedrive", desc: "Auto-create deals from positive replies." },
