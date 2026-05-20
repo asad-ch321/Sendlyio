@@ -457,8 +457,7 @@ export const approveDraft = createServerFn({ method: "POST" })
         token: unsubscribeToken,
       });
     }
-    const trackingToken =
-      Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const trackingToken = secureToken(32);
 
     const replyHeader = origEmail.message_id ? `<${origEmail.message_id}>` : null;
 
