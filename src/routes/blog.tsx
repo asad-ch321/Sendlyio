@@ -12,8 +12,22 @@ export const Route = createFileRoute("/blog")({
       { name: "description", content: "Cold email tactics, deliverability deep dives, and outbound playbooks from the Sendlyio team." },
       { property: "og:title", content: "Sendlyio Blog" },
       { property: "og:description", content: "Cold email tactics, deliverability tips, and outbound playbooks." },
+      { property: "og:url", content: "https://sendlyio.com/blog" },
+      { property: "og:type", content: "website" },
     ],
-    links: [{ rel: "canonical", href: "/blog" }],
+    links: [{ rel: "canonical", href: "https://sendlyio.com/blog" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Blog",
+          name: "Sendlyio Blog",
+          url: "https://sendlyio.com/blog",
+          description: "Cold email tactics, deliverability deep dives, and outbound playbooks from the Sendlyio team.",
+        }),
+      },
+    ],
   }),
 });
 

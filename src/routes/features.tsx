@@ -11,7 +11,7 @@ export const Route = createFileRoute("/features")({
   head: () => ({
     meta: [
       { title: "Features — Sendlyio AI Cold Email Platform" },
-      { name: "description", content: "Multi-inbox sending, AI personalization, deliverability warmup, reply detection, smart scheduling, and pipeline analytics — everything you need to scale cold email." },
+      { name: "description", content: "Unlimited inboxes, AI personalization, warmup, reply detection, and analytics — everything you need to scale cold email safely." },
       { property: "og:title", content: "Sendlyio Features — AI Cold Email That Replies" },
       { property: "og:description", content: "Unlimited inboxes, AI sequences, warmup, reply detection, and analytics in one platform." },
     ],
