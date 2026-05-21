@@ -14,8 +14,8 @@ import { useAuth } from "@/hooks/use-auth";
 
 const faqs = [
   { q: "Is there a free trial?", a: "Yes — every paid plan includes a 14-day free trial. No credit card required to start." },
-  { q: "Are there per-inbox fees?", a: "No. Connect as many inboxes as your plan allows — no surprise charges per address." },
-  { q: "Do you provide email warmup?", a: "Yes. Built-in warmup is included on Starter, Growth, and Scale. It runs automatically and keeps your reputation high." },
+  { q: "Can I add more inboxes?", a: "Yes. Additional inboxes are $20/mo each and can be added from your billing settings — no need to upgrade your whole plan." },
+  { q: "Do you provide email warmup?", a: "Yes. Built-in warmup is included on Starter, Growth, and Agency. It runs automatically and keeps your reputation high." },
   { q: "Can I cancel anytime?", a: "Yes. No contracts. Cancel from your dashboard in one click. See our refund policy for the 7-day money-back window." },
   { q: "Who processes the payments?", a: "Payments are processed by Paddle, our merchant of record. Paddle handles VAT, sales tax, and compliance automatically." },
 ];
@@ -25,9 +25,9 @@ export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
       { title: "Pricing — Sendlyio Cold Email Plans" },
-      { name: "description", content: "Simple, transparent pricing for cold email at scale. 14-day free trial on every plan. No per-inbox fees. From $29/mo." },
+      { name: "description", content: "Simple, transparent pricing for cold email at scale. 14-day free trial on every plan. No surprise fees. From $25/mo." },
       { property: "og:title", content: "Pricing — Sendlyio" },
-      { property: "og:description", content: "Simple, transparent pricing. 14-day free trial. No per-inbox fees. Scale outreach without surprises." },
+      { property: "og:description", content: "Simple, transparent pricing. 14-day free trial. Scale outreach without surprises." },
       { property: "og:url", content: "https://sendlyio.com/pricing" },
     ],
     links: [{ rel: "canonical", href: "https://sendlyio.com/pricing" }],
@@ -96,7 +96,7 @@ function PricingPage() {
           Simple, <span className="text-gradient">transparent pricing</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          14-day free trial on every paid plan. No credit card required to start. No per-inbox fees.
+          14-day free trial on every paid plan. No credit card required to start. Add extra inboxes any time.
         </p>
 
         <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border/50 bg-background/40 p-1">

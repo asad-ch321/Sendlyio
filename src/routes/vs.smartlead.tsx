@@ -37,9 +37,9 @@ function VsSmartlead() {
         { feature: "Free plan", sendlyio: true, competitor: false },
       ]}
       pricing={[
-        { plan: "Starter / Free", sendlyio: "$0", competitor: "No free plan" },
-        { plan: "Growth", sendlyio: "$49/mo", competitor: "$94/mo" },
-        { plan: "Scale", sendlyio: "$149/mo", competitor: "$174/mo" },
+        { plan: "Trial / Free", sendlyio: "$0", competitor: "No free plan" },
+        { plan: "Growth", sendlyio: "$47/mo", competitor: "$94/mo" },
+        { plan: "Agency", sendlyio: "$129/mo", competitor: "$174/mo" },
       ]}
     />
   );

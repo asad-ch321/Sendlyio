@@ -7,6 +7,48 @@ function randomToken(): string {
   return secureToken(32);
 }
 
+/**
+ * Enforce the active-campaigns limit from the user's current plan.
+ * Throws if activating this campaign would exceed the limit.
+ * Idempotent: if `campaignId` itself is already active, no error.
+ */
+async function assertActiveCampaignAllowed(
+  supabase: any,
+  userId: string,
+  campaignId: string,
+): Promise<void> {
+  // Default plan if no subscription row exists
+  const { data: sub } = await supabase
+    .from("subscriptions")
+    .select("plan_id, status")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const planId = sub?.plan_id ?? "trial";
+
+  const { data: plan } = await supabase
+    .from("plans")
+    .select("active_campaigns_limit, name")
+    .eq("id", planId)
+    .maybeSingle();
+
+  // NULL = unlimited
+  const limit = plan?.active_campaigns_limit;
+  if (limit === null || limit === undefined) return;
+
+  const { count } = await supabase
+    .from("campaigns")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .neq("id", campaignId);
+
+  if ((count ?? 0) >= limit) {
+    throw new Error(
+      `Your ${plan?.name ?? "current"} plan allows ${limit} active campaign${limit === 1 ? "" : "s"}. Pause an existing campaign or upgrade to activate this one.`,
+    );
+  }
+}
+
 // Compute next datetime that falls within campaign's allowed window/days, in UTC.
 function isAllowedSlot(
   d: Date,
@@ -52,6 +94,8 @@ export const launchCampaign = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ campaignId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    await assertActiveCampaignAllowed(supabase, userId, data.campaignId);
 
     const { data: campaign, error: cErr } = await supabase
       .from("campaigns")
@@ -185,6 +229,7 @@ export const resumeCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ campaignId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertActiveCampaignAllowed(context.supabase, context.userId, data.campaignId);
     const { error } = await context.supabase
       .from("campaigns")
       .update({ status: "active" })

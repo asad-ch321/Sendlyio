@@ -22,11 +22,11 @@ function VsInstantly() {
       intro="Instantly pioneered unlimited inbox sending. Sendlyio takes it further with a true AI campaign agent, smarter reply triage, and pricing that doesn't punish you for scaling."
       reasons={[
         { title: "True AI agent", desc: "Tell Sendlyio your offer; it writes sequences, builds the list, and launches. Instantly's AI is mostly subject-line tweaks." },
-        { title: "No per-inbox fees", desc: "Connect unlimited inboxes on Growth. Instantly's higher tiers cap inboxes or charge per seat." },
+        { title: "Unlimited campaigns on Agency", desc: "Run as many simultaneous campaigns as you want on the Agency plan. Instantly's higher tiers cap campaigns or charge per seat." },
         { title: "Smarter reply triage", desc: "AI categorizes every reply and drafts a response. Save hours every week." },
       ]}
       rows={[
-        { feature: "Unlimited inbox sending", sendlyio: true, competitor: true },
+        { feature: "Multi-inbox sending", sendlyio: "Up to 10", competitor: true },
         { feature: "AI sequence generation", sendlyio: true, competitor: "Limited" },
         { feature: "AI campaign agent", sendlyio: true, competitor: false },
         { feature: "Built-in warmup", sendlyio: true, competitor: true },
@@ -37,9 +37,9 @@ function VsInstantly() {
         { feature: "Public API", sendlyio: true, competitor: "Higher tier" },
       ]}
       pricing={[
-        { plan: "Starter / Free", sendlyio: "$0", competitor: "No free plan" },
-        { plan: "Growth", sendlyio: "$49/mo", competitor: "$97/mo" },
-        { plan: "Scale", sendlyio: "$149/mo", competitor: "$358/mo" },
+        { plan: "Trial / Free", sendlyio: "$0", competitor: "No free plan" },
+        { plan: "Growth", sendlyio: "$47/mo", competitor: "$97/mo" },
+        { plan: "Agency", sendlyio: "$129/mo", competitor: "$358/mo" },
       ]}
     />
   );

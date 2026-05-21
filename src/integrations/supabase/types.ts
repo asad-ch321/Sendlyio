@@ -874,6 +874,7 @@ export type Database = {
       }
       plans: {
         Row: {
+          active_campaigns_limit: number | null
           ai_credits: number
           annual_price_cents: number
           description: string | null
@@ -890,6 +891,7 @@ export type Database = {
           sort_order: number | null
         }
         Insert: {
+          active_campaigns_limit?: number | null
           ai_credits?: number
           annual_price_cents?: number
           description?: string | null
@@ -906,6 +908,7 @@ export type Database = {
           sort_order?: number | null
         }
         Update: {
+          active_campaigns_limit?: number | null
           ai_credits?: number
           annual_price_cents?: number
           description?: string | null
