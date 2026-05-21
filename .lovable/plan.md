@@ -1,44 +1,53 @@
-# Naya pricing structure implement karna
+# Fix Google OAuth "Homepage requirements" verification
 
-## Final plans
+## Masla
 
-| Plan | Price/mo | Inbox | Active campaigns | Leads/mo | Emails/mo |
-|---|---|---|---|---|---|
-| Starter | $25 | 1 | 1 | 500 | 2,500 |
-| Growth | $47 | 3 | 5 | 1,000 | 5,000 |
-| Agency | $129 | 10 | Unlimited | 5,000 | 25,000 |
+Google verification team keh raha hai:
 
-Annual: ~20% discount (Starter $240, Growth $451, Agency $1,238).
+> Your home page website is not registered to you.
+> Verify ownership of your home page.
 
-Extra inbox add-on: $20/mo (inbox-only, no extra leads).
+Matlab: OAuth consent screen mein jo homepage URL diya hua hai (`https://sendlyio.com`), woh **us Google account** se Search Console mein verified nahi hai jo aap ke Google Cloud project ka owner hai.
 
-Trial plan (free, 50 leads) jaisa hai waisa hi rahega.
+Currently `src/routes/__root.tsx` mein ek `google-site-verification` meta tag already mojood hai (token: `dNeeanXMiWQiKq3b1V16izRI-...`) — lekin ye **kisi aur Google account** se add hua tha (purana Search Console connector). Google verification team ko us Google account se verify chahiye jo GCP project ka owner hai (aap ka apna).
 
-## Changes scope
+## Solution (2 raaste)
 
-1. **Database `plans` table update**
-   - `growth` aur `scale` rows replace karke naye `starter`/`growth`/`agency` set karna
-   - Naya column `active_campaigns_limit integer` add karna (NULL = unlimited)
-   - Features JSON aur description update
+### Option A — Recommended: Manual verification via apke Google Cloud account
 
-2. **Active campaigns enforcement**
-   - Campaign create/activate server function me check: user ke active campaigns count vs plan limit
-   - Limit cross ho to error throw karna
+Aap khud Search Console se kar sakte hain (5 minute):
 
-3. **Frontend hardcoded references update**
-   - `src/routes/index.tsx` — landing page pricing cards
-   - `src/routes/pricing.tsx` — FAQ text ("Growth/Scale" → "Growth/Agency")
-   - `src/routes/vs.smartlead.tsx`, `vs.lemlist.tsx`, `vs.instantly.tsx` — comparison tables
-   - `src/routes/features.tsx` — agar pricing mention hai
+1. https://search.google.com/search-console pe jayein **usi Google account se jo GCP project ka owner hai**
+2. "Add Property" → URL prefix → `https://sendlyio.com/`
+3. Verification method choose karein:
+   - **HTML tag** (recommended) — Google ek `<meta name="google-site-verification" content="XXX">` dega
+   - Ya **DNS TXT record** — domain registrar mein add karna padega
+4. Token mujhe bhej dein, main `__root.tsx` mein existing tag ki jagah update kar dunga
+5. Site publish karein (Publish button)
+6. Search Console pe "Verify" press karein
+7. Google verification team ko email reply karein: "Homepage ownership verified in Search Console"
 
-4. **Paddle price IDs**
-   - Purane Paddle prices invalid honge. Aapko Paddle dashboard pe naye products banane padenge
-   - Filhaal placeholder rakhenge, jab Paddle me ban jaye to DB update kar denge
+### Option B — Lovable connector se automatic (agar Search Console connector aap ke owner Google account se linked hai)
 
-## Out of scope (alag task)
+Main automatically kar sakta hun, lekin pehle confirm karna hoga ke jo Google Search Console connection Lovable mein linked hai **woh wahi Google account hai jo Google Cloud project ka bhi owner hai**. Agar haan, to:
 
-- AI cost optimization (GPT-5-mini for first email, Gemini Flash for follow-ups) — pricing assumption iss pe based hai, lekin actual code change separate plan me karenge
+1. Main connector API se naya verification meta token request karunga
+2. `__root.tsx` mein existing token replace kar dunga
+3. Aap Publish karenge
+4. Main Google ko "verify" call kar dunga aur sendlyio.com Search Console mein add ho jayegi
+5. Aap Google verification team ko reply karein
 
-## Confirm karein
+## Sawal
 
-Yeh implement karoon?
+Mujhe batayein:
+
+- **Option A ya B?**
+- Agar B: confirm karein ke Lovable mein jo Google Search Console connection hai woh **same account hai jisne GCP project banaya tha** (yahi account verification email bhi receive kar raha hai)?
+- Aap ka OAuth consent screen mein homepage URL kya diya hua hai — `https://sendlyio.com` ya `https://www.sendlyio.com`?
+
+## Technical scope (Option B select hone par)
+
+- Edit: `src/routes/__root.tsx` line 57 — `google-site-verification` content value update
+- API calls: Search Console connector ke `siteVerification/v1/token` + `siteVerification/v1/webResource?verificationMethod=META` + `webmasters/v3/sites/{url}` PUT
+- Koi DB ya backend change nahi
+- Publish required (frontend change live hone ke liye)
