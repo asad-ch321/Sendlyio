@@ -229,6 +229,7 @@ export const resumeCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ campaignId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertActiveCampaignAllowed(context.supabase, context.userId, data.campaignId);
     const { error } = await context.supabase
       .from("campaigns")
       .update({ status: "active" })
