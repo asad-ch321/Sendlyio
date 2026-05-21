@@ -1,57 +1,97 @@
-# Sendlyio Payments Setup (Paddle)
+# Sendlyio Payments — Manual Paddle Integration
 
-Aap apna purana approved Paddle account use karenge, aur Sendlyio me proper subscription billing (monthly + yearly) enable karenge.
+Stripe Pakistan support nahi karta, aur Lovable ka automated Paddle setup cold-email category me block hai — so hum **manual Paddle integration** banayenge aapke already-approved account se. Parallel me aap Paddle dashboard me Sendlyio ko naye product ke roop me compliance review pe submit karenge.
 
-## Phase 1 — Paddle enable + account linking
+## Pricing structure (3 tiers, Smartlead/Instantly match, volume + low price)
 
-- Lovable ka built-in Paddle payments enable karenge (`enable_paddle_payments`).
-- Sign-up form me **wahi email** dalna jo aapne purane Lovable project ke approved Paddle account me use ki thi — taake same Paddle account is project se link ho jaye (alag account banane ki zaroorat nahi).
-- Pehle test (sandbox) environment milega — pricing aur checkout safely test ho jayega bina real money.
-- Live mode purane account ki approval ke base par seamlessly kaam karega.
+Yearly ~20% off (2 mahine free). Sab paid plans pe **14-day free trial, no card required**.
 
-## Phase 2 — Pricing finalize
+| Plan    | Monthly | Yearly  | Inboxes    | Leads   | Emails/mo | AI credits | Persona             |
+| ------- | ------- | ------- | ---------- | ------- | --------- | ---------- | ------------------- |
+| Trial   | Free    | —       | 1          | 50      | 100       | 50         | (signup default)    |
+| Starter | $29     | $278    | 2          | 1,000   | 5,000     | 1,500      | Solo founder / SDR  |
+| Growth  | $79     | $758    | 10         | 10,000  | 30,000    | 5,000      | Small B2B team      |
+| Scale   | $179    | $1,718  | Unlimited  | 50,000  | 150,000   | 15,000     | Agency / scale-up   |
 
-Abhi mismatch hai: database me `Starter $79 / Pro $149` hain, lekin public `/pricing` page par `Free / Growth $49 / Scale $149` dikha hai. Ek source of truth banayenge.
+Numbers confirm karne ke baad `plans` table aur `/pricing` page is ek source of truth se sync honge (currently dono mismatched hain).
 
-Proposed plans (monthly / yearly — yearly ~20% off):
+## Build approach: sandbox-first, parallel approval
 
-| Plan    | Monthly | Yearly  | Inboxes | Leads   | Emails/mo | AI credits |
-| ------- | ------- | ------- | ------- | ------- | --------- | ---------- |
-| Trial   | Free    | —       | 1       | 50      | 100       | 50         |
-| Starter | $39     | $374    | 2       | 2,000   | 5,000     | 1,500      |
-| Growth  | $99     | $950    | 10      | 10,000  | 30,000    | 5,000      |
-| Scale   | $249    | $2,390  | Unlimited | 50,000 | 150,000  | 15,000     |
+Aap Paddle dashboard me Sendlyio ko submit karo compliance ke liye. Sath sath main yeh sandbox me build kar deta hoon — koi real charge nahi, koi risk nahi. Jab Paddle approve kare, ek env-var flip se live mode pe switch.
 
-Numbers placeholder hain — confirm/adjust kar lena. `plans` table aur `/pricing` page dono is se sync honge.
+## Phase 1 — Legal pages (compliance ke liye zaroori)
 
-## Phase 3 — Products in Paddle
+Paddle review ke liye website pe yeh chahiye honge:
+- `/terms` — Terms of Service
+- `/privacy` — Privacy Policy
+- `/refund-policy` — Refund / cancellation policy
+- `/anti-spam-policy` — Cold email AUP (sender responsibilities, CAN-SPAM/GDPR mention, prohibited use)
+- `/contact` — Support email + business address
 
-Har plan ke liye Paddle me **2 prices** banayenge (monthly + yearly) using `batch_create_product`. Price IDs database me `subscriptions.paddle_price_id` / nayi `plans.paddle_*` columns me store honge.
+Sab pages footer me link honge. Content placeholder hoga — aap business details fill kar lena.
 
-## Phase 4 — Checkout flow
+## Phase 2 — Database schema
 
-- `/billing` page rebuild: current plan, usage bar, upgrade/downgrade buttons.
-- `/pricing` page CTAs ko Paddle checkout overlay se connect karenge (logged-in user ka email pre-fill).
-- 14-day free trial sab paid plans par (already pricing page promise hai).
-- Yearly/monthly toggle.
+Plans table ko sync karo new pricing ke sath. Migrations:
+- `plans` table update: naye prices, limits, aur `paddle_price_monthly_id` / `paddle_price_yearly_id` columns add.
+- `subscriptions` table already exist hai (`paddle_customer_id`, `paddle_subscription_id`, `billing_cycle`, `trial_ends_at`, `current_period_end`) — bas verify karenge.
+- `webhook_events` table (idempotency ke liye) — `event_id PK`, prevents duplicate processing.
 
-## Phase 5 — Webhooks + entitlements
+## Phase 3 — Paddle.js client integration
 
-- `/api/public/webhooks/paddle` server route — signature verify, phir `subscriptions` table update (status, plan_id, current_period_end, cancel_at).
-- Subscription events: `subscription.created`, `subscription.updated`, `subscription.canceled`, `transaction.completed`.
-- App ke andar plan limits enforce karenge (max_inboxes, max_emails_per_month, max_leads, ai_credits) — current code me `usage_meters` already hai, bas plan limits ke against check add karenge.
+- `Paddle.js` script `__root.tsx` me lazy-load.
+- Environment flag (`VITE_PADDLE_ENV` = `sandbox` / `production`) aur `VITE_PADDLE_CLIENT_TOKEN` se initialize.
+- `/pricing` aur `/billing` ke "Upgrade" buttons Paddle overlay checkout open karenge, logged-in user ka email + `user_id` (custom_data) pre-fill.
 
-## Phase 6 — Customer portal
+## Phase 4 — Server function: get current subscription + plan
 
-Paddle ka hosted customer portal use karenge billing/cancellation/invoices ke liye — `/billing` page se link.
+`getMySubscription()` server fn — current plan, status, trial end, next renewal, usage vs limits. `/billing` page is se hydrate hoga.
 
-## Technical notes
+## Phase 5 — Webhook handler
 
-- Paddle subscriptions table already exist hai (`paddle_customer_id`, `paddle_subscription_id`, `paddle_price_id`, `billing_cycle`, `trial_ends_at`, `current_period_end`).
-- Webhook server route TanStack server route hoga (`src/routes/api/public/webhooks/paddle.ts`), service-role Supabase client se DB writes.
-- Paddle webhook secret runtime secret me store hoga.
-- AI credits + usage meters reset monthly on `current_period_end` rollover.
+`src/routes/api/public/webhooks/paddle.ts` server route:
+- HMAC signature verify (`PADDLE_WEBHOOK_SECRET`)
+- Idempotency check via `webhook_events` table
+- Handle: `subscription.created`, `subscription.updated`, `subscription.canceled`, `subscription.paused`, `subscription.resumed`, `transaction.completed`, `transaction.payment_failed`
+- `subscriptions` row upsert (status, plan_id derived from `paddle_price_id`, `current_period_end`, `cancel_at`)
+- Trial expiry → downgrade to Trial plan limits
 
-## Open question before we start
+## Phase 6 — `/billing` page rebuild
 
-Pricing tiers/limits/prices upar wali table ke hisaab se chalein, ya aap apne numbers dena chahte ho?
+- Current plan card (name, price, billing cycle, next renewal / trial end)
+- Usage bars: inboxes used/max, leads used/max, emails sent this period, AI credits remaining
+- Upgrade / downgrade / cancel buttons → Paddle hosted customer portal
+- Past invoices list (Paddle transactions API)
+
+## Phase 7 — `/pricing` page sync
+
+- Pricing tiers DB ke `plans` table se hydrate (no more hardcoded mismatch).
+- Monthly / Yearly toggle.
+- "Start 14-day trial" CTA → signed-in user direct checkout, signed-out → signup → checkout.
+
+## Phase 8 — Plan limits enforcement
+
+App ke andar limits enforce karenge:
+- Add inbox → check `inboxes.count < plan.max_inboxes`
+- Send email → daily/monthly usage meter check
+- Add leads → `leads.count < plan.max_leads`
+- AI personalization → AI credits debit, 0 hone pe block
+- Limit hit → upgrade prompt modal.
+
+## Phase 9 — Sandbox → Live switch
+
+Sirf 2 env vars badalne hain (`PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `VITE_PADDLE_ENV`, `VITE_PADDLE_CLIENT_TOKEN`). Code change nahi.
+
+## Secrets jo aapko provide karne honge
+
+Phase 3 ke time:
+- `PADDLE_API_KEY` (sandbox + later production)
+- `PADDLE_WEBHOOK_SECRET` (Paddle dashboard → Notifications → webhook endpoint create karne ke baad)
+- `VITE_PADDLE_CLIENT_TOKEN` (Paddle dashboard → Developer tools → Authentication → client-side token)
+- Har plan ke `price_id` (monthly + yearly) — total 6 IDs
+
+## Open questions before we start
+
+1. Pricing table upar ki numbers OK hain? (Starter $29, Growth $79, Scale $179)
+2. Agency-specific features (white-label, sub-accounts, workspaces) abhi Scale me include karne hain ya later?
+3. Refund policy ka tone — "no refunds, cancel anytime" ya "7-day money-back guarantee"?
