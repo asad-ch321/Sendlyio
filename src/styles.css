@@ -8,6 +8,7 @@
 
 @theme inline {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -68,9 +69,9 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.04 260);
 
-  --primary: oklch(0.58 0.21 280);
+  --primary: oklch(0.55 0.26 287);
   --primary-foreground: oklch(0.99 0 0);
-  --primary-glow: oklch(0.72 0.18 285);
+  --primary-glow: oklch(0.74 0.17 290);
 
   --secondary: oklch(0.96 0.01 260);
   --secondary-foreground: oklch(0.22 0.04 260);
@@ -107,24 +108,37 @@
   --sidebar-border: oklch(0.92 0.01 260 / 0.5);
   --sidebar-ring: oklch(0.58 0.21 280);
 
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
-  --shadow-glass: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 30px -10px oklch(0.58 0.21 280 / 0.18);
-  --shadow-glow: 0 10px 40px -10px oklch(0.58 0.21 280 / 0.4);
+  /* Brand supporting colors */
+  --cloud-white: #FAFAFB;
+  --soft-lavender: #EDE9FE;
+  --mint-reply: #34D399;
+  --warm-coral: #FB7185;
+  --electric-violet: #7C3AED;
+  --plasma-purple: #A78BFA;
+  --deep-indigo: #1E1B4B;
+  --midnight: #0F0B1F;
+
+  --gradient-primary: linear-gradient(135deg, #7C3AED 0%, #A78BFA 55%, #C4B5FD 100%);
+  --shadow-glass: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 30px -10px oklch(0.55 0.26 287 / 0.18);
+  --shadow-glow: 0 10px 40px -10px oklch(0.55 0.26 287 / 0.4);
 }
 
 .dark {
-  --background: oklch(0.16 0.02 265);
-  --foreground: oklch(0.97 0.01 260);
+  /* Midnight #0F0B1F */
+  --background: oklch(0.13 0.04 285);
+  --foreground: oklch(0.97 0.01 285);
 
-  --card: oklch(0.22 0.03 265 / 0.7);
-  --card-foreground: oklch(0.97 0.01 260);
+  /* Deep Indigo #1E1B4B surface, translucent for glass */
+  --card: oklch(0.22 0.08 285 / 0.7);
+  --card-foreground: oklch(0.97 0.01 285);
 
-  --popover: oklch(0.2 0.03 265);
-  --popover-foreground: oklch(0.97 0.01 260);
+  --popover: oklch(0.18 0.06 285);
+  --popover-foreground: oklch(0.97 0.01 285);
 
-  --primary: oklch(0.7 0.2 285);
-  --primary-foreground: oklch(0.16 0.02 265);
-  --primary-glow: oklch(0.78 0.18 290);
+  /* Plasma Purple #A78BFA in dark for accessible contrast */
+  --primary: oklch(0.74 0.17 290);
+  --primary-foreground: oklch(0.13 0.04 285);
+  --primary-glow: oklch(0.82 0.13 290);
 
   --secondary: oklch(0.26 0.03 265);
   --secondary-foreground: oklch(0.97 0.01 260);
@@ -173,6 +187,10 @@
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 }
 
