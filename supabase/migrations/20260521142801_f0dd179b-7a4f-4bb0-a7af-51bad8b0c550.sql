@@ -1,0 +1,3 @@
+UPDATE public.plans SET paddle_price_monthly_id='pri_01ks5eycf1p7jx93znn0wmdmm4', paddle_price_yearly_id='pri_01ks5eycmgdvrs9000rmnqpjgw' WHERE id='starter';
+UPDATE public.plans SET paddle_price_monthly_id='pri_01ks5eyczaz4a5kn8q19965zrg', paddle_price_yearly_id='pri_01ks5eyd484wrvvj9wa2wpxwd9' WHERE id='growth';
+UPDATE public.plans SET paddle_price_monthly_id='pri_01ks5eydev5ddx32j16z16ad7z', paddle_price_yearly_id='pri_01ks5eydkhe2kn2d0jfp4fk13q' WHERE id='scale';
