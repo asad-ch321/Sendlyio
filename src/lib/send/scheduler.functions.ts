@@ -95,6 +95,8 @@ export const launchCampaign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
+    await assertActiveCampaignAllowed(supabase, userId, data.campaignId);
+
     const { data: campaign, error: cErr } = await supabase
       .from("campaigns")
       .select("*")
