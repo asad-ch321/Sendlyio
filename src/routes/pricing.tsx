@@ -96,7 +96,7 @@ function PricingPage() {
           Simple, <span className="text-gradient">transparent pricing</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          14-day free trial on every paid plan. No credit card required to start. No per-inbox fees.
+          14-day free trial on every paid plan. No credit card required to start. Add extra inboxes any time.
         </p>
 
         <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border/50 bg-background/40 p-1">
