@@ -28,7 +28,6 @@ export const Route = createFileRoute("/_authenticated/campaigns/")({
 function CampaignsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modeOpen, setModeOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -60,11 +59,13 @@ function CampaignsPage() {
           <h1 className="text-3xl font-extrabold tracking-tight">Campaigns</h1>
           <p className="mt-1 text-muted-foreground">Design AI-powered outreach sequences.</p>
         </div>
-        <Button className="gradient-primary text-white" onClick={() => setModeOpen(true)}>
-          <Plus className="mr-2 size-4" />New campaign
+        <Button asChild className="gradient-primary text-white">
+          <Link to="/campaigns/new">
+            <Plus className="mr-2 size-4" />New campaign
+          </Link>
         </Button>
-        <CampaignModeDialog open={modeOpen} onOpenChange={setModeOpen} />
       </div>
+
 
       <div className="mt-8">
         {loading ? (
