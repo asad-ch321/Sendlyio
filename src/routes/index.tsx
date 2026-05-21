@@ -171,9 +171,9 @@ function Landing() {
         </div>
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { name: "Starter", price: "$0", desc: "Try Sendlyio risk-free", features: ["1 inbox", "100 leads / mo", "AI personalization"] },
-            { name: "Growth", price: "$49", desc: "For active outbound teams", features: ["Unlimited inboxes", "5,000 leads / mo", "Reply detection", "Analytics"], featured: true },
-            { name: "Scale", price: "$149", desc: "For agencies & RevOps", features: ["Unlimited everything", "Priority support", "API access", "Team seats"] },
+            { name: "Starter", price: "$25", desc: "For solo founders starting outreach", features: ["1 inbox", "1 active campaign", "500 leads / mo", "Full AI agent"] },
+            { name: "Growth", price: "$47", desc: "For active outbound teams", features: ["3 inboxes", "5 active campaigns", "1,000 leads / mo", "Reply triage + A/B testing"], featured: true },
+            { name: "Agency", price: "$129", desc: "For agencies & high-volume teams", features: ["10 inboxes", "Unlimited campaigns", "5,000 leads / mo", "Priority support + API"] },
           ].map((p) => (
             <div
               key={p.name}
