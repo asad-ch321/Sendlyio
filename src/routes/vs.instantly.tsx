@@ -26,7 +26,7 @@ function VsInstantly() {
         { title: "Smarter reply triage", desc: "AI categorizes every reply and drafts a response. Save hours every week." },
       ]}
       rows={[
-        { feature: "Unlimited inbox sending", sendlyio: true, competitor: true },
+        { feature: "Multi-inbox sending", sendlyio: "Up to 10", competitor: true },
         { feature: "AI sequence generation", sendlyio: true, competitor: "Limited" },
         { feature: "AI campaign agent", sendlyio: true, competitor: false },
         { feature: "Built-in warmup", sendlyio: true, competitor: true },
