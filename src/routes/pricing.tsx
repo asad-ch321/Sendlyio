@@ -25,7 +25,7 @@ export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
       { title: "Pricing — Sendlyio Cold Email Plans" },
-      { name: "description", content: "Simple, transparent pricing for cold email at scale. 14-day free trial on every plan. No per-inbox fees. From $29/mo." },
+      { name: "description", content: "Simple, transparent pricing for cold email at scale. 14-day free trial on every plan. No surprise fees. From $25/mo." },
       { property: "og:title", content: "Pricing — Sendlyio" },
       { property: "og:description", content: "Simple, transparent pricing. 14-day free trial. No per-inbox fees. Scale outreach without surprises." },
       { property: "og:url", content: "https://sendlyio.com/pricing" },
