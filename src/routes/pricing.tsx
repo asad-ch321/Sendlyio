@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/accordion";
 import { listPublicPlans, type PlanDTO } from "@/lib/paddle/subscription.functions";
 import { useCheckout, paddleConfigured } from "@/lib/paddle/client";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth } from "@/hooks/use-auth";
 
 const faqs = [
   { q: "Is there a free trial?", a: "Yes — every paid plan includes a 14-day free trial. No credit card required to start." },
