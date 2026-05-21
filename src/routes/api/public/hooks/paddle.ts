@@ -86,7 +86,7 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
           event_id: payload.event_id,
           source: "paddle",
           event_type: payload.event_type,
-          payload: payload as unknown as Record<string, unknown>,
+          payload: JSON.parse(JSON.stringify(payload)),
         });
         if (dupErr) {
           if (dupErr.code === "23505") {

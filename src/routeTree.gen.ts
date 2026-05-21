@@ -58,6 +58,7 @@ import { Route as ApiPublicRCodeRouteImport } from './routes/api/public/r.$code'
 import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
 import { Route as ApiPublicHooksWarmupDailyRouteImport } from './routes/api/public/hooks/warmup-daily'
 import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
+import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/hooks/paddle'
 import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
 import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
@@ -320,6 +321,11 @@ const ApiPublicHooksSendEmailsRoute =
     path: '/api/public/hooks/send-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPaddleRoute = ApiPublicHooksPaddleRouteImport.update({
+  id: '/api/public/hooks/paddle',
+  path: '/api/public/hooks/paddle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksMailboxHealthRoute =
   ApiPublicHooksMailboxHealthRouteImport.update({
     id: '/api/public/hooks/mailbox-health',
@@ -404,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
+  '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
@@ -458,6 +465,7 @@ export interface FileRoutesByTo {
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
+  '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
+  '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
@@ -574,6 +583,7 @@ export interface FileRouteTypes {
     | '/api/oauth/google/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
+    | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/api/oauth/google/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
+    | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/api/oauth/google/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
+    | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
@@ -721,6 +733,7 @@ export interface RootRouteChildren {
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
   ApiPublicHooksMailboxHealthRoute: typeof ApiPublicHooksMailboxHealthRoute
+  ApiPublicHooksPaddleRoute: typeof ApiPublicHooksPaddleRoute
   ApiPublicHooksSendEmailsRoute: typeof ApiPublicHooksSendEmailsRoute
   ApiPublicHooksWarmupDailyRoute: typeof ApiPublicHooksWarmupDailyRoute
   ApiPublicHooksWarmupTickRoute: typeof ApiPublicHooksWarmupTickRoute
@@ -1074,6 +1087,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSendEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/paddle': {
+      id: '/api/public/hooks/paddle'
+      path: '/api/public/hooks/paddle'
+      fullPath: '/api/public/hooks/paddle'
+      preLoaderRoute: typeof ApiPublicHooksPaddleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/mailbox-health': {
       id: '/api/public/hooks/mailbox-health'
       path: '/api/public/hooks/mailbox-health'
@@ -1240,6 +1260,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
   ApiPublicHooksMailboxHealthRoute: ApiPublicHooksMailboxHealthRoute,
+  ApiPublicHooksPaddleRoute: ApiPublicHooksPaddleRoute,
   ApiPublicHooksSendEmailsRoute: ApiPublicHooksSendEmailsRoute,
   ApiPublicHooksWarmupDailyRoute: ApiPublicHooksWarmupDailyRoute,
   ApiPublicHooksWarmupTickRoute: ApiPublicHooksWarmupTickRoute,
