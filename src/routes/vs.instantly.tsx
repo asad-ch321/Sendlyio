@@ -37,9 +37,9 @@ function VsInstantly() {
         { feature: "Public API", sendlyio: true, competitor: "Higher tier" },
       ]}
       pricing={[
-        { plan: "Starter / Free", sendlyio: "$0", competitor: "No free plan" },
-        { plan: "Growth", sendlyio: "$49/mo", competitor: "$97/mo" },
-        { plan: "Scale", sendlyio: "$149/mo", competitor: "$358/mo" },
+        { plan: "Trial / Free", sendlyio: "$0", competitor: "No free plan" },
+        { plan: "Growth", sendlyio: "$47/mo", competitor: "$97/mo" },
+        { plan: "Agency", sendlyio: "$129/mo", competitor: "$358/mo" },
       ]}
     />
   );
