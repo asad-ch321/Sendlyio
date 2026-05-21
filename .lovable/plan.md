@@ -1,27 +1,68 @@
-# Privacy Policy Update Plan
+# Brand Guidelines vs Current Website — Audit
 
-File: `src/routes/privacy.tsx`
+Brand guidelines PDF aur current website ka comparison. Pehle audit, phir agar aap chahein to align kar denge.
 
-## Changes
+## Quick verdict
 
-1. **Contact email**: `hi@sendlyio.com` → `Support@sendlyio.com` (donon jagah: GDPR rights section aur Contact section).
-2. **Company address add karen** Contact section me: Suite 201, Al Madni Tower, PECHS Block 6, Karachi, Pakistan.
-3. **Data retention** section update: account delete request ke baad data **6 mahine** tak retain hoga (legal/accounting), uske baad permanent delete.
-4. **Subprocessors** section minimal: sirf "trusted third-party service providers" mention, koi specific names nahi.
-5. **Marketing emails** — How we use information list me change: marketing/product update emails sirf **opt-in** par bhejenge (signup pe checkbox).
-6. **Cookies & Analytics** ka naya section add: essential cookies (session/login) + analytics cookies (usage tracking) use karte hain. No ad/marketing cookies.
-7. **Children's Privacy** naya section: service 18 saal se kam users ke liye nahi, knowingly under-18 data collect nahi karte.
-8. **Last updated** date: May 21, 2026.
+Mostly aligned hai — purple palette + glass + Inter body sahi direction me hai. Lekin **4 important mismatches** hain jo brand book se hat ke hain.
 
-## Sections final order
+## Mismatches (fix karne layak)
 
-1. Information we collect
-2. How we use information (with opt-in marketing note)
-3. Email content & inbox data
-4. Cookies & analytics (NEW)
-5. Data sharing (minimal subprocessors)
-6. Data retention (6 mahine)
-7. Your rights (GDPR / CCPA) — Support@sendlyio.com
-8. Children's privacy (NEW, 18+)
-9. Security
-10. Contact (Support@sendlyio.com + Karachi address)
+### 1. Display font — Space Grotesk MISSING
+- Brand: Display = **Space Grotesk Bold** (headlines, hero, H1/H2).
+- Current: sirf **Inter** load hoti hai (`__root.tsx` line 76). Saare headings Inter Extrabold use kar rahe hain.
+- Impact: Hero "Email, reimagined" jaisi headings brand voice me nahi.
+
+### 2. Default theme — light mode
+- Brand: dark-first identity. Background = **Midnight #0F0B1F**, surface = **Deep Indigo #1E1B4B**. PDF saari mockups dark dikhati hai.
+- Current: light mode default hai (system preference par). `:root` me near-white background.
+- Impact: Naye visitors ko brand "calm dark intelligent" feel nahi milti.
+
+### 3. Primary purple — slight hue/chroma shift
+- Brand: Electric Violet **#7C3AED** (≈ oklch 0.55 0.26 285).
+- Current: `--primary: oklch(0.58 0.21 280)` — thoda light, kam chroma, thoda neela.
+- Impact: chhota hai but exact brand match ke liye tune karna chahiye.
+
+### 4. Supporting colors missing as tokens
+Brand defines but `styles.css` me nahi hain:
+- **Mint Reply #34D399** (success states ke liye — abhi success token alag green hai)
+- **Warm Coral #FB7185** (alerts/highlights)
+- **Soft Lavender #EDE9FE** (subtle surfaces)
+- **Cloud White #FAFAFB**
+
+## Already aligned (good)
+
+- Glassmorphism (`.glass`, `.glass-strong`, blur 16/24px) ✓
+- Purple bloom ambient background (`.ambient-bg` with floating purple blobs) ✓
+- Signature gradient `linear-gradient(135deg, primary → primary-glow)` ✓ (brand wants 7C3AED → A78BFA → C4B5FD, current 2-stop — minor)
+- Inter body font ✓
+- JetBrains Mono for caption/mono ✓
+- Rounded radius (`--radius: 0.875rem`) consistent with soft modern feel ✓
+- Logo (sendlyio-logo.png) Pulse Wave envelope mark — matches brand ✓
+
+## Voice & tone — UX copy
+
+Brand says: short, confident, "you" not "the user", no exclamation marks, no jargon ("LLM", "prompt").
+Audit: marketing copy is mostly aligned; haven't deep-scanned every CTA. Agar chahein to ek pass kar denge.
+
+## Proposed fixes (if you say go)
+
+```text
+File                                  Change
+────────────────────────────────────  ───────────────────────────────────────────
+src/routes/__root.tsx                 Add Space Grotesk to Google Fonts <link>
+src/styles.css                        --font-display: "Space Grotesk"
+                                      --background (root) → dark Midnight
+                                      OR force dark as default theme
+                                      --primary tune to exact #7C3AED
+                                      Add tokens: --mint-reply, --warm-coral,
+                                      --soft-lavender, --cloud-white
+                                      Update --gradient-primary to 3-stop
+Headings (Hero, section titles)       className: font-display
+```
+
+## Recommendation
+
+Sirf cosmetic + token-level changes hain, koi layout rework nahi. Safe aur fast.
+
+Agar approve karein to ek hi turn me sab apply ho jayega.
