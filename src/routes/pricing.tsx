@@ -15,7 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 const faqs = [
   { q: "Is there a free trial?", a: "Yes — every paid plan includes a 14-day free trial. No credit card required to start." },
   { q: "Are there per-inbox fees?", a: "No. Connect as many inboxes as your plan allows — no surprise charges per address." },
-  { q: "Do you provide email warmup?", a: "Yes. Built-in warmup is included on Starter, Growth, and Scale. It runs automatically and keeps your reputation high." },
+  { q: "Do you provide email warmup?", a: "Yes. Built-in warmup is included on Starter, Growth, and Agency. It runs automatically and keeps your reputation high." },
   { q: "Can I cancel anytime?", a: "Yes. No contracts. Cancel from your dashboard in one click. See our refund policy for the 7-day money-back window." },
   { q: "Who processes the payments?", a: "Payments are processed by Paddle, our merchant of record. Paddle handles VAT, sales tax, and compliance automatically." },
 ];
