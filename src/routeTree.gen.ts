@@ -14,6 +14,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PartnersRouteImport } from './routes/partners'
@@ -24,6 +25,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as BlogRouteImport } from './routes/blog'
+import { Route as AntiSpamPolicyRouteImport } from './routes/anti-spam-policy'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VsSmartleadRouteImport } from './routes/vs.smartlead'
@@ -56,6 +58,7 @@ import { Route as ApiPublicRCodeRouteImport } from './routes/api/public/r.$code'
 import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
 import { Route as ApiPublicHooksWarmupDailyRouteImport } from './routes/api/public/hooks/warmup-daily'
 import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
+import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/hooks/paddle'
 import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
 import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
@@ -86,6 +89,11 @@ const SignupRoute = SignupRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -136,6 +144,11 @@ const ContactRoute = ContactRouteImport.update({
 const BlogRoute = BlogRouteImport.update({
   id: '/blog',
   path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AntiSpamPolicyRoute = AntiSpamPolicyRouteImport.update({
+  id: '/anti-spam-policy',
+  path: '/anti-spam-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -308,6 +321,11 @@ const ApiPublicHooksSendEmailsRoute =
     path: '/api/public/hooks/send-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPaddleRoute = ApiPublicHooksPaddleRouteImport.update({
+  id: '/api/public/hooks/paddle',
+  path: '/api/public/hooks/paddle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksMailboxHealthRoute =
   ApiPublicHooksMailboxHealthRouteImport.update({
     id: '/api/public/hooks/mailbox-health',
@@ -346,6 +364,7 @@ const AuthenticatedAdminBlogIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/anti-spam-policy': typeof AntiSpamPolicyRoute
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
@@ -356,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/partners': typeof PartnersRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -390,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
+  '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
@@ -400,6 +421,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/anti-spam-policy': typeof AntiSpamPolicyRoute
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
@@ -410,6 +432,7 @@ export interface FileRoutesByTo {
   '/partners': typeof PartnersRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -442,6 +465,7 @@ export interface FileRoutesByTo {
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
+  '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
@@ -454,6 +478,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/anti-spam-policy': typeof AntiSpamPolicyRoute
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/features': typeof FeaturesRoute
@@ -464,6 +489,7 @@ export interface FileRoutesById {
   '/partners': typeof PartnersRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -498,6 +524,7 @@ export interface FileRoutesById {
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
+  '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
   '/api/public/hooks/warmup-daily': typeof ApiPublicHooksWarmupDailyRoute
   '/api/public/hooks/warmup-tick': typeof ApiPublicHooksWarmupTickRoute
@@ -510,6 +537,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/anti-spam-policy'
     | '/blog'
     | '/contact'
     | '/features'
@@ -520,6 +548,7 @@ export interface FileRouteTypes {
     | '/partners'
     | '/pricing'
     | '/privacy'
+    | '/refund-policy'
     | '/reset-password'
     | '/signup'
     | '/sitemap.xml'
@@ -554,6 +583,7 @@ export interface FileRouteTypes {
     | '/api/oauth/google/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
+    | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
@@ -564,6 +594,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/anti-spam-policy'
     | '/blog'
     | '/contact'
     | '/features'
@@ -574,6 +605,7 @@ export interface FileRouteTypes {
     | '/partners'
     | '/pricing'
     | '/privacy'
+    | '/refund-policy'
     | '/reset-password'
     | '/signup'
     | '/sitemap.xml'
@@ -606,6 +638,7 @@ export interface FileRouteTypes {
     | '/api/oauth/google/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
+    | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
@@ -617,6 +650,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/anti-spam-policy'
     | '/blog'
     | '/contact'
     | '/features'
@@ -627,6 +661,7 @@ export interface FileRouteTypes {
     | '/partners'
     | '/pricing'
     | '/privacy'
+    | '/refund-policy'
     | '/reset-password'
     | '/signup'
     | '/sitemap.xml'
@@ -661,6 +696,7 @@ export interface FileRouteTypes {
     | '/api/oauth/google/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
+    | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
     | '/api/public/hooks/warmup-daily'
     | '/api/public/hooks/warmup-tick'
@@ -673,6 +709,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AntiSpamPolicyRoute: typeof AntiSpamPolicyRoute
   BlogRoute: typeof BlogRouteWithChildren
   ContactRoute: typeof ContactRoute
   FeaturesRoute: typeof FeaturesRoute
@@ -683,6 +720,7 @@ export interface RootRouteChildren {
   PartnersRoute: typeof PartnersRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
+  RefundPolicyRoute: typeof RefundPolicyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -695,6 +733,7 @@ export interface RootRouteChildren {
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
   ApiPublicHooksMailboxHealthRoute: typeof ApiPublicHooksMailboxHealthRoute
+  ApiPublicHooksPaddleRoute: typeof ApiPublicHooksPaddleRoute
   ApiPublicHooksSendEmailsRoute: typeof ApiPublicHooksSendEmailsRoute
   ApiPublicHooksWarmupDailyRoute: typeof ApiPublicHooksWarmupDailyRoute
   ApiPublicHooksWarmupTickRoute: typeof ApiPublicHooksWarmupTickRoute
@@ -738,6 +777,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -808,6 +854,13 @@ declare module '@tanstack/react-router' {
       path: '/blog'
       fullPath: '/blog'
       preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/anti-spam-policy': {
+      id: '/anti-spam-policy'
+      path: '/anti-spam-policy'
+      fullPath: '/anti-spam-policy'
+      preLoaderRoute: typeof AntiSpamPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -1034,6 +1087,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSendEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/paddle': {
+      id: '/api/public/hooks/paddle'
+      path: '/api/public/hooks/paddle'
+      fullPath: '/api/public/hooks/paddle'
+      preLoaderRoute: typeof ApiPublicHooksPaddleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/mailbox-health': {
       id: '/api/public/hooks/mailbox-health'
       path: '/api/public/hooks/mailbox-health'
@@ -1176,6 +1236,7 @@ const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AntiSpamPolicyRoute: AntiSpamPolicyRoute,
   BlogRoute: BlogRouteWithChildren,
   ContactRoute: ContactRoute,
   FeaturesRoute: FeaturesRoute,
@@ -1186,6 +1247,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartnersRoute: PartnersRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
+  RefundPolicyRoute: RefundPolicyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -1198,6 +1260,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
   ApiPublicHooksMailboxHealthRoute: ApiPublicHooksMailboxHealthRoute,
+  ApiPublicHooksPaddleRoute: ApiPublicHooksPaddleRoute,
   ApiPublicHooksSendEmailsRoute: ApiPublicHooksSendEmailsRoute,
   ApiPublicHooksWarmupDailyRoute: ApiPublicHooksWarmupDailyRoute,
   ApiPublicHooksWarmupTickRoute: ApiPublicHooksWarmupTickRoute,

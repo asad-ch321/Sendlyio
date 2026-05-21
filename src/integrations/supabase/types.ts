@@ -876,37 +876,49 @@ export type Database = {
         Row: {
           ai_credits: number
           annual_price_cents: number
+          description: string | null
           features: Json | null
           id: string
+          is_public: boolean
           max_emails_per_month: number
           max_inboxes: number
           max_leads: number
           monthly_price_cents: number
           name: string
+          paddle_price_monthly_id: string | null
+          paddle_price_yearly_id: string | null
           sort_order: number | null
         }
         Insert: {
           ai_credits?: number
           annual_price_cents?: number
+          description?: string | null
           features?: Json | null
           id: string
+          is_public?: boolean
           max_emails_per_month?: number
           max_inboxes?: number
           max_leads?: number
           monthly_price_cents?: number
           name: string
+          paddle_price_monthly_id?: string | null
+          paddle_price_yearly_id?: string | null
           sort_order?: number | null
         }
         Update: {
           ai_credits?: number
           annual_price_cents?: number
+          description?: string | null
           features?: Json | null
           id?: string
+          is_public?: boolean
           max_emails_per_month?: number
           max_inboxes?: number
           max_leads?: number
           monthly_price_cents?: number
           name?: string
+          paddle_price_monthly_id?: string | null
+          paddle_price_yearly_id?: string | null
           sort_order?: number | null
         }
         Relationships: []
@@ -1635,6 +1647,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      webhook_events: {
+        Row: {
+          created_at: string
+          event_id: string
+          event_type: string
+          payload: Json
+          processed_at: string
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          event_type: string
+          payload: Json
+          processed_at?: string
+          source: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          event_type?: string
+          payload?: Json
+          processed_at?: string
+          source?: string
+        }
+        Relationships: []
       }
     }
     Views: {
