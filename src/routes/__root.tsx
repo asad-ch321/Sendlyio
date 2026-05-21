@@ -54,6 +54,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: "dNeeanXMiWQiKq3b1V16izRI-2nsHbp0JgPQ6ZBPxDo" },
       { title: "Sendlyio — AI Cold Email Outreach" },
       { name: "description", content: "Sendlyio is the AI-powered cold outreach platform that grows your pipeline. Connect inboxes, write with AI, and scale safely." },
       { property: "og:title", content: "Sendlyio — AI Cold Email Outreach" },
