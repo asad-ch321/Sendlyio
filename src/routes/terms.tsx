@@ -19,13 +19,19 @@ function TermsPage() {
     <PublicLayout>
       <article className="mx-auto max-w-3xl px-6 py-20 md:py-28">
         <h1 className="text-4xl font-extrabold tracking-tight md:text-5xl">Terms of Service</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: May 20, 2026</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: May 21, 2026</p>
 
         <div className="prose prose-invert mt-10 max-w-none space-y-6 text-muted-foreground [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground [&_a]:text-primary [&_a]:underline">
-          <p>By accessing or using Sendlyio you agree to these Terms. If you do not agree, do not use the service.</p>
+          <p>By accessing or using Sendlyio ("Sendlyio", "we", "us", "our") you agree to these Terms. If you do not agree, do not use the service. Sendlyio is operated from Suite 201, Al Madni Tower, PECHS Block 6, Karachi, Pakistan.</p>
 
           <h2>The service</h2>
           <p>Sendlyio is a cold email outreach platform. You connect your own mail inboxes; Sendlyio sends, tracks, and analyzes campaigns on your behalf.</p>
+
+          <h2>Eligibility</h2>
+          <p>You must be at least 18 years old to create an account or use Sendlyio. By using the service you represent that you meet this age requirement.</p>
+
+          <h2>Free trial</h2>
+          <p>New accounts may start with a 14-day free trial. No credit card is required to begin the trial. At the end of the trial you may choose a paid plan to continue using paid features.</p>
 
           <h2>Acceptable use</h2>
           <ul className="list-disc space-y-1 pl-5">
@@ -39,8 +45,8 @@ function TermsPage() {
           <h2>Account & security</h2>
           <p>You are responsible for activity under your account. Keep your credentials safe. Notify us immediately if you suspect unauthorized access.</p>
 
-          <h2>Billing</h2>
-          <p>Paid plans are billed monthly or annually in advance. Fees are non-refundable except as required by law. You may cancel anytime; cancellation stops the next billing cycle.</p>
+          <h2>Billing & refunds</h2>
+          <p>Paid plans are billed monthly or annually in advance. We offer a <strong>7-day money-back guarantee</strong>: if you are not satisfied, request a refund within 7 days of your first paid charge and we will refund that charge in full. After the 7-day window, fees are non-refundable except as required by law. You may cancel anytime; cancellation stops the next billing cycle.</p>
 
           <h2>Suspension & termination</h2>
           <p>We may suspend or terminate accounts that violate these Terms, generate excessive bounces or spam complaints, or harm other users or the service.</p>
@@ -51,11 +57,14 @@ function TermsPage() {
           <h2>Limitation of liability</h2>
           <p>To the maximum extent permitted by law, our aggregate liability for any claim is limited to the amount you paid us in the 12 months before the claim arose.</p>
 
+          <h2>Governing law</h2>
+          <p>These Terms are governed by the laws of the Islamic Republic of Pakistan. Any dispute will be subject to the exclusive jurisdiction of the courts of Karachi, Pakistan.</p>
+
           <h2>Changes</h2>
           <p>We may update these Terms. Material changes will be announced via email or in-app notice.</p>
 
           <h2>Contact</h2>
-          <p>Questions? Email <a href="mailto:hi@sendlyio.com">hi@sendlyio.com</a>.</p>
+          <p>Questions? Email <a href="mailto:Support@sendlyio.com">Support@sendlyio.com</a>.<br />Sendlyio, Suite 201, Al Madni Tower, PECHS Block 6, Karachi, Pakistan.</p>
         </div>
       </article>
     </PublicLayout>
