@@ -22,7 +22,7 @@ function VsInstantly() {
       intro="Instantly pioneered unlimited inbox sending. Sendlyio takes it further with a true AI campaign agent, smarter reply triage, and pricing that doesn't punish you for scaling."
       reasons={[
         { title: "True AI agent", desc: "Tell Sendlyio your offer; it writes sequences, builds the list, and launches. Instantly's AI is mostly subject-line tweaks." },
-        { title: "No per-inbox fees", desc: "Connect unlimited inboxes on Growth. Instantly's higher tiers cap inboxes or charge per seat." },
+        { title: "Unlimited campaigns on Agency", desc: "Run as many simultaneous campaigns as you want on the Agency plan. Instantly's higher tiers cap campaigns or charge per seat." },
         { title: "Smarter reply triage", desc: "AI categorizes every reply and drafts a response. Save hours every week." },
       ]}
       rows={[
