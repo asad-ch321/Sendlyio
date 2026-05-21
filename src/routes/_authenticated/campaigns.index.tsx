@@ -10,7 +10,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { CampaignModeDialog } from "@/components/campaign-mode-dialog";
+
 
 type Campaign = {
   id: string;
