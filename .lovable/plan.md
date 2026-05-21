@@ -1,39 +1,44 @@
-# Option 3 pricing finalize karna
+# Naya pricing structure implement karna
 
-Hybrid AI cost optimization (Gemini Pro first email, Flash follow-ups) ke saath naye pricing tiers set karne hain. Leads aur active campaign limits previous decision ke mutabiq.
+## Final plans
 
-## Naya plan structure
-
-| Plan | Price/mo | Leads/mo | Active campaigns | Inboxes | Emails/mo |
+| Plan | Price/mo | Inbox | Active campaigns | Leads/mo | Emails/mo |
 |---|---|---|---|---|---|
-| Starter | $29 | 500 | 1 | 2 | 2,500 |
-| Pro | $49 | 1,000 | 5 | 10 | 5,000 |
-| Business | $199 | 2,500 | 20 | Unlimited | 12,500 |
+| Starter | $25 | 1 | 1 | 500 | 2,500 |
+| Growth | $47 | 3 | 5 | 1,000 | 5,000 |
+| Agency | $129 | 10 | Unlimited | 5,000 | 25,000 |
 
-Annual: ~20% discount (Starter $279, Pro $470, Business $1,910).
+Annual: ~20% discount (Starter $240, Growth $451, Agency $1,238).
 
-Trial plan jaisa hai waisa hi rahega (free, 50 leads).
+Extra inbox add-on: $20/mo (inbox-only, no extra leads).
 
-## Kya kya update hoga
+Trial plan (free, 50 leads) jaisa hai waisa hi rahega.
 
-1. **Database `plans` table** — `growth` aur `scale` rows ko `pro` aur `business` se replace karna. `starter` ke leads/emails update. Naya column `active_campaigns_limit` add karna takay enforcement ho sake.
+## Changes scope
 
-2. **Active campaigns enforcement** — campaign create karte waqt server function mein check lagana ke user apni plan ki active campaign limit cross to nahi kar raha.
+1. **Database `plans` table update**
+   - `growth` aur `scale` rows replace karke naye `starter`/`growth`/`agency` set karna
+   - Naya column `active_campaigns_limit integer` add karna (NULL = unlimited)
+   - Features JSON aur description update
 
-3. **Hardcoded pricing references** — in pages ko naye numbers se update karna:
-   - `src/routes/index.tsx` (landing page pricing cards)
-   - `src/routes/vs.smartlead.tsx`, `vs.lemlist.tsx`, `vs.instantly.tsx` (comparison tables)
-   - `src/routes/pricing.tsx` (FAQ text mein "Growth/Scale" ko "Pro/Business" karna)
-   - `src/routes/features.tsx` (agar pricing mention hai)
+2. **Active campaigns enforcement**
+   - Campaign create/activate server function me check: user ke active campaigns count vs plan limit
+   - Limit cross ho to error throw karna
 
-4. **Paddle price IDs** — purane Paddle prices invalid ho jayenge. Aapko Paddle dashboard pe naye products/prices banane padenge, phir hum `paddle_price_monthly_id` aur `paddle_price_yearly_id` DB mein update kar denge. (Yeh aakhri step — abhi placeholder rakhenge.)
+3. **Frontend hardcoded references update**
+   - `src/routes/index.tsx` — landing page pricing cards
+   - `src/routes/pricing.tsx` — FAQ text ("Growth/Scale" → "Growth/Agency")
+   - `src/routes/vs.smartlead.tsx`, `vs.lemlist.tsx`, `vs.instantly.tsx` — comparison tables
+   - `src/routes/features.tsx` — agar pricing mention hai
 
-## Technical details
+4. **Paddle price IDs**
+   - Purane Paddle prices invalid honge. Aapko Paddle dashboard pe naye products banane padenge
+   - Filhaal placeholder rakhenge, jab Paddle me ban jaye to DB update kar denge
 
-- `plans` table migration: rename/replace rows, add `active_campaigns_limit integer not null default 1`.
-- Campaign create server fn (`src/lib/campaigns.functions.ts` ya jahan bhi create hota hai) mein query: `SELECT count(*) FROM campaigns WHERE user_id = $1 AND status = 'active'` aur plan limit ke against compare.
-- AI cost optimization (Gemini Pro for first email) `src/lib/ai-email.functions.ts` / `generate.functions.ts` mein already discuss ho chuka — wo separate task hai, is plan mein scope nahi.
+## Out of scope (alag task)
+
+- AI cost optimization (GPT-5-mini for first email, Gemini Flash for follow-ups) — pricing assumption iss pe based hai, lekin actual code change separate plan me karenge
 
 ## Confirm karein
 
-Kya yeh structure theek hai? Active campaigns enforcement ab lagaun ya sirf pricing/DB update karun?
+Yeh implement karoon?
