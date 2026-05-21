@@ -1,68 +1,57 @@
-# Brand Guidelines vs Current Website — Audit
+# Sendlyio Payments Setup (Paddle)
 
-Brand guidelines PDF aur current website ka comparison. Pehle audit, phir agar aap chahein to align kar denge.
+Aap apna purana approved Paddle account use karenge, aur Sendlyio me proper subscription billing (monthly + yearly) enable karenge.
 
-## Quick verdict
+## Phase 1 — Paddle enable + account linking
 
-Mostly aligned hai — purple palette + glass + Inter body sahi direction me hai. Lekin **4 important mismatches** hain jo brand book se hat ke hain.
+- Lovable ka built-in Paddle payments enable karenge (`enable_paddle_payments`).
+- Sign-up form me **wahi email** dalna jo aapne purane Lovable project ke approved Paddle account me use ki thi — taake same Paddle account is project se link ho jaye (alag account banane ki zaroorat nahi).
+- Pehle test (sandbox) environment milega — pricing aur checkout safely test ho jayega bina real money.
+- Live mode purane account ki approval ke base par seamlessly kaam karega.
 
-## Mismatches (fix karne layak)
+## Phase 2 — Pricing finalize
 
-### 1. Display font — Space Grotesk MISSING
-- Brand: Display = **Space Grotesk Bold** (headlines, hero, H1/H2).
-- Current: sirf **Inter** load hoti hai (`__root.tsx` line 76). Saare headings Inter Extrabold use kar rahe hain.
-- Impact: Hero "Email, reimagined" jaisi headings brand voice me nahi.
+Abhi mismatch hai: database me `Starter $79 / Pro $149` hain, lekin public `/pricing` page par `Free / Growth $49 / Scale $149` dikha hai. Ek source of truth banayenge.
 
-### 2. Default theme — light mode
-- Brand: dark-first identity. Background = **Midnight #0F0B1F**, surface = **Deep Indigo #1E1B4B**. PDF saari mockups dark dikhati hai.
-- Current: light mode default hai (system preference par). `:root` me near-white background.
-- Impact: Naye visitors ko brand "calm dark intelligent" feel nahi milti.
+Proposed plans (monthly / yearly — yearly ~20% off):
 
-### 3. Primary purple — slight hue/chroma shift
-- Brand: Electric Violet **#7C3AED** (≈ oklch 0.55 0.26 285).
-- Current: `--primary: oklch(0.58 0.21 280)` — thoda light, kam chroma, thoda neela.
-- Impact: chhota hai but exact brand match ke liye tune karna chahiye.
+| Plan    | Monthly | Yearly  | Inboxes | Leads   | Emails/mo | AI credits |
+| ------- | ------- | ------- | ------- | ------- | --------- | ---------- |
+| Trial   | Free    | —       | 1       | 50      | 100       | 50         |
+| Starter | $39     | $374    | 2       | 2,000   | 5,000     | 1,500      |
+| Growth  | $99     | $950    | 10      | 10,000  | 30,000    | 5,000      |
+| Scale   | $249    | $2,390  | Unlimited | 50,000 | 150,000  | 15,000     |
 
-### 4. Supporting colors missing as tokens
-Brand defines but `styles.css` me nahi hain:
-- **Mint Reply #34D399** (success states ke liye — abhi success token alag green hai)
-- **Warm Coral #FB7185** (alerts/highlights)
-- **Soft Lavender #EDE9FE** (subtle surfaces)
-- **Cloud White #FAFAFB**
+Numbers placeholder hain — confirm/adjust kar lena. `plans` table aur `/pricing` page dono is se sync honge.
 
-## Already aligned (good)
+## Phase 3 — Products in Paddle
 
-- Glassmorphism (`.glass`, `.glass-strong`, blur 16/24px) ✓
-- Purple bloom ambient background (`.ambient-bg` with floating purple blobs) ✓
-- Signature gradient `linear-gradient(135deg, primary → primary-glow)` ✓ (brand wants 7C3AED → A78BFA → C4B5FD, current 2-stop — minor)
-- Inter body font ✓
-- JetBrains Mono for caption/mono ✓
-- Rounded radius (`--radius: 0.875rem`) consistent with soft modern feel ✓
-- Logo (sendlyio-logo.png) Pulse Wave envelope mark — matches brand ✓
+Har plan ke liye Paddle me **2 prices** banayenge (monthly + yearly) using `batch_create_product`. Price IDs database me `subscriptions.paddle_price_id` / nayi `plans.paddle_*` columns me store honge.
 
-## Voice & tone — UX copy
+## Phase 4 — Checkout flow
 
-Brand says: short, confident, "you" not "the user", no exclamation marks, no jargon ("LLM", "prompt").
-Audit: marketing copy is mostly aligned; haven't deep-scanned every CTA. Agar chahein to ek pass kar denge.
+- `/billing` page rebuild: current plan, usage bar, upgrade/downgrade buttons.
+- `/pricing` page CTAs ko Paddle checkout overlay se connect karenge (logged-in user ka email pre-fill).
+- 14-day free trial sab paid plans par (already pricing page promise hai).
+- Yearly/monthly toggle.
 
-## Proposed fixes (if you say go)
+## Phase 5 — Webhooks + entitlements
 
-```text
-File                                  Change
-────────────────────────────────────  ───────────────────────────────────────────
-src/routes/__root.tsx                 Add Space Grotesk to Google Fonts <link>
-src/styles.css                        --font-display: "Space Grotesk"
-                                      --background (root) → dark Midnight
-                                      OR force dark as default theme
-                                      --primary tune to exact #7C3AED
-                                      Add tokens: --mint-reply, --warm-coral,
-                                      --soft-lavender, --cloud-white
-                                      Update --gradient-primary to 3-stop
-Headings (Hero, section titles)       className: font-display
-```
+- `/api/public/webhooks/paddle` server route — signature verify, phir `subscriptions` table update (status, plan_id, current_period_end, cancel_at).
+- Subscription events: `subscription.created`, `subscription.updated`, `subscription.canceled`, `transaction.completed`.
+- App ke andar plan limits enforce karenge (max_inboxes, max_emails_per_month, max_leads, ai_credits) — current code me `usage_meters` already hai, bas plan limits ke against check add karenge.
 
-## Recommendation
+## Phase 6 — Customer portal
 
-Sirf cosmetic + token-level changes hain, koi layout rework nahi. Safe aur fast.
+Paddle ka hosted customer portal use karenge billing/cancellation/invoices ke liye — `/billing` page se link.
 
-Agar approve karein to ek hi turn me sab apply ho jayega.
+## Technical notes
+
+- Paddle subscriptions table already exist hai (`paddle_customer_id`, `paddle_subscription_id`, `paddle_price_id`, `billing_cycle`, `trial_ends_at`, `current_period_end`).
+- Webhook server route TanStack server route hoga (`src/routes/api/public/webhooks/paddle.ts`), service-role Supabase client se DB writes.
+- Paddle webhook secret runtime secret me store hoga.
+- AI credits + usage meters reset monthly on `current_period_end` rollover.
+
+## Open question before we start
+
+Pricing tiers/limits/prices upar wali table ke hisaab se chalein, ya aap apne numbers dena chahte ho?
