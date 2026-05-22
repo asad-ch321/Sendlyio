@@ -14,11 +14,11 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Sendlyio is the AI-native cold outreach platform. Connect unlimited inboxes, generate hyper-personalized sequences, and book meetings on autopilot." },
       { property: "og:title", content: "Sendlyio — AI cold email that actually replies" },
       { property: "og:description", content: "Connect unlimited inboxes, generate AI-personalized sequences, and book meetings on autopilot — without burning your domains." },
-      { property: "og:url", content: "https://sendly-ai-spark.lovable.app/" },
+      { property: "og:url", content: "https://sendlyio.com/" },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Sendlyio" },
     ],
-    links: [{ rel: "canonical", href: "https://sendly-ai-spark.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://sendlyio.com/" }],
     scripts: [
       {
         type: "application/ld+json",
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/")({
           "@context": "https://schema.org",
           "@type": "Organization",
           name: "Sendlyio",
-          url: "https://sendly-ai-spark.lovable.app/",
+          url: "https://sendlyio.com/",
           description: "AI-native cold outreach platform for sending hyper-personalized email campaigns at scale.",
         }),
       },

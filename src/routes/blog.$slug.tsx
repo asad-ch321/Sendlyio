@@ -17,7 +17,8 @@ export const Route = createFileRoute("/blog/$slug")({
     const post = loaderData?.post;
     const title = post?.title ?? params.slug.replace(/-/g, " ");
     const description =
-      post?.excerpt ?? "Read the latest from the Sendlyio blog.";
+      post?.excerpt ?? "Read the latest insights, guides, and updates on AI cold email outreach, deliverability, and lead generation from the Sendlyio blog.";
+
     const url = `https://sendlyio.com/blog/${params.slug}`;
     return {
       meta: [

@@ -6,7 +6,7 @@ export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service — Sendlyio" },
-      { name: "description", content: "The terms governing your use of Sendlyio." },
+      { name: "description", content: "Read the Terms of Service governing your use of Sendlyio's AI cold email platform, including acceptable use, billing, account responsibilities, and limitations of liability." },
       { property: "og:title", content: "Terms of Service — Sendlyio" },
       { property: "og:description", content: "Terms governing the use of Sendlyio's cold email platform." },
     ],
