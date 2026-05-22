@@ -1,59 +1,54 @@
-# Plan: Naye Logo Variants + Light Theme Rollback
+# Plan: Sendlyio English Overview PDF
 
-## Part 1 — 4 Logo Variants generate karna
+User already has the Roman Urdu version (`Sendlyio_Overview.pdf`). Now create a fully English version with the same comprehensive structure.
 
-Designer's choice color treatments — har variant alag personality:
+## Deliverable
+`/mnt/documents/Sendlyio_Overview_EN.pdf` — 6-page professional PDF in English.
 
-| # | Direction | Style | Color treatment |
-|---|-----------|-------|-----------------|
-| **V1** | Modern minimal wordmark | Geometric sans, custom 'd' aur 'y' ligature, no icon | Solid Deep Indigo `#1E1B4B` — corporate-clean |
-| **V2** | Modern minimal wordmark | Rounded humanist sans, dot-over-i as plasma orb | Violet gradient `#7C3AED → #A78BFA` |
-| **V3** | Paper plane mark | Origami plane, sharp geometric, lockup right of mark | Black wordmark + violet accent plane |
-| **V4** | Paper plane mark | Plane forming an 'S' curve trail, glass/duotone mark | Indigo→Plasma gradient (mark) + indigo wordmark |
+## Content structure (English)
 
-Har variant ke 4 deliverables:
-- `vN-lockup-light.png` (light bg — primary, since site light hai)
-- `vN-lockup-dark.png` (dashboard dark mode ke liye)
-- `vN-mark.png` (square icon)
-- `vN-favicon.png` (favicon source)
+**Page 1 — Cover + What is Sendlyio**
+- Brand header with V2 plasma logo treatment
+- Tagline: "Cold email that actually replies"
+- One-paragraph product definition: AI-native cold email outreach SaaS
 
-**Files only generated to `/mnt/documents/logo-variants/` for approval — koi project file abhi touch nahi.**
+**Page 2 — Who It's For**
+- B2B Sales teams
+- Agencies (multi-client management)
+- Founders / Solopreneurs
+- Recruiters & Talent agencies
+- Freelancers & Consultants
+- SaaS startups doing outbound
 
-Approval ke baad sirf 1 winning variant ko `src/assets/` + `public/` mein wire karenge (same wiring jo last time hui thi).
+**Page 3 — Key Benefits**
+- AI writes personalized sequences
+- Unlimited inbox connections
+- Built-in deliverability warmup
+- Reply auto-detection & AI triage
+- Email verification before send
+- No domain burning — safety guardrails
+- All-in-one (Instantly + Smartlead + Lemlist alternative)
 
-## Part 2 — Light theme rollback (public site)
+**Page 4 — Feature Map**
+- Public site: Landing, Features (12), Pricing tiers, Integrations, Blog, Comparisons, Partners, Contact, Legal pages
+- Authenticated app: Dashboard, Onboarding, Inboxes (Gmail/Outlook OAuth + SMTP), Warmup, Campaigns (Enrich → Verify → Generate → Approval Gate → Verdict → Inbox Readiness → Reports), Leads, Replies, Analytics, Suppressions, Billing, Settings, Roadmap
+- Admin panel: Users, Blog editor, SEO tools, Roadmap management
 
-Currently `ThemeProvider` default `"dark"` hai aur poori app pe apply hota hai. Iska scope reduce karenge:
+**Page 5 — End-to-End Workflow (14 steps)**
+1. Signup → 2. Onboarding → 3. Connect inboxes → 4. Warmup → 5. New campaign → 6. Upload leads → 7. Enrich → 8. Verify → 9. AI generate emails → 10. Approval gate → 11. Inbox readiness check → 12. Launch → 13. Auto follow-ups → 14. Reply triage & analytics
 
-### Changes:
-1. **`src/components/theme-provider.tsx`**
-   - Default theme `"light"` ho jaye
-   - `applyTheme` ko optional `scope` accept karaayenge — body-level dark class sirf `_authenticated` routes ke ander apply ho
-   - Theme storage key `"ui-theme"` rahega lekin sirf authenticated section ke liye effective
+**Page 6 — Tech Stack & Pricing**
+- Tech: Lovable Cloud, Lovable AI, Paddle, Google OAuth, Reoon, Jina, IMAP/SMTP, pg_cron
+- Pricing: Starter $25 / Growth $47 / Agency $129
 
-2. **Public routes (`__root.tsx` shell)**
-   - Hard-force light: `<html>` se `dark` class hamesha strip — public layout mount hote hi `document.documentElement.classList.remove('dark')`
-   - Public header/footer pe theme toggle button (agar koi hai) hide
+## Technical approach
+- Python + ReportLab (same as previous PDF — TTF Liberation Sans for clean kerning)
+- Use Sendlyio brand colors: deep indigo `#1E1B4B`, electric violet `#7C3AED`, plasma `#A78BFA`, mint reply `#34D399`
+- Embed the new V2 logo on cover page (`src/assets/sendlyio-logo.png`)
+- Page numbers in footer
+- Consistent typography hierarchy
 
-3. **Authenticated layout (`src/routes/_authenticated.tsx`)**
-   - Yahan ek scoped `<div className={resolvedTheme === 'dark' ? 'dark' : ''}>` wrapper add karenge jo sidebar+main ko wrap kare
-   - Existing settings drawer mein theme toggle as-is — sirf dashboard area pe asar daley
-   - Note: Tailwind ka `dark:` variant `.dark` ancestor pe depend karta hai, to scoped wrapper kaafi hai
+## QA
+After generation, convert each page to image via `pdftoppm` and visually inspect for layout/overflow/kerning issues. Iterate until clean.
 
-4. **Login / Signup / Onboarding routes**
-   - Ye public-ish hain → light theme force
-
-### Resulting behaviour:
-- `/`, `/features`, `/pricing`, `/blog`, `/login`, etc. → hamesha light
-- `/dashboard`, `/campaigns`, `/inboxes`, `/settings`, etc. → user choice (light/dark), settings drawer mein toggle
-
-## Order of execution
-1. 4 logo variants generate karke `/mnt/documents/` mein artifacts ke roop mein dikhaun
-2. User select kare jo pasand hai
-3. Light theme rollback wire karein
-4. Selected logo ko app mein wire karein (assets + favicons)
-
-## Open question
-Logo generation ke baad agar koi variant exactly fit nahi karta to refine round chahiye? (Default: haan, 1 refinement round bhi karenge winning variant pe)
-
-Confirm karo to build mode mein shift karke V1–V4 banana shuru karun.
+Confirm to build.
