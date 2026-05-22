@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { lovable } from "@/integrations/lovable";
 import logoUrl from "@/assets/sendlyio-logo.png";
+
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -38,13 +40,15 @@ function LoginPage() {
     navigate({ to: "/dashboard" });
   };
 
-  const handleGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+  const handleOAuth = async (provider: "google" | "apple") => {
+    const result = await lovable.auth.signInWithOAuth(provider, {
+      redirect_uri: `${window.location.origin}/dashboard`,
     });
-    if (error) toast.error(error.message);
+    if (result.redirected) return;
+    if (result.error) return toast.error(result.error.message);
+    navigate({ to: "/dashboard" });
   };
+
 
   return <AuthShell title="Welcome back" subtitle="Sign in to your Sendlyio account">
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -70,9 +74,15 @@ function LoginPage() {
       <span className="text-xs text-muted-foreground">OR</span>
       <div className="h-px flex-1 bg-border" />
     </div>
-    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle}>
-      Continue with Google
-    </Button>
+    <div className="space-y-2">
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")}>
+        Continue with Google
+      </Button>
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")}>
+        Continue with Apple
+      </Button>
+    </div>
+
     <p className="mt-6 text-center text-sm text-muted-foreground">
       Don't have an account? <Link to="/signup" className="font-medium text-primary hover:underline">Sign up</Link>
     </p>

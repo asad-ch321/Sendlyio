@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff } from "lucide-react";
+import { lovable } from "@/integrations/lovable";
 import { AuthShell } from "./login";
+
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
@@ -48,13 +50,15 @@ function SignupPage() {
     navigate({ to: "/onboarding" });
   };
 
-  const handleGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/onboarding` },
+  const handleOAuth = async (provider: "google" | "apple") => {
+    const result = await lovable.auth.signInWithOAuth(provider, {
+      redirect_uri: `${window.location.origin}/onboarding`,
     });
-    if (error) toast.error(error.message);
+    if (result.redirected) return;
+    if (result.error) return toast.error(result.error.message);
+    navigate({ to: "/onboarding" });
   };
+
 
   return <AuthShell title="Create your account" subtitle="Start sending smarter cold emails">
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -119,9 +123,15 @@ function SignupPage() {
       <span className="text-xs text-muted-foreground">OR</span>
       <div className="h-px flex-1 bg-border" />
     </div>
-    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle}>
-      Continue with Google
-    </Button>
+    <div className="space-y-2">
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")}>
+        Continue with Google
+      </Button>
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")}>
+        Continue with Apple
+      </Button>
+    </div>
+
     <p className="mt-6 text-center text-sm text-muted-foreground">
       Already have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link>
     </p>
