@@ -10,7 +10,7 @@ import {
 import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import logoUrl from "@/assets/sendlyio-logo.png";
+import logoUrl from "@/assets/sendlyio-mark.png";
 import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
 
 export const Route = createFileRoute("/_authenticated")({
