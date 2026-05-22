@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff } from "lucide-react";
+import { lovable } from "@/integrations/lovable";
 import { AuthShell } from "./login";
+
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
