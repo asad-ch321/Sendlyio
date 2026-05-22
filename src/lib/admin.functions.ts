@@ -99,6 +99,9 @@ export const createPost = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    if (data.published) {
+      submitSitemapInternal().catch((e) => console.error("[seo] sitemap submit failed:", e));
+    }
     return { id: post.id };
   });
 
