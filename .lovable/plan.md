@@ -1,53 +1,32 @@
-# Fix Google OAuth "Homepage requirements" verification
+# Fix Google sign-in + Add Apple sign-in
 
 ## Masla
+Abhi Google signup fail ho raha hai kyunki Supabase mein Google provider enable nahi hai (auth logs: `missing OAuth secret`). Code bhi purana tareeqa use kar raha hai (`supabase.auth.signInWithOAuth`) jabke Lovable Cloud ka managed broker (`lovable.auth.signInWithOAuth`) use hona chahiye — yeh credentials khud manage karta hai, koi secret dene ki zaroorat nahi.
 
-Google verification team keh raha hai:
+Apple signup ka option bhi add karna hai.
 
-> Your home page website is not registered to you.
-> Verify ownership of your home page.
+## Plan
 
-Matlab: OAuth consent screen mein jo homepage URL diya hua hai (`https://sendlyio.com`), woh **us Google account** se Search Console mein verified nahi hai jo aap ke Google Cloud project ka owner hai.
+1. **Providers enable karna** — Lovable Cloud mein Google aur Apple dono managed providers turn on karna (`configure_social_auth` se).
 
-Currently `src/routes/__root.tsx` mein ek `google-site-verification` meta tag already mojood hai (token: `dNeeanXMiWQiKq3b1V16izRI-...`) — lekin ye **kisi aur Google account** se add hua tha (purana Search Console connector). Google verification team ko us Google account se verify chahiye jo GCP project ka owner hai (aap ka apna).
+2. **Login page update** (`src/routes/login.tsx`)
+   - "Continue with Google" button ko `lovable.auth.signInWithOAuth("google", ...)` pe switch karna
+   - "Continue with Apple" button add karna (same broker pattern)
 
-## Solution (2 raaste)
+3. **Signup page update** (`src/routes/signup.tsx`)
+   - Wahi do buttons — Google (broker) + Apple (broker)
+   - Redirect `/onboarding` pe
 
-### Option A — Recommended: Manual verification via apke Google Cloud account
+4. **Onboarding gate check** — confirm karna ke OAuth ke baad user `/onboarding` pe ja raha hai jab profile incomplete ho (already handled in `_authenticated.tsx`).
 
-Aap khud Search Console se kar sakte hain (5 minute):
+## Technical notes
 
-1. https://search.google.com/search-console pe jayein **usi Google account se jo GCP project ka owner hai**
-2. "Add Property" → URL prefix → `https://sendlyio.com/`
-3. Verification method choose karein:
-   - **HTML tag** (recommended) — Google ek `<meta name="google-site-verification" content="XXX">` dega
-   - Ya **DNS TXT record** — domain registrar mein add karna padega
-4. Token mujhe bhej dein, main `__root.tsx` mein existing tag ki jagah update kar dunga
-5. Site publish karein (Publish button)
-6. Search Console pe "Verify" press karein
-7. Google verification team ko email reply karein: "Homepage ownership verified in Search Console"
+- `lovable.auth.signInWithOAuth(provider, { redirect_uri })` — broker pattern, session khud set karta hai.
+- Apple managed auth bhi out-of-the-box kaam karta hai, koi Apple Developer setup nahi chahiye.
+- `supabase.auth.signInWithOAuth` Google ke liye use NAHI karna — broker mandatory hai.
+- Email/password flow as-is rahega.
 
-### Option B — Lovable connector se automatic (agar Search Console connector aap ke owner Google account se linked hai)
-
-Main automatically kar sakta hun, lekin pehle confirm karna hoga ke jo Google Search Console connection Lovable mein linked hai **woh wahi Google account hai jo Google Cloud project ka bhi owner hai**. Agar haan, to:
-
-1. Main connector API se naya verification meta token request karunga
-2. `__root.tsx` mein existing token replace kar dunga
-3. Aap Publish karenge
-4. Main Google ko "verify" call kar dunga aur sendlyio.com Search Console mein add ho jayegi
-5. Aap Google verification team ko reply karein
-
-## Sawal
-
-Mujhe batayein:
-
-- **Option A ya B?**
-- Agar B: confirm karein ke Lovable mein jo Google Search Console connection hai woh **same account hai jisne GCP project banaya tha** (yahi account verification email bhi receive kar raha hai)?
-- Aap ka OAuth consent screen mein homepage URL kya diya hua hai — `https://sendlyio.com` ya `https://www.sendlyio.com`?
-
-## Technical scope (Option B select hone par)
-
-- Edit: `src/routes/__root.tsx` line 57 — `google-site-verification` content value update
-- API calls: Search Console connector ke `siteVerification/v1/token` + `siteVerification/v1/webResource?verificationMethod=META` + `webmasters/v3/sites/{url}` PUT
-- Koi DB ya backend change nahi
-- Publish required (frontend change live hone ke liye)
+## Files changed
+- `src/routes/login.tsx` — Google handler swap + Apple button
+- `src/routes/signup.tsx` — Google handler swap + Apple button
+- Backend: Google + Apple providers enable
