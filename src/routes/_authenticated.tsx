@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, Link, useRouter, useRouterState } fr
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/components/theme-provider";
 import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
@@ -89,10 +90,14 @@ function AuthLayout() {
 
 
 
+  const { resolvedTheme } = useTheme();
+
   return (
-    <SidebarProvider>
-      <div className="ambient-bg" aria-hidden />
-      <div className="relative z-10 flex min-h-screen w-full">
+    <div className={resolvedTheme === "dark" ? "dark" : ""}>
+      <div className="bg-background text-foreground min-h-screen">
+        <SidebarProvider>
+          <div className="ambient-bg" aria-hidden />
+          <div className="relative z-10 flex min-h-screen w-full">
         <Sidebar collapsible="icon">
           <SidebarHeader>
             <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1 overflow-hidden">
@@ -153,6 +158,8 @@ function AuthLayout() {
         </div>
       </div>
       <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
-    </SidebarProvider>
+        </SidebarProvider>
+      </div>
+    </div>
   );
 }

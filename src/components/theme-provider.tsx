@@ -17,33 +17,36 @@ function getSystemTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function applyTheme(resolved: "light" | "dark") {
-  if (typeof document === "undefined") return;
-  document.documentElement.classList.toggle("dark", resolved === "dark");
-}
-
+/**
+ * NOTE: We intentionally DO NOT toggle the `dark` class on <html>.
+ * The public marketing site is forced light. The authenticated
+ * dashboard scopes the `dark` class via a wrapper div, so the user's
+ * theme preference only affects /dashboard and other _authenticated
+ * routes. See src/routes/_authenticated.tsx.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "dark";
-    return (localStorage.getItem(STORAGE_KEY) as Theme) || "dark";
+    if (typeof window === "undefined") return "light";
+    return (localStorage.getItem(STORAGE_KEY) as Theme) || "light";
   });
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() =>
     theme === "system" ? getSystemTheme() : theme,
   );
 
   useEffect(() => {
+    // Always keep <html> in light mode — dashboard wrapper handles dark scoping.
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+    }
     const resolved = theme === "system" ? getSystemTheme() : theme;
     setResolvedTheme(resolved);
-    applyTheme(resolved);
   }, [theme]);
 
   useEffect(() => {
     if (theme !== "system") return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => {
-      const resolved = mq.matches ? "dark" : "light";
-      setResolvedTheme(resolved);
-      applyTheme(resolved);
+      setResolvedTheme(mq.matches ? "dark" : "light");
     };
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
