@@ -34,7 +34,7 @@ export function PublicHeader() {
           <img
             src={logoUrl}
             alt="Sendlyio"
-            className="h-12 w-auto max-w-[200px] object-contain sm:max-w-none md:h-14"
+            className="-my-4 h-12 w-auto max-w-[180px] object-contain sm:max-w-none md:-my-5 md:h-14"
           />
         </Link>
 
