@@ -17,6 +17,7 @@ const tabs = [
   { url: "/admin/contact", label: "Contact", icon: Mail },
   { url: "/admin/users", label: "Users", icon: Users },
   { url: "/admin/roadmap", label: "Roadmap", icon: Map },
+  { url: "/admin/seo", label: "SEO", icon: Search },
 ];
 
 function AdminLayout() {
