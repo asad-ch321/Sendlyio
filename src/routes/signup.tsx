@@ -123,9 +123,15 @@ function SignupPage() {
       <span className="text-xs text-muted-foreground">OR</span>
       <div className="h-px flex-1 bg-border" />
     </div>
-    <Button type="button" variant="outline" className="w-full" onClick={handleGoogle}>
-      Continue with Google
-    </Button>
+    <div className="space-y-2">
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")}>
+        Continue with Google
+      </Button>
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")}>
+        Continue with Apple
+      </Button>
+    </div>
+
     <p className="mt-6 text-center text-sm text-muted-foreground">
       Already have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link>
     </p>
