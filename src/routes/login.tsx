@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { lovable } from "@/integrations/lovable";
 import logoUrl from "@/assets/sendlyio-logo.png";
+
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
