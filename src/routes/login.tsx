@@ -40,13 +40,15 @@ function LoginPage() {
     navigate({ to: "/dashboard" });
   };
 
-  const handleGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+  const handleOAuth = async (provider: "google" | "apple") => {
+    const result = await lovable.auth.signInWithOAuth(provider, {
+      redirect_uri: `${window.location.origin}/dashboard`,
     });
-    if (error) toast.error(error.message);
+    if (result.redirected) return;
+    if (result.error) return toast.error(result.error.message);
+    navigate({ to: "/dashboard" });
   };
+
 
   return <AuthShell title="Welcome back" subtitle="Sign in to your Sendlyio account">
     <form onSubmit={handleSubmit} className="space-y-4">
