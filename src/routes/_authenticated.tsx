@@ -158,6 +158,8 @@ function AuthLayout() {
         </div>
       </div>
       <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
-    </SidebarProvider>
+        </SidebarProvider>
+      </div>
+    </div>
   );
 }
