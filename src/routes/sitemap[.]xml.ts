@@ -28,6 +28,9 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/vs/smartlead", changefreq: "monthly", priority: "0.6" },
           { path: "/privacy", changefreq: "yearly", priority: "0.3" },
           { path: "/terms", changefreq: "yearly", priority: "0.3" },
+          { path: "/refund-policy", changefreq: "yearly", priority: "0.3" },
+          { path: "/anti-spam-policy", changefreq: "yearly", priority: "0.3" },
+
           { path: "/login", changefreq: "monthly", priority: "0.5" },
           { path: "/signup", changefreq: "monthly", priority: "0.7" },
           { path: "/forgot-password", changefreq: "yearly", priority: "0.3" },
