@@ -1,45 +1,59 @@
-# Webapp mein C4 (Pulse Envelope) Logo Wire Karna
+# Plan: Naye Logo Variants + Light Theme Rollback
 
-## Files jo update honge
+## Part 1 — 4 Logo Variants generate karna
 
-### 1. `src/assets/` (new lockup PNGs)
-- `src/assets/sendlyio-logo.png` — **replace** existing with `c4-lockup-dark.png` (app dark theme hai, glow + gradient wordmark dikhega)
-- `src/assets/sendlyio-logo-light.png` — **new**, `c4-lockup-light.png` (future light surfaces ke liye, e.g. emails)
-- `src/assets/sendlyio-mark.png` — **new**, `c4-mark.png` (square mark, agar kahin sirf icon chahiye)
+Designer's choice color treatments — har variant alag personality:
 
-### 2. `public/` (favicons + PWA + apple-touch)
-Replace these from `c4-favicon.png` and `c4-mark.png` (resize via Pillow):
-- `public/favicon-16.png` (16×16)
-- `public/favicon-32.png` (32×32)
-- `public/favicon.ico` (multi-size ICO from mark)
-- `public/apple-touch-icon.png` (180×180)
-- `public/icon-192.png` (192×192, PWA)
-- `public/icon-512.png` (512×512, PWA)
+| # | Direction | Style | Color treatment |
+|---|-----------|-------|-----------------|
+| **V1** | Modern minimal wordmark | Geometric sans, custom 'd' aur 'y' ligature, no icon | Solid Deep Indigo `#1E1B4B` — corporate-clean |
+| **V2** | Modern minimal wordmark | Rounded humanist sans, dot-over-i as plasma orb | Violet gradient `#7C3AED → #A78BFA` |
+| **V3** | Paper plane mark | Origami plane, sharp geometric, lockup right of mark | Black wordmark + violet accent plane |
+| **V4** | Paper plane mark | Plane forming an 'S' curve trail, glass/duotone mark | Indigo→Plasma gradient (mark) + indigo wordmark |
 
-### 3. No code changes needed in these (auto-pickup via existing imports)
-- `src/components/public/PublicHeader.tsx` — imports `sendlyio-logo.png` ✓
-- `src/components/public/PublicFooter.tsx` — same ✓
-- `src/routes/_authenticated.tsx` — same ✓
-- `src/routes/login.tsx` — same ✓
+Har variant ke 4 deliverables:
+- `vN-lockup-light.png` (light bg — primary, since site light hai)
+- `vN-lockup-dark.png` (dashboard dark mode ke liye)
+- `vN-mark.png` (square icon)
+- `vN-favicon.png` (favicon source)
 
-### 4. `src/routes/__root.tsx` — OG image update
-- Update `og:image` to point to new logo URL (upload `c4-mark.png` or use the lockup-dark hosted)
-- Decision: keep existing R2 OG image as-is for now (it's a full preview screenshot, more compelling than just a logo). Skip OG image change unless you want logo-only share preview.
+**Files only generated to `/mnt/documents/logo-variants/` for approval — koi project file abhi touch nahi.**
 
-## Build steps
+Approval ke baad sirf 1 winning variant ko `src/assets/` + `public/` mein wire karenge (same wiring jo last time hui thi).
 
-1. Copy 3 lockup/mark PNGs into `src/assets/`
-2. Generate 6 favicon/icon sizes via Pillow resize from `c4-favicon.png` (small) and `c4-mark.png` (large) — write a small script
-3. Build `favicon.ico` (multi-resolution: 16, 32, 48) using Pillow's ICO support
-4. Drop them into `public/`
+## Part 2 — Light theme rollback (public site)
 
-## QA after wiring
+Currently `ThemeProvider` default `"dark"` hai aur poori app pe apply hota hai. Iska scope reduce karenge:
 
-- Open `/` (PublicHeader logo visible)
-- Open `/login`
-- Open `/dashboard` (sidebar logo via `_authenticated`)
-- Check footer
-- Verify favicon in browser tab
-- Mobile viewport (484px) — header logo size sahi ho
+### Changes:
+1. **`src/components/theme-provider.tsx`**
+   - Default theme `"light"` ho jaye
+   - `applyTheme` ko optional `scope` accept karaayenge — body-level dark class sirf `_authenticated` routes ke ander apply ho
+   - Theme storage key `"ui-theme"` rahega lekin sirf authenticated section ke liye effective
 
-Confirm karo to start.
+2. **Public routes (`__root.tsx` shell)**
+   - Hard-force light: `<html>` se `dark` class hamesha strip — public layout mount hote hi `document.documentElement.classList.remove('dark')`
+   - Public header/footer pe theme toggle button (agar koi hai) hide
+
+3. **Authenticated layout (`src/routes/_authenticated.tsx`)**
+   - Yahan ek scoped `<div className={resolvedTheme === 'dark' ? 'dark' : ''}>` wrapper add karenge jo sidebar+main ko wrap kare
+   - Existing settings drawer mein theme toggle as-is — sirf dashboard area pe asar daley
+   - Note: Tailwind ka `dark:` variant `.dark` ancestor pe depend karta hai, to scoped wrapper kaafi hai
+
+4. **Login / Signup / Onboarding routes**
+   - Ye public-ish hain → light theme force
+
+### Resulting behaviour:
+- `/`, `/features`, `/pricing`, `/blog`, `/login`, etc. → hamesha light
+- `/dashboard`, `/campaigns`, `/inboxes`, `/settings`, etc. → user choice (light/dark), settings drawer mein toggle
+
+## Order of execution
+1. 4 logo variants generate karke `/mnt/documents/` mein artifacts ke roop mein dikhaun
+2. User select kare jo pasand hai
+3. Light theme rollback wire karein
+4. Selected logo ko app mein wire karein (assets + favicons)
+
+## Open question
+Logo generation ke baad agar koi variant exactly fit nahi karta to refine round chahiye? (Default: haan, 1 refinement round bhi karenge winning variant pe)
+
+Confirm karo to build mode mein shift karke V1–V4 banana shuru karun.
