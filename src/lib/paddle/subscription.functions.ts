@@ -39,6 +39,40 @@ export interface UsageDTO {
   inboxes_used: number;
 }
 
+/** Public — how many Beta founding-member spots are still available (out of 20). */
+export const getBetaSpotsRemaining = createServerFn({ method: "GET" }).handler(async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const supabase = createClient(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_PUBLISHABLE_KEY!,
+  );
+  const { data, error } = await supabase.rpc("beta_spots_remaining");
+  if (error) {
+    console.error("[getBetaSpotsRemaining]", error);
+    return { remaining: 20, error: "Failed to load spots" as string | null };
+  }
+  return { remaining: Number(data ?? 20), error: null as string | null };
+});
+
+/** Authenticated — reserve a Beta founding-member spot for the current user. */
+export const reserveBetaSpot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase } = context;
+    const { data, error } = await supabase.rpc("reserve_beta_spot");
+    if (error) {
+      console.error("[reserveBetaSpot]", error);
+      return { ok: false, error: "Failed to reserve spot" };
+    }
+    const result = (data ?? {}) as { ok?: boolean; error?: string; already?: boolean; status?: string };
+    return {
+      ok: !!result.ok,
+      already: !!result.already,
+      status: result.status ?? null,
+      error: result.error ?? null,
+    };
+  });
+
 /** Public — list active plans for the pricing page. */
 export const listPublicPlans = createServerFn({ method: "GET" }).handler(async () => {
   const { createClient } = await import("@supabase/supabase-js");

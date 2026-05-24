@@ -1,17 +1,26 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Eye, EyeOff } from "lucide-react";
+import { Loader2, Eye, EyeOff, Crown } from "lucide-react";
 import { lovable } from "@/integrations/lovable";
+import { useServerFn } from "@tanstack/react-start";
+import { reserveBetaSpot } from "@/lib/paddle/subscription.functions";
 import { AuthShell } from "./login";
+import { z } from "zod";
+
+const signupSearchSchema = z.object({
+  plan: z.string().optional(),
+  cycle: z.string().optional(),
+});
 
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
+  validateSearch: signupSearchSchema,
   head: () => ({
     meta: [
       { title: "Create your free account — Sendlyio" },
@@ -26,6 +35,9 @@ export const Route = createFileRoute("/signup")({
 
 function SignupPage() {
   const navigate = useNavigate();
+  const { plan } = useSearch({ from: "/signup" });
+  const isBeta = plan === "beta";
+  const reserveSpot = useServerFn(reserveBetaSpot);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -44,23 +56,53 @@ function SignupPage() {
       password,
       options: { emailRedirectTo: `${window.location.origin}/dashboard` },
     });
+    if (error) {
+      setLoading(false);
+      return toast.error(error.message);
+    }
+    if (isBeta) {
+      const res = await reserveSpot();
+      setLoading(false);
+      if (!res.ok) {
+        toast.error(res.error === "sold_out" ? "Sorry, all 20 Beta spots have been claimed." : "Account created, but spot couldn't be reserved.");
+        navigate({ to: "/onboarding" });
+        return;
+      }
+      toast.success("Welcome, Founding Member! 🎉");
+      navigate({ to: "/onboarding" });
+      return;
+    }
     setLoading(false);
-    if (error) return toast.error(error.message);
     toast.success("Account created!");
     navigate({ to: "/onboarding" });
   };
 
   const handleOAuth = async (provider: "google" | "apple") => {
+    const redirectPath = isBeta ? "/onboarding?welcome=beta" : "/onboarding";
     const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/onboarding`,
+      redirect_uri: `${window.location.origin}${redirectPath}`,
     });
     if (result.redirected) return;
     if (result.error) return toast.error(result.error.message);
+    if (isBeta) {
+      const res = await reserveSpot();
+      if (!res.ok && res.error === "sold_out") {
+        toast.error("Sorry, all 20 Beta spots have been claimed.");
+      } else if (res.ok) {
+        toast.success("Welcome, Founding Member! 🎉");
+      }
+    }
     navigate({ to: "/onboarding" });
   };
 
 
-  return <AuthShell title="Create your account" subtitle="Start sending smarter cold emails">
+  return <AuthShell title={isBeta ? "Claim your Founding Member spot" : "Create your account"} subtitle={isBeta ? "$15/mo, locked forever — only 20 spots total" : "Start sending smarter cold emails"}>
+    {isBeta && (
+      <div className="mb-4 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+        <Crown className="size-4 text-primary" />
+        <span className="text-foreground">Beta plan will be auto-applied to your account.</span>
+      </div>
+    )}
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="email">Work email</Label>
