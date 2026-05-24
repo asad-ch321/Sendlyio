@@ -1,13 +1,21 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Eye, EyeOff } from "lucide-react";
+import { Loader2, Eye, EyeOff, Crown } from "lucide-react";
 import { lovable } from "@/integrations/lovable";
+import { useServerFn } from "@tanstack/react-start";
+import { reserveBetaSpot } from "@/lib/paddle/subscription.functions";
 import { AuthShell } from "./login";
+import { z } from "zod";
+
+const signupSearchSchema = z.object({
+  plan: z.string().optional(),
+  cycle: z.string().optional(),
+});
 
 
 export const Route = createFileRoute("/signup")({
