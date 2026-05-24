@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createHash } from "crypto";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -138,7 +139,30 @@ export const trackReferralClick = createServerFn({ method: "POST" })
       .eq("code", data.code)
       .maybeSingle();
     if (!codeRow) return { ok: false };
-    const ipHash = createHash("sha256").update(data.code + Date.now().toString()).digest("hex").slice(0, 16);
+
+    // Derive a stable ip_hash from the real client IP (with a daily salt rotation
+    // so the same visitor on the same day collapses to one click per code).
+    const ipRaw =
+      (getRequestHeader("cf-connecting-ip") ??
+        getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ??
+        getRequestHeader("x-real-ip") ??
+        "0.0.0.0").toString();
+    const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+    const ipHash = createHash("sha256")
+      .update(`${data.code}|${ipRaw}|${day}`)
+      .digest("hex")
+      .slice(0, 32);
+
+    // Per-IP, per-code, per-day uniqueness check to stop click inflation.
+    const { data: existingClick } = await supabaseAdmin
+      .from("referral_clicks")
+      .select("id")
+      .eq("code", data.code)
+      .eq("ip_hash", ipHash)
+      .limit(1)
+      .maybeSingle();
+    if (existingClick) return { ok: true, deduped: true };
+
     await supabaseAdmin.from("referral_clicks").insert({
       code: data.code,
       ip_hash: ipHash,
