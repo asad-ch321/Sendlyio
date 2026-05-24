@@ -56,23 +56,53 @@ function SignupPage() {
       password,
       options: { emailRedirectTo: `${window.location.origin}/dashboard` },
     });
+    if (error) {
+      setLoading(false);
+      return toast.error(error.message);
+    }
+    if (isBeta) {
+      const res = await reserveSpot();
+      setLoading(false);
+      if (!res.ok) {
+        toast.error(res.error === "sold_out" ? "Sorry, all 20 Beta spots have been claimed." : "Account created, but spot couldn't be reserved.");
+        navigate({ to: "/onboarding" });
+        return;
+      }
+      toast.success("Welcome, Founding Member! 🎉");
+      navigate({ to: "/onboarding" });
+      return;
+    }
     setLoading(false);
-    if (error) return toast.error(error.message);
     toast.success("Account created!");
     navigate({ to: "/onboarding" });
   };
 
   const handleOAuth = async (provider: "google" | "apple") => {
+    const redirectPath = isBeta ? "/onboarding?welcome=beta" : "/onboarding";
     const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/onboarding`,
+      redirect_uri: `${window.location.origin}${redirectPath}`,
     });
     if (result.redirected) return;
     if (result.error) return toast.error(result.error.message);
+    if (isBeta) {
+      const res = await reserveSpot();
+      if (!res.ok && res.error === "sold_out") {
+        toast.error("Sorry, all 20 Beta spots have been claimed.");
+      } else if (res.ok) {
+        toast.success("Welcome, Founding Member! 🎉");
+      }
+    }
     navigate({ to: "/onboarding" });
   };
 
 
-  return <AuthShell title="Create your account" subtitle="Start sending smarter cold emails">
+  return <AuthShell title={isBeta ? "Claim your Founding Member spot" : "Create your account"} subtitle={isBeta ? "$15/mo, locked forever — only 20 spots total" : "Start sending smarter cold emails"}>
+    {isBeta && (
+      <div className="mb-4 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+        <Crown className="size-4 text-primary" />
+        <span className="text-foreground">Beta plan will be auto-applied to your account.</span>
+      </div>
+    )}
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="email">Work email</Label>
