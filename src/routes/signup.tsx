@@ -20,6 +20,7 @@ const signupSearchSchema = z.object({
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
+  validateSearch: signupSearchSchema,
   head: () => ({
     meta: [
       { title: "Create your free account — Sendlyio" },
@@ -34,6 +35,9 @@ export const Route = createFileRoute("/signup")({
 
 function SignupPage() {
   const navigate = useNavigate();
+  const { plan } = useSearch({ from: "/signup" });
+  const isBeta = plan === "beta";
+  const reserveSpot = useServerFn(reserveBetaSpot);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
