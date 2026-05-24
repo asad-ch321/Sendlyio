@@ -1,54 +1,47 @@
-# Plan: Sendlyio English Overview PDF
+## Beta Plan ($15/mo, 20 spots) — Implementation Plan
 
-User already has the Roman Urdu version (`Sendlyio_Overview.pdf`). Now create a fully English version with the same comprehensive structure.
+### 1. Database migration
+- `plans` table me `beta` row insert: $15/mo, sort_order=-1, max_inboxes=1, max_emails_per_month=2500, max_leads=500, ai_credits=1500, features=["Full platform access", "Price locked forever ($15/mo)", "Founding Member status", "Direct founder support", "Limited to 20 members"]
+- Naya table `beta_signups`: `id`, `user_id` (unique), `email`, `status` (reserved/active/refunded), `created_at`
+- RLS: user apna row dekh sake; insert sirf authenticated user apne user_id pe
+- `SECURITY DEFINER` function `public.beta_spots_remaining()` → `20 - count(*) where status in ('reserved','active')` (public callable)
+- Trigger: jab profile create ho aur `raw_user_meta_data->>'plan' = 'beta'`, automatically `beta_signups` me reserved row insert (handle_new_user me extend)
 
-## Deliverable
-`/mnt/documents/Sendlyio_Overview_EN.pdf` — 6-page professional PDF in English.
+### 2. Server function (`src/lib/paddle/subscription.functions.ts`)
+- `getBetaSpotsRemaining` — public, `rpc('beta_spots_remaining')` call kare, `{ remaining: number }` return
+- `reserveBetaSpot` — auth-protected, current user ke liye `beta_signups` me insert (agar spots > 0); race-condition handle (count + insert atomic via DB function)
 
-## Content structure (English)
+### 3. Signup flow update (`src/routes/signup.tsx`)
+- Query param `?plan=beta` detect kare
+- Signup karte waqt `raw_user_meta_data.plan = 'beta'` pass kare
+- Post-signup: agar beta, dashboard ki bajaye `/onboarding?welcome=beta` ya success toast
 
-**Page 1 — Cover + What is Sendlyio**
-- Brand header with V2 plasma logo treatment
-- Tagline: "Cold email that actually replies"
-- One-paragraph product definition: AI-native cold email outreach SaaS
+### 4. Pricing page redesign (`src/routes/pricing.tsx`)
+- `useQuery` se `getBetaSpotsRemaining` fetch (30s refetch)
+- Layout (desktop): Beta full-width hero card upar, neeche 3-col grid (Starter / Growth / Agency)
+- Layout (mobile, 484px): Beta full-width upar, baqi 3 ek column stack
+- Beta card styling:
+  - Gradient border: `from-primary via-fuchsia-500 to-primary` (1px ring + outer glow `shadow-[0_0_60px_-10px] shadow-primary/40`)
+  - Top badge: "FOUNDING MEMBER" (gradient pill)
+  - Urgency badge (top-right corner): `Only {remaining} spots left` with pulse animation; agar `remaining === 0` → "All spots claimed" + CTA disabled
+  - Price: `$15` big, sub-line "Price locked forever"
+  - 5 features with check icons
+  - CTA: "Claim Founding Spot" → `/signup?plan=beta` (logged-out) ya direct `reserveBetaSpot` call (logged-in, redirect to dashboard)
+  - Annual toggle disabled hint: "Beta is monthly-only"
+- Existing 3 plans: chhote, "Most popular" badge Growth pe rahe (jaisa hai)
 
-**Page 2 — Who It's For**
-- B2B Sales teams
-- Agencies (multi-client management)
-- Founders / Solopreneurs
-- Recruiters & Talent agencies
-- Freelancers & Consultants
-- SaaS startups doing outbound
+### 5. FAQ update
+- Naya entry: "What is the Beta plan?" → 20 founding members, $15 forever locked, full access, direct founder support
 
-**Page 3 — Key Benefits**
-- AI writes personalized sequences
-- Unlimited inbox connections
-- Built-in deliverability warmup
-- Reply auto-detection & AI triage
-- Email verification before send
-- No domain burning — safety guardrails
-- All-in-one (Instantly + Smartlead + Lemlist alternative)
+### Technical notes
+- Race condition: `reserveBetaSpot` ek DB function me wrap (count + insert atomic with row lock) — overselling se bachne ke liye
+- Paddle integration baad me: jab price ID add ho, existing reserved users ko email se checkout link bhejenge (manual ya cron). Abhi Paddle wiring out of scope.
+- Mobile breakpoint: `md:grid-cols-3` baqi plans ke liye, Beta hamesha full-width
 
-**Page 4 — Feature Map**
-- Public site: Landing, Features (12), Pricing tiers, Integrations, Blog, Comparisons, Partners, Contact, Legal pages
-- Authenticated app: Dashboard, Onboarding, Inboxes (Gmail/Outlook OAuth + SMTP), Warmup, Campaigns (Enrich → Verify → Generate → Approval Gate → Verdict → Inbox Readiness → Reports), Leads, Replies, Analytics, Suppressions, Billing, Settings, Roadmap
-- Admin panel: Users, Blog editor, SEO tools, Roadmap management
+### Files affected
+- New migration (plans row + beta_signups table + RPC function + trigger update)
+- `src/lib/paddle/subscription.functions.ts` (2 new functions)
+- `src/routes/pricing.tsx` (full redesign)
+- `src/routes/signup.tsx` (plan param handling)
 
-**Page 5 — End-to-End Workflow (14 steps)**
-1. Signup → 2. Onboarding → 3. Connect inboxes → 4. Warmup → 5. New campaign → 6. Upload leads → 7. Enrich → 8. Verify → 9. AI generate emails → 10. Approval gate → 11. Inbox readiness check → 12. Launch → 13. Auto follow-ups → 14. Reply triage & analytics
-
-**Page 6 — Tech Stack & Pricing**
-- Tech: Lovable Cloud, Lovable AI, Paddle, Google OAuth, Reoon, Jina, IMAP/SMTP, pg_cron
-- Pricing: Starter $25 / Growth $47 / Agency $129
-
-## Technical approach
-- Python + ReportLab (same as previous PDF — TTF Liberation Sans for clean kerning)
-- Use Sendlyio brand colors: deep indigo `#1E1B4B`, electric violet `#7C3AED`, plasma `#A78BFA`, mint reply `#34D399`
-- Embed the new V2 logo on cover page (`src/assets/sendlyio-logo.png`)
-- Page numbers in footer
-- Consistent typography hierarchy
-
-## QA
-After generation, convert each page to image via `pdftoppm` and visually inspect for layout/overflow/kerning issues. Iterate until clean.
-
-Confirm to build.
+Approve karein to migration se start karta hoon.
