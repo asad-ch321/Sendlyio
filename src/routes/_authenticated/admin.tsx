@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, Link, useRouter, useRouterState } from "@tanst
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, ShieldAlert, LayoutDashboard, FileText, Mail, Users, Map, Search } from "lucide-react";
+import { Loader2, ShieldAlert, LayoutDashboard, FileText, Mail, Users, Map, Search, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ const tabs = [
   { url: "/admin/contact", label: "Contact", icon: Mail },
   { url: "/admin/users", label: "Users", icon: Users },
   { url: "/admin/roadmap", label: "Roadmap", icon: Map },
+  { url: "/admin/notifications", label: "Notifications", icon: Bell },
   { url: "/admin/seo", label: "SEO", icon: Search },
 ];
 
