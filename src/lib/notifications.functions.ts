@@ -69,14 +69,14 @@ export const adminSendBroadcast = createServerFn({ method: "POST" })
     // Use admin client to call the SECURITY DEFINER RPC bound to admin via context
     const { data: result, error } = await context.supabase.rpc("send_admin_broadcast", {
       _title: data.title,
-      _body: data.body ?? null,
-      _link: data.link ?? null,
+      _body: (data.body ?? "") as string,
+      _link: (data.link ?? "") as string,
       _severity: data.severity,
       _target_type: data.target_type,
-      _target_value: data.target_value ?? null,
+      _target_value: (data.target_value ?? "") as string,
     });
     if (error) throw new Error(error.message);
-    return result as { ok: boolean; broadcast_id?: string; recipients_count?: number; error?: string };
+    return result as unknown as { ok: boolean; broadcast_id?: string; recipients_count?: number; error?: string };
   });
 
 export const listAdminBroadcasts = createServerFn({ method: "GET" })
