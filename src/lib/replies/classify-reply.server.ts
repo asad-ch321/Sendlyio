@@ -155,6 +155,16 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
       draft_body: parsed.draft_body,
       status: "pending",
     });
+    try {
+      const { notifyUser } = await import("@/lib/notifications.server");
+      await notifyUser(args.userId, {
+        type: "reply",
+        title: `New ${parsed.category} reply`,
+        body: args.inboundSubject ?? null,
+        link: "/replies",
+        severity: parsed.category === "interested" ? "success" : "info",
+      });
+    } catch (e) { console.error("notify reply failed", e); }
   }
 
   return { category: parsed.category, confidence: parsed.confidence };
