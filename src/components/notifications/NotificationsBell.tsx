@@ -39,7 +39,7 @@ export function NotificationsBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     const ch = supabase
-      .channel("notifications-bell")
+      .channel(`notifications:${userId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
