@@ -150,9 +150,12 @@ function AuthLayout() {
         <div className="flex flex-1 flex-col">
           <header className="flex h-14 items-center gap-3 border-b border-border bg-card/40 px-4 backdrop-blur">
             <SidebarTrigger />
-            <div className="ml-auto flex items-center gap-2">
-              <span className="size-2 rounded-full bg-success" />
-              <span className="text-xs text-muted-foreground">Systems Optimal</span>
+            <div className="ml-auto flex items-center gap-3">
+              <NotificationsBell userId={user.id} />
+              <div className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-success" />
+                <span className="text-xs text-muted-foreground">Systems Optimal</span>
+              </div>
             </div>
           </header>
           <main className="flex-1 p-6 md:p-8"><Outlet /></main>
