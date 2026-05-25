@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-mark.png";
 import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
+import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
