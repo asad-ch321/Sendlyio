@@ -1,79 +1,61 @@
-## Security findings cleanup — 3 actionable fixes + 3 ignores
+## Notifications System
 
-Aap ne kaha "sab kuch tighten". Findings ko 2 group mein divide kar raha hoon: jo actually fix karne layak hain, aur jo as-accepted hain (memory mein note hojayenge).
+### Database (new migration)
 
----
+**`notifications` table** — har user ka apna row
+- `user_id`, `type` (admin_broadcast | campaign | reply | inbox_health | warmup | billing | product_update), `title`, `body`, `link` (optional, e.g. `/campaigns/{id}`), `severity` (info/success/warning/error), `read_at`, `created_at`
+- RLS: user apne notifications SELECT/UPDATE (read mark) kar sake; INSERT sirf service-role
+- Index on `(user_id, created_at desc)` aur `(user_id, read_at)` for unread count
+- Realtime publication add ki jaye taake bell badge live update ho
 
-### A. Actionable fixes (1 migration)
+**`admin_broadcasts` table** — admin ka audit log
+- `created_by`, `title`, `body`, `link`, `severity`, `target_type` (all | user | plan), `target_value` (null | user_id | plan_id), `recipients_count`, `created_at`
 
-**1. `referrals` & `referral_commissions` — referred_user_id exposure**
+**RPC `send_admin_broadcast(...)`** (SECURITY DEFINER, admin-only via `has_role`)
+- target ke hisab se users resolve kare (all → profiles; plan → subscriptions join; user → single id)
+- `admin_broadcasts` me row daale + sab matching users ke liye `notifications` bulk insert kare
 
-Hamare apne server functions (`getMyReferralData`, admin functions) `supabaseAdmin` use karte hain — yani client-side RLS policies in functions ke liye zaruri nahi. Lekin maujooda policies authenticated client ko seedha `supabase.from("referrals").select("*").eq("referrer_user_id", me)` karke har refer kiye gaye user ka UUID dekhne deti hain.
+### Server functions (`src/lib/notifications.functions.ts`)
+- `listNotifications({ limit, before })` — paginated list
+- `getUnreadCount()` — sirf count
+- `markRead({ ids })` / `markAllRead()`
+- `adminSendBroadcast({ title, body, link, severity, target })` — admin-only, calls RPC
+- `listAdminBroadcasts()` — admin history
 
-Fix: in dono tables se `referrer reads own referrals` aur `referrer reads own commissions` SELECT policies **drop** kar dein. Admin SELECT policy aur server-fn admin access intact rahega. Client UI sirf server-fn (`getMyReferralData`) se data leta hai (already does), jo masked emails return karta hai.
+### System-generated notifications (existing flows me hook)
+Service-role inserts (no UI work, sirf `supabaseAdmin.from('notifications').insert`):
+- **Campaigns**: status change (active/paused/completed), send milestones, errors → `src/lib/send/scheduler.functions.ts` + campaign mutation points
+- **Replies**: new reply classified → `src/lib/replies/classify-reply.server.ts`
+- **Inbox health**: disconnect / auth fail / bounce spike → mailbox-health hook
+- **Warmup**: daily summary / paused → warmup hooks
+- **Billing**: paddle webhook events (success, failed, plan change, trial ending) → `src/routes/api/public/hooks/paddle.ts`
 
-**2. SECURITY DEFINER functions — lock down anon/auth EXECUTE**
+Helper: `src/lib/notifications.server.ts` → `notifyUser(userId, payload)` + `notifyUsers([...])` so call sites stay one-liner.
 
-In internal helpers se anon + authenticated ka EXECUTE revoke karenge (sirf service_role bulayega):
-- `enqueue_email`, `delete_email`, `read_email_batch`, `move_to_dlq`
-- `increment_inbox_send_count`
-- `handle_new_user`, `touch_updated_at`, `update_roadmap_vote_count` (yeh sab triggers hain, RPC se call hone ki zarurat nahi)
-- `has_role` (RLS ke andar SECURITY DEFINER chain se chalti hai, direct RPC zaruri nahi — agar koi jagah client se bulati ho to ham rok dein)
+### UI
 
-**Public/authenticated rakhenge** (intentional, memory mein already noted):
-- `beta_spots_remaining` (anon — pricing page)
-- `reserve_beta_spot` (authenticated — signup)
+**Bell in top header** (`src/routes/_authenticated.tsx`)
+- Bell icon + unread badge (red dot with count) before "Systems Optimal"
+- Click → Popover with last 20 notifications, severity-colored dot, time ago, title, body, optional link → marks read on click
+- Footer: "Mark all read" + "View all"
+- Realtime: subscribe to `notifications` filtered by `user_id` → invalidate query + bump count
+- New `NotificationsBell.tsx` + `NotificationItem.tsx` components
 
-**3. `webhook_events` — RLS enabled, no policy**
+**Admin broadcast panel** (`src/routes/_authenticated/admin.notifications.tsx`)
+- Form: Title, Body (textarea), Link (optional), Severity (select), Target (radio: All / Specific user / Plan)
+  - Specific user → email autocomplete (search profiles)
+  - Plan → select (beta/starter/growth/agency)
+- Submit → `adminSendBroadcast` → toast with recipients_count
+- Below: history table of past broadcasts
+- Add nav entry in admin sidebar (`admin.tsx`)
 
-Linter complain karta hai. Service-role-only access intentional hai. Ek explicit `USING (false)` deny-all policy add karenge taa ke linter satisfied ho jaye aur intent code mein dikhayi de.
+### Out of scope (confirmed)
+- No email delivery, no toast popups — bell-only as you chose
+- No "full notifications page" route — popover only
 
----
-
-### B. As-accepted (no code change, sirf security memory update + ignore)
-
-- **`contact_submissions` PII** — finding khud kehti hai "acceptable as currently structured". Rate-limiting deliberately add nahi kar rahe (backend mein proper rate-limit primitives abhi nahi hain — yeh known gap hai). Memory mein note kar denge.
-- **SECURITY DEFINER warnings on `beta_spots_remaining` / `reserve_beta_spot`** — intentional, already memory mein hai.
-
-In findings ko scanner mein "ignore" mark kar denge with proper explanation.
-
----
-
-### Technical details
-
-**Migration SQL (single file):**
-
-```sql
--- 1) Drop referrer-facing SELECT policies that leak referred_user_id
-DROP POLICY IF EXISTS "referrer reads own referrals" ON public.referrals;
-DROP POLICY IF EXISTS "referrer reads own commissions" ON public.referral_commissions;
-DROP POLICY IF EXISTS "referrer reads own payouts" ON public.referral_payouts;
-DROP POLICY IF EXISTS "referrer reads own clicks" ON public.referral_clicks;
-
--- 2) Lock down SECURITY DEFINER functions (anon + authenticated)
-REVOKE EXECUTE ON FUNCTION public.enqueue_email(text, jsonb) FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.delete_email(text, bigint) FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.read_email_batch(text, integer, integer) FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.move_to_dlq(text, text, bigint, jsonb) FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.increment_inbox_send_count(uuid) FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.touch_updated_at() FROM anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.update_roadmap_vote_count() FROM anon, authenticated;
--- has_role stays grantable because RLS policies call it as the invoker via SECURITY DEFINER chaining;
--- explicit grant ensures no drift:
-REVOKE EXECUTE ON FUNCTION public.has_role(uuid, app_role) FROM anon;
-GRANT EXECUTE ON FUNCTION public.has_role(uuid, app_role) TO authenticated;
-
--- 3) Explicit deny-all on webhook_events (service-role only by intent)
-CREATE POLICY "deny all client access" ON public.webhook_events
-  AS RESTRICTIVE FOR ALL TO anon, authenticated
-  USING (false) WITH CHECK (false);
-```
-
-**Code impact:** zero — `referrals.functions.ts` already uses `supabaseAdmin` for all reads. UI never queries these tables directly with the user session.
-
-**Scanner cleanup:** after migration, call `manage_security_finding` to:
-- mark_as_fixed: `referrals_referred_user_exposure`, `referral_commissions_referred_user_exposure`, `SUPA_rls_enabled_no_policy`, `SUPA_anon_security_definer_function_executable`, `SUPA_authenticated_security_definer_function_executable`
-- ignore: `contact_submissions_no_select_for_submitter` (acceptable + rate-limit deferred)
-
-**Security memory** mein add karenge: contact_submissions intentional, rate-limit pending infra, internal pgmq/trigger functions client se executable nahi.
+### Order of work
+1. Migration (tables, RLS, RPC, realtime publication)
+2. Server functions + `notifyUser` helper
+3. Bell UI in header + realtime
+4. Admin broadcast page
+5. Wire system notifications into existing campaign/reply/inbox/billing flows
