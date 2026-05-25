@@ -56,7 +56,7 @@ function AdminNotificationsPage() {
     }
     try {
       const res = await searchFn({ data: { q } });
-      setUserResults(res.items);
+      setUserResults(res.items.filter((u: any) => !!u.email).map((u: any) => ({ id: u.id as string, email: u.email as string })));
     } catch {
       setUserResults([]);
     }
