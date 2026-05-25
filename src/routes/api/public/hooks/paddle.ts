@@ -247,6 +247,16 @@ async function handleTransactionEvent(
     return;
   }
   console.log("[paddle-webhook]", type, "user", userId);
+  try {
+    const { notifyUser } = await import("@/lib/notifications.server");
+    if (type === "transaction.completed") {
+      await notifyUser(userId, { type: "billing", title: "Payment received", body: "Thanks! Your payment was processed successfully.", link: "/billing", severity: "success" });
+    } else if (type === "transaction.payment_failed") {
+      await notifyUser(userId, { type: "billing", title: "Payment failed", body: "We couldn't process your last payment. Please update your card.", link: "/billing", severity: "error" });
+    }
+  } catch (e) {
+    console.error("[paddle-webhook] notify failed", e);
+  }
   // Future: insert invoice record, increment failed-payment counter, send email.
 }
 
