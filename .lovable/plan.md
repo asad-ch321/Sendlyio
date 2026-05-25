@@ -1,61 +1,76 @@
-## Notifications System
 
-### Database (new migration)
+# LinkedIn 30-Day Content Pack — Files Only
 
-**`notifications` table** — har user ka apna row
-- `user_id`, `type` (admin_broadcast | campaign | reply | inbox_health | warmup | billing | product_update), `title`, `body`, `link` (optional, e.g. `/campaigns/{id}`), `severity` (info/success/warning/error), `read_at`, `created_at`
-- RLS: user apne notifications SELECT/UPDATE (read mark) kar sake; INSERT sirf service-role
-- Index on `(user_id, created_at desc)` aur `(user_id, read_at)` for unread count
-- Realtime publication add ki jaye taake bell badge live update ho
+App me kuch change nahi hoga. Sirf downloadable content files banenge `/mnt/documents/sendlyio-linkedin-pack/` me.
 
-**`admin_broadcasts` table** — admin ka audit log
-- `created_by`, `title`, `body`, `link`, `severity`, `target_type` (all | user | plan), `target_value` (null | user_id | plan_id), `recipients_count`, `created_at`
+## Output
 
-**RPC `send_admin_broadcast(...)`** (SECURITY DEFINER, admin-only via `has_role`)
-- target ke hisab se users resolve kare (all → profiles; plan → subscriptions join; user → single id)
-- `admin_broadcasts` me row daale + sab matching users ke liye `notifications` bulk insert kare
+```
+sendlyio-linkedin-pack/
+├── captions.docx              # All 30 captions + hashtags + post metadata
+├── graphics/
+│   ├── day-01.png             # Single 1080×1080
+│   ├── day-02.png
+│   ├── day-03-cover.png       # Carousel covers + slides
+│   ├── day-03-slide-1.png
+│   ├── day-03-slide-2.png
+│   ├── ... (etc for all carousel days)
+│   └── day-30.png
+└── README.txt                 # How to use, posting schedule, hashtag notes
+```
+Aur ek `sendlyio-linkedin-pack.zip` bhi taa-ke ek hi click me sab download ho jaye.
 
-### Server functions (`src/lib/notifications.functions.ts`)
-- `listNotifications({ limit, before })` — paginated list
-- `getUnreadCount()` — sirf count
-- `markRead({ ids })` / `markAllRead()`
-- `adminSendBroadcast({ title, body, link, severity, target })` — admin-only, calls RPC
-- `listAdminBroadcasts()` — admin history
+## Graphics
 
-### System-generated notifications (existing flows me hook)
-Service-role inserts (no UI work, sirf `supabaseAdmin.from('notifications').insert`):
-- **Campaigns**: status change (active/paused/completed), send milestones, errors → `src/lib/send/scheduler.functions.ts` + campaign mutation points
-- **Replies**: new reply classified → `src/lib/replies/classify-reply.server.ts`
-- **Inbox health**: disconnect / auth fail / bounce spike → mailbox-health hook
-- **Warmup**: daily summary / paused → warmup hooks
-- **Billing**: paddle webhook events (success, failed, plan change, trial ending) → `src/routes/api/public/hooks/paddle.ts`
+- 1080×1080 PNG (LinkedIn square feed)
+- Light theme: white/cream bg (#fafaf9) + violet gradient accents (#7c3aed → #a855f7 → #ec4899)
+- Inter / Geist font (system fallback fine)
+- Sendlyio logo mark top-left har graphic me
+- 16 reusable Python templates (Pillow) banayenge — har Day apna template + content use karega:
+  1. CenterStatement (Day 1)
+  2. PollCard (Day 2)
+  3. CarouselCover + ReasonSlide + CTASlide (Day 3, 6, 8, 14, 18, 22, 27)
+  4. SplitStatement (Day 4)
+  5. FeatureChecklist (Day 5, 12)
+  6. NumberedList (Day 7, 25)
+  7. QuoteCard (Day 9, 20)
+  8. CTAButtonCard (Day 10)
+  9. StepFlow (Day 11, 23)
+  10. BigStatCard (Day 13, 24)
+  11. MilestoneCard (Day 15, 30)
+  12. NotThis (Day 16)
+  13. CompareCard (Day 17, 26)
+  14. TierBars (Day 19)
+  15. QuadrantCard (Day 21)
+  16. CalendarCard (Day 28)
+  17. UrgencyCard (Day 29)
 
-Helper: `src/lib/notifications.server.ts` → `notifyUser(userId, payload)` + `notifyUsers([...])` so call sites stay one-liner.
+Carousel posts (Days 3, 6, 8, 14, 18, 22, 27) ke har slide alag PNG hoga.
 
-### UI
+## Captions Doc (DOCX)
 
-**Bell in top header** (`src/routes/_authenticated.tsx`)
-- Bell icon + unread badge (red dot with count) before "Systems Optimal"
-- Click → Popover with last 20 notifications, severity-colored dot, time ago, title, body, optional link → marks read on click
-- Footer: "Mark all read" + "View all"
-- Realtime: subscribe to `notifications` filtered by `user_id` → invalidate query + bump count
-- New `NotificationsBell.tsx` + `NotificationItem.tsx` components
+Har post ek section:
+- **Day N · Goal · Format** (heading)
+- **Title:** ...
+- **Caption:** full caption text
+- **Hashtags:** `#ColdEmail #Sendlyio + 3 relevant`
+- **Graphic file(s):** `day-XX.png` (referenced filenames)
+- Divider
 
-**Admin broadcast panel** (`src/routes/_authenticated/admin.notifications.tsx`)
-- Form: Title, Body (textarea), Link (optional), Severity (select), Target (radio: All / Specific user / Plan)
-  - Specific user → email autocomplete (search profiles)
-  - Plan → select (beta/starter/growth/agency)
-- Submit → `adminSendBroadcast` → toast with recipients_count
-- Below: history table of past broadcasts
-- Add nav entry in admin sidebar (`admin.tsx`)
+## Tech
 
-### Out of scope (confirmed)
-- No email delivery, no toast popups — bell-only as you chose
-- No "full notifications page" route — popover only
+- Python + Pillow for graphics (no AI image gen — clean typographic designs, fast, deterministic)
+- python-docx for captions doc
+- Inter/Geist fonts download karenge (Google Fonts) for consistent typography
+- Final QA: convert sample 3-4 PNGs to inspect — alignment, contrast, no clipping
 
-### Order of work
-1. Migration (tables, RLS, RPC, realtime publication)
-2. Server functions + `notifyUser` helper
-3. Bell UI in header + realtime
-4. Admin broadcast page
-5. Wire system notifications into existing campaign/reply/inbox/billing flows
+## Hashtag Set
+
+Base: `#ColdEmail #Sendlyio`
++ 3 per post from: `#B2B #SaaS #Outreach #Deliverability #Founders #SalesTips #LeadGen #Email #StartupTools #Growth #Agency #Marketing #BookMeetings`
+
+## Out of Scope
+
+- App code me kuch change nahi
+- Founder photo Day 20 — placeholder quote design (real photo baad me swap kar sakte ho)
+- LinkedIn API se auto-post nahi — manual upload
