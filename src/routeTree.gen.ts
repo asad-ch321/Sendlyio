@@ -50,6 +50,7 @@ import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminSeoRouteImport } from './routes/_authenticated/admin.seo'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
+import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin.notifications'
 import { Route as AuthenticatedAdminContactRouteImport } from './routes/_authenticated/admin.contact'
 import { Route as AuthenticatedAdminBlogRouteImport } from './routes/_authenticated/admin.blog'
 import { Route as AuthenticatedAdminBlogIndexRouteImport } from './routes/_authenticated/admin.blog.index'
@@ -276,6 +277,12 @@ const AuthenticatedAdminRoadmapRoute =
     path: '/roadmap',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminNotificationsRoute =
+  AuthenticatedAdminNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminContactRoute =
   AuthenticatedAdminContactRouteImport.update({
     id: '/contact',
@@ -403,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/vs/smartlead': typeof VsSmartleadRoute
   '/admin/blog': typeof AuthenticatedAdminBlogRouteWithChildren
   '/admin/contact': typeof AuthenticatedAdminContactRoute
+  '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/admin/seo': typeof AuthenticatedAdminSeoRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -459,6 +467,7 @@ export interface FileRoutesByTo {
   '/vs/lemlist': typeof VsLemlistRoute
   '/vs/smartlead': typeof VsSmartleadRoute
   '/admin/contact': typeof AuthenticatedAdminContactRoute
+  '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/admin/seo': typeof AuthenticatedAdminSeoRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -519,6 +528,7 @@ export interface FileRoutesById {
   '/vs/smartlead': typeof VsSmartleadRoute
   '/_authenticated/admin/blog': typeof AuthenticatedAdminBlogRouteWithChildren
   '/_authenticated/admin/contact': typeof AuthenticatedAdminContactRoute
+  '/_authenticated/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/_authenticated/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
   '/_authenticated/admin/seo': typeof AuthenticatedAdminSeoRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -579,6 +589,7 @@ export interface FileRouteTypes {
     | '/vs/smartlead'
     | '/admin/blog'
     | '/admin/contact'
+    | '/admin/notifications'
     | '/admin/roadmap'
     | '/admin/seo'
     | '/admin/users'
@@ -635,6 +646,7 @@ export interface FileRouteTypes {
     | '/vs/lemlist'
     | '/vs/smartlead'
     | '/admin/contact'
+    | '/admin/notifications'
     | '/admin/roadmap'
     | '/admin/seo'
     | '/admin/users'
@@ -694,6 +706,7 @@ export interface FileRouteTypes {
     | '/vs/smartlead'
     | '/_authenticated/admin/blog'
     | '/_authenticated/admin/contact'
+    | '/_authenticated/admin/notifications'
     | '/_authenticated/admin/roadmap'
     | '/_authenticated/admin/seo'
     | '/_authenticated/admin/users'
@@ -1043,6 +1056,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/notifications': {
+      id: '/_authenticated/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AuthenticatedAdminNotificationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/contact': {
       id: '/_authenticated/admin/contact'
       path: '/contact'
@@ -1179,6 +1199,7 @@ const AuthenticatedAdminBlogRouteWithChildren =
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminBlogRoute: typeof AuthenticatedAdminBlogRouteWithChildren
   AuthenticatedAdminContactRoute: typeof AuthenticatedAdminContactRoute
+  AuthenticatedAdminNotificationsRoute: typeof AuthenticatedAdminNotificationsRoute
   AuthenticatedAdminRoadmapRoute: typeof AuthenticatedAdminRoadmapRoute
   AuthenticatedAdminSeoRoute: typeof AuthenticatedAdminSeoRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
@@ -1188,6 +1209,7 @@ interface AuthenticatedAdminRouteChildren {
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminBlogRoute: AuthenticatedAdminBlogRouteWithChildren,
   AuthenticatedAdminContactRoute: AuthenticatedAdminContactRoute,
+  AuthenticatedAdminNotificationsRoute: AuthenticatedAdminNotificationsRoute,
   AuthenticatedAdminRoadmapRoute: AuthenticatedAdminRoadmapRoute,
   AuthenticatedAdminSeoRoute: AuthenticatedAdminSeoRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
@@ -1292,13 +1314,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

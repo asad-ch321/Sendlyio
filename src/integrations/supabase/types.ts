@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_broadcasts: {
+        Row: {
+          body: string | null
+          created_at: string
+          created_by: string
+          id: string
+          link: string | null
+          recipients_count: number
+          severity: string
+          target_type: string
+          target_value: string | null
+          title: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          link?: string | null
+          recipients_count?: number
+          severity?: string
+          target_type: string
+          target_value?: string | null
+          title: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          link?: string | null
+          recipients_count?: number
+          severity?: string
+          target_type?: string
+          target_value?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       agent_sessions: {
         Row: {
           brief: Json
@@ -859,6 +898,42 @@ export type Database = {
           spam_count?: number
           spam_rate?: number
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          link: string | null
+          read_at: string | null
+          severity: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          link?: string | null
+          read_at?: string | null
+          severity?: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          link?: string | null
+          read_at?: string | null
+          severity?: string
+          title?: string
+          type?: string
           user_id?: string
         }
         Relationships: []
@@ -1745,6 +1820,17 @@ export type Database = {
         }[]
       }
       reserve_beta_spot: { Args: never; Returns: Json }
+      send_admin_broadcast: {
+        Args: {
+          _body: string
+          _link: string
+          _severity: string
+          _target_type: string
+          _target_value: string
+          _title: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "user" | "moderator"
