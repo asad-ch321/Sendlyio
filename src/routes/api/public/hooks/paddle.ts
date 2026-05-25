@@ -208,6 +208,22 @@ async function handleSubscriptionEvent(
   }
 
   console.log("[paddle-webhook]", type, "user", userId, "plan", planId);
+
+  // Notify user
+  try {
+    const { notifyUser } = await import("@/lib/notifications.server");
+    if (type === "subscription.created" || type === "subscription.activated") {
+      await notifyUser(userId, { type: "billing", title: "Subscription activated", body: planId ? `Your ${planId} plan is now active.` : "Your subscription is active.", link: "/billing", severity: "success" });
+    } else if (type === "subscription.canceled") {
+      await notifyUser(userId, { type: "billing", title: "Subscription canceled", body: "Your subscription has been canceled.", link: "/billing", severity: "warning" });
+    } else if (type === "subscription.updated" && planId) {
+      await notifyUser(userId, { type: "billing", title: "Plan updated", body: `You're now on the ${planId} plan.`, link: "/billing", severity: "info" });
+    } else if (type === "subscription.past_due" || status === "past_due") {
+      await notifyUser(userId, { type: "billing", title: "Payment past due", body: "Please update your payment method.", link: "/billing", severity: "error" });
+    }
+  } catch (e) {
+    console.error("[paddle-webhook] notify failed", e);
+  }
 }
 
 async function handleTransactionEvent(
