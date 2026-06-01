@@ -305,18 +305,6 @@ function InboxesPage() {
   const fetchInboxes = useServerFn(listInboxes);
   const removeFn = useServerFn(deleteInbox);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("connected") === "gmail") {
-      toast.success("Gmail connected successfully");
-      window.history.replaceState({}, "", "/inboxes");
-    }
-    const err = params.get("oauth_error");
-    if (err) {
-      toast.error(`Gmail connection failed: ${err}`);
-      window.history.replaceState({}, "", "/inboxes");
-    }
-  }, []);
 
   const { data: inboxes, isLoading } = useQuery({
     queryKey: ["inboxes"], queryFn: () => fetchInboxes(),
