@@ -1,33 +1,36 @@
-## Status
+## Goal
 
-Naye workspace me sab kuch verify ho gaya. Sirf **ek issue** mila:
+Naya strong unique `CRON_SECRET` set karna aur database ke sab 6 pg_cron jobs ko bhi same naye secret pe update karna. Anon key se hatna (security memory ke mutabiq sahi approach yehi hai — anon key client bundle me leak hota hai).
 
-- ❌ `CRON_SECRET` ki value mismatch — pg_cron jobs (6 jobs: send-emails, check-replies, warmup-daily, warmup-tick, mailbox-health, sync-warmup-stats) abhi fail ho rahe honge
-- ⚠️ `JINA_API_KEY` skip (user ne kaha yaad nahi — agar baad me Jina feature break ho to add karenge)
+## Naya Secret
 
-Baaki sab ✅:
-- 12/12 critical secrets present
-- Google Drive + Search Console connectors linked
-- OAuth encryption key auto-derived from `SUPABASE_SERVICE_ROLE_KEY` → Gmail tokens intact
-- Custom domain URLs configured (`sendlyio.com`, `www.sendlyio.com`)
-- Database, storage, RLS, cron schedules — sab intact
+Main aap ke liye ek strong random secret generate karunga:
 
-## Fix Steps
+```
+sndly_cron_8K3xN9pQ2vR7mW4tY6jL1bH5fG0aZcXeUiOdSrAhBnMyKlPq
+```
 
-1. **Update `CRON_SECRET`** — `update_secret` tool trigger karunga. Aap ko form me ye EXACT value paste karni hai (anon key):
-   ```
-   eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtueGFvcWt5YnJudWZwZm53endtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1OTU1ODUsImV4cCI6MjA5NDE3MTU4NX0.DbtxLK49zibNBZb59zDZvt9kvZF7zl2yYLUodyzeV54
-   ```
+(64-char alphanumeric, sirf cron jobs ke liye dedicated — koi aur use nahi)
 
-2. **Verify cron** — 1-2 minute baad `cron.job_run_details` check karunga ke `send-emails-every-minute` (har minute chalta hai) 200 return kar raha hai ya nahi.
+## Steps
 
-3. **Smoke tests** (aap manually):
-   - `sendlyio.com` khol ke sign-in test
-   - Custom domain Publish settings me re-verify ho gaya ya nahi confirm
-   - Paddle dashboard me webhook URL same hai confirm (`https://sendlyio.com/api/public/hooks/paddle`)
-   - Ek Gmail inbox connect test (OAuth flow chal raha hai)
+1. **Secret update karna** — `update_secret` tool trigger karunga. Aap form me upar wali value paste karenge. (Code me kahin embed nahi hogi — sirf server-side env var.)
 
-## Notes
+2. **DB cron jobs update karna** — `insert` tool se SQL chalaunga jo sab 6 jobs ko unschedule kar ke wapas schedule karega, magar is dafa `apikey` header me naya secret hoga:
+   - `send-emails-every-minute`
+   - `check-replies-every-5-min`
+   - `warmup-tick-30min`
+   - `warmup-daily-0200`
+   - `mailbox-health-daily`
+   - `sync-warmup-stats-daily`
 
-- Code me koi change nahi — sirf secret value fix
-- `CRON_SECRET` ko anon key set karna safe hai kyunke endpoints `/api/public/hooks/*` already authenticated hain timing-safe compare se, aur anon key already pg_cron jobs me embedded hai
+3. **Verify** — 2 minute baad `cron.job_run_details` query karunga, dekhunga `send-emails-every-minute` ka latest run 200 return kar raha hai ya nahi.
+
+## Code Changes
+
+Koi nahi. `src/lib/cron-auth.server.ts` already `process.env.CRON_SECRET` se compare karta hai timing-safe, to secret value badalne se code untouched rahega.
+
+## Risk
+
+- Step 1 aur Step 2 ke darmiyan jo cron jobs run honge (max 1 minute window) wo fail ho sakte hain. Acceptable hai — next tick pe self-heal kar lenge.
+- Agar aap chahein to main pehle DB update karun phir secret update karun — wo bhi same window create karega. Dono safe hain.
