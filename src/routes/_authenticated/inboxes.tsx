@@ -282,7 +282,7 @@ function ConnectDialog() {
               <div className="space-y-1">
                 <Label>Daily send limit</Label>
                 <Input type="number" min={1} max={2000} value={form.daily_limit} onChange={(e) => setForm({ ...form, daily_limit: Number(e.target.value) })} />
-                <p className="text-xs text-muted-foreground">Provider ki daily send cap se neeche rakhein (Gmail: 500, Outlook: 300, Yahoo: 500, Zoho: 200).</p>
+                <p className="text-xs text-muted-foreground">Keep this below your provider's daily send cap (Gmail: 500, Outlook: 300, Yahoo: 500, Zoho: 200).</p>
               </div>
             </div>
 
