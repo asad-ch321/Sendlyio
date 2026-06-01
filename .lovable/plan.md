@@ -1,58 +1,40 @@
-# Gmail Connect Fix — "Access blocked: This app's request is invalid"
+## Goal
 
-## Root cause
+`/inboxes` par "Connect Gmail" OAuth button hatana hai. Iski jagah ek guided 2-step "Connect inbox" flow banana hai jisme user pehle apna email provider chunay, phir uss provider ke liye specific setup instructions (app password kahan se banani hai) dekhe, aur SMTP/IMAP fields pre-filled mil jayein.
 
-Yeh error **Google ke taraf se** aata hai (app code se nahi). Iska matlab Google Cloud Console me jo OAuth client (`GOOGLE_OAUTH_CLIENT_ID`) configured hai, uske settings app ke actual request se match nahi karte. Code bilkul theek hai — koi code change nahi chahiye.
+## Scope
 
-App ka redirect URI hardcoded hai:
-```
-https://sendly-ai-spark.lovable.app/api/oauth/google/callback
-```
-(file: `src/lib/oauth-origin.server.ts`)
+Frontend-only changes. SMTP/IMAP backend (`connectSmtpInbox`) already kaam karta hai — usse touch nahi karenge. Google OAuth ki server-side files (`google-oauth.functions.ts`, `/api/oauth/google/callback`) abhi rehne denge (sirf UI se unlink karenge) taake agar baad mein dobara enable karna ho to easy ho.
 
-Aur scopes request hote hain: `userinfo.email`, `userinfo.profile`, `gmail.send`, `gmail.readonly`.
+## Changes
 
-"Access blocked / request is invalid" generally in 3 wajah se aata hai:
-1. **Redirect URI** Google OAuth client me whitelisted nahi
-2. **Gmail API** Google Cloud project me enabled nahi
-3. App **Testing mode** me hai aur aapka Google account test users me add nahi, ya sensitive scopes (gmail.*) bina verification ke external users ko block ho rahe hain
+### 1. `src/routes/_authenticated/inboxes.tsx`
+- `ConnectGoogleButton` component aur uska usage hatao.
+- `startGoogleOAuth` import hatao.
+- `useEffect` se `connected=gmail` / `oauth_error` query param handling hatao.
+- `ConnectDialog` ko 2-step wizard banao:
+  - **Step 1 — Provider pick:** 5 cards/tiles — Gmail, Outlook, Yahoo, Zoho, Custom SMTP. Har card pe icon + name.
+  - **Step 2 — Setup + form:**
+    - Top par provider-specific "How to get your app password" guide (collapsible/Alert):
+      - **Gmail:** 2FA on karo → https://myaccount.google.com/apppasswords → "Mail" app password generate karo → 16-char password ko SMTP/IMAP password mein paste karo.
+      - **Outlook:** https://account.microsoft.com/security → Advanced security → App passwords → create. (Note: personal accounts only; work/school accounts mein admin se enable karwana hota hai.)
+      - **Yahoo:** https://login.yahoo.com/account/security → "Generate app password" → Mail.
+      - **Zoho:** https://accounts.zoho.com/home#security/app_passwords → generate karo.
+      - **Custom:** Apne provider ki SMTP/IMAP docs follow karo; host, port, SSL/TLS settings manually.
+    - Existing form fields (email, SMTP host/port/user/password, IMAP) — preset se auto-fill, sirf custom mein editable host/port.
+    - "Back" button taake user provider change kar sake.
+- `PRESETS` mein Yahoo add karo: `smtp.mail.yahoo.com:465 SSL`, `imap.mail.yahoo.com:993 SSL`.
 
-## Fix steps (Google Cloud Console me — koi code edit nahi)
+### 2. Naya constants block (same file ya `src/lib/inboxes/providers.ts`)
+- Provider metadata array: `{ id, name, icon, preset, guide: { steps: string[], link: string } }`.
 
-Aap apne Google Cloud project me jaayein jahan ye OAuth client banaya tha:
+## Out of scope
+- Backend / DB changes.
+- Outlook OAuth implementation.
+- Google OAuth server route deletion.
+- Marketing pages (`features.tsx`, `integrations.tsx`) mein Gmail OAuth mentions — alag turn mein kar sakte hain agar user bole.
 
-### 1. Authorized redirect URIs
-APIs & Services → Credentials → apna OAuth 2.0 Client ID kholein → **Authorized redirect URIs** me ye exact URL add karein:
-```
-https://sendly-ai-spark.lovable.app/api/oauth/google/callback
-```
-(Trailing slash nahi, exact spelling.) Save karein.
-
-### 2. Authorized JavaScript origins (optional but recommended)
-```
-https://sendly-ai-spark.lovable.app
-https://sendlyio.com
-https://www.sendlyio.com
-```
-
-### 3. Gmail API enable
-APIs & Services → Library → "Gmail API" search → **Enable**.
-
-### 4. OAuth consent screen
-APIs & Services → OAuth consent screen:
-- Scopes list me `gmail.send` aur `gmail.readonly` (restricted scopes) present hone chahiye
-- Agar app **Testing** status me hai: apna Google account **Test users** me add karein, ya app ko **Publish** kar dein (production)
-- Production publish karne ke liye Google ko verification ke liye submit karna padta hai for gmail.* scopes — beta/testing ke liye Test users add karna sabse fast hai
-
-### 5. Retry
-Save karne ke ~1 minute baad sendlyio.com pe Connect Gmail dobara try karein.
-
-## Agar phir bhi fail ho
-
-Mujhe screen ka exact error text bhejein (jo Google's red error page me "Error 400" ke neeche details ya "Show error details" me dikhta hai — usually `redirect_uri_mismatch`, `invalid_client`, `access_denied`, ya `admin_policy_enforced`). Us specific code se main exact fix bata dunga.
-
-## What I will NOT change
-
-- App code (`google-oauth.functions.ts`, `oauth-origin.server.ts`, callback route) — sab correct hai
-- `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` secrets — abhi set hain
-- Redirect URI ya domain logic
+## UX notes
+- Dialog width same (`sm:max-w-2xl`).
+- Provider tiles grid: 2 cols mobile, 3 cols desktop.
+- Setup guide ek `Alert`/bordered box mein numbered list ke saath, external link `target="_blank"`.
