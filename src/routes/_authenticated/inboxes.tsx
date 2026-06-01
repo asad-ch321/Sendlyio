@@ -183,7 +183,7 @@ function ConnectDialog() {
                 <span className="text-xl">{providerMeta.emoji}</span> Connect {providerMeta.name}
               </DialogTitle>
               <DialogDescription>
-                SMTP se emails bhejenge aur IMAP se replies detect karenge.
+                We'll send emails via SMTP and detect replies via IMAP.
               </DialogDescription>
             </DialogHeader>
 
