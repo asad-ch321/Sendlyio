@@ -1,36 +1,58 @@
-## Goal
+# Gmail Connect Fix — "Access blocked: This app's request is invalid"
 
-Naya strong unique `CRON_SECRET` set karna aur database ke sab 6 pg_cron jobs ko bhi same naye secret pe update karna. Anon key se hatna (security memory ke mutabiq sahi approach yehi hai — anon key client bundle me leak hota hai).
+## Root cause
 
-## Naya Secret
+Yeh error **Google ke taraf se** aata hai (app code se nahi). Iska matlab Google Cloud Console me jo OAuth client (`GOOGLE_OAUTH_CLIENT_ID`) configured hai, uske settings app ke actual request se match nahi karte. Code bilkul theek hai — koi code change nahi chahiye.
 
-Main aap ke liye ek strong random secret generate karunga:
-
+App ka redirect URI hardcoded hai:
 ```
-sndly_cron_8K3xN9pQ2vR7mW4tY6jL1bH5fG0aZcXeUiOdSrAhBnMyKlPq
+https://sendly-ai-spark.lovable.app/api/oauth/google/callback
+```
+(file: `src/lib/oauth-origin.server.ts`)
+
+Aur scopes request hote hain: `userinfo.email`, `userinfo.profile`, `gmail.send`, `gmail.readonly`.
+
+"Access blocked / request is invalid" generally in 3 wajah se aata hai:
+1. **Redirect URI** Google OAuth client me whitelisted nahi
+2. **Gmail API** Google Cloud project me enabled nahi
+3. App **Testing mode** me hai aur aapka Google account test users me add nahi, ya sensitive scopes (gmail.*) bina verification ke external users ko block ho rahe hain
+
+## Fix steps (Google Cloud Console me — koi code edit nahi)
+
+Aap apne Google Cloud project me jaayein jahan ye OAuth client banaya tha:
+
+### 1. Authorized redirect URIs
+APIs & Services → Credentials → apna OAuth 2.0 Client ID kholein → **Authorized redirect URIs** me ye exact URL add karein:
+```
+https://sendly-ai-spark.lovable.app/api/oauth/google/callback
+```
+(Trailing slash nahi, exact spelling.) Save karein.
+
+### 2. Authorized JavaScript origins (optional but recommended)
+```
+https://sendly-ai-spark.lovable.app
+https://sendlyio.com
+https://www.sendlyio.com
 ```
 
-(64-char alphanumeric, sirf cron jobs ke liye dedicated — koi aur use nahi)
+### 3. Gmail API enable
+APIs & Services → Library → "Gmail API" search → **Enable**.
 
-## Steps
+### 4. OAuth consent screen
+APIs & Services → OAuth consent screen:
+- Scopes list me `gmail.send` aur `gmail.readonly` (restricted scopes) present hone chahiye
+- Agar app **Testing** status me hai: apna Google account **Test users** me add karein, ya app ko **Publish** kar dein (production)
+- Production publish karne ke liye Google ko verification ke liye submit karna padta hai for gmail.* scopes — beta/testing ke liye Test users add karna sabse fast hai
 
-1. **Secret update karna** — `update_secret` tool trigger karunga. Aap form me upar wali value paste karenge. (Code me kahin embed nahi hogi — sirf server-side env var.)
+### 5. Retry
+Save karne ke ~1 minute baad sendlyio.com pe Connect Gmail dobara try karein.
 
-2. **DB cron jobs update karna** — `insert` tool se SQL chalaunga jo sab 6 jobs ko unschedule kar ke wapas schedule karega, magar is dafa `apikey` header me naya secret hoga:
-   - `send-emails-every-minute`
-   - `check-replies-every-5-min`
-   - `warmup-tick-30min`
-   - `warmup-daily-0200`
-   - `mailbox-health-daily`
-   - `sync-warmup-stats-daily`
+## Agar phir bhi fail ho
 
-3. **Verify** — 2 minute baad `cron.job_run_details` query karunga, dekhunga `send-emails-every-minute` ka latest run 200 return kar raha hai ya nahi.
+Mujhe screen ka exact error text bhejein (jo Google's red error page me "Error 400" ke neeche details ya "Show error details" me dikhta hai — usually `redirect_uri_mismatch`, `invalid_client`, `access_denied`, ya `admin_policy_enforced`). Us specific code se main exact fix bata dunga.
 
-## Code Changes
+## What I will NOT change
 
-Koi nahi. `src/lib/cron-auth.server.ts` already `process.env.CRON_SECRET` se compare karta hai timing-safe, to secret value badalne se code untouched rahega.
-
-## Risk
-
-- Step 1 aur Step 2 ke darmiyan jo cron jobs run honge (max 1 minute window) wo fail ho sakte hain. Acceptable hai — next tick pe self-heal kar lenge.
-- Agar aap chahein to main pehle DB update karun phir secret update karun — wo bhi same window create karega. Dono safe hain.
+- App code (`google-oauth.functions.ts`, `oauth-origin.server.ts`, callback route) — sab correct hai
+- `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` secrets — abhi set hain
+- Redirect URI ya domain logic
