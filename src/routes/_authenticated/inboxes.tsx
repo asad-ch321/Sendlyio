@@ -35,69 +35,69 @@ const PRESETS: Record<ProviderId, { smtp_host: string; smtp_port: number; imap_h
 };
 
 const PROVIDERS: { id: ProviderId; name: string; emoji: string; subtitle: string }[] = [
-  { id: "gmail", name: "Gmail", emoji: "✉️", subtitle: "Google Workspace ya personal Gmail" },
+  { id: "gmail", name: "Gmail", emoji: "✉️", subtitle: "Google Workspace or personal Gmail" },
   { id: "outlook", name: "Outlook", emoji: "📧", subtitle: "Outlook.com / Office 365" },
   { id: "yahoo", name: "Yahoo", emoji: "💌", subtitle: "Yahoo Mail" },
   { id: "zoho", name: "Zoho", emoji: "📬", subtitle: "Zoho Mail" },
-  { id: "custom", name: "Custom SMTP", emoji: "🛠️", subtitle: "Koi bhi provider — manual settings" },
+  { id: "custom", name: "Custom SMTP", emoji: "🛠️", subtitle: "Any provider — manual settings" },
 ];
 
 const GUIDES: Record<ProviderId, { title: string; link?: string; linkLabel?: string; steps: string[]; note?: string }> = {
   gmail: {
-    title: "Gmail App Password kese banayein",
+    title: "How to create a Gmail App Password",
     link: "https://myaccount.google.com/apppasswords",
     linkLabel: "Open Google App Passwords",
     steps: [
-      "Apne Google account mein 2-Step Verification ON karein (myaccount.google.com/security).",
-      "Phir App Passwords page kholein (upar link).",
-      "App: 'Mail', Device: 'Other' (Sendlyio) likh ke Generate karein.",
-      "16-character password copy karein aur neeche SMTP + IMAP password fields mein paste karein.",
+      "Turn on 2-Step Verification on your Google account (myaccount.google.com/security).",
+      "Open the App Passwords page (link above).",
+      "Select App: 'Mail', Device: 'Other' (Sendlyio), then click Generate.",
+      "Copy the 16-character password and paste it into the SMTP and IMAP password fields below.",
     ],
-    note: "Workspace admin ne agar app passwords disable kiye hain to admin se enable karwana hoga.",
+    note: "If your Workspace admin has disabled app passwords, ask them to enable it.",
   },
   outlook: {
-    title: "Outlook App Password kese banayein",
+    title: "How to create an Outlook App Password",
     link: "https://account.microsoft.com/security",
     linkLabel: "Open Microsoft Security",
     steps: [
-      "Microsoft account security page kholein (upar link).",
-      "'Advanced security options' → 'App passwords' par jayein.",
-      "'Create a new app password' click karein aur generate ho hone wala password copy karein.",
-      "Neeche SMTP + IMAP password fields mein paste karein.",
+      "Open your Microsoft account security page (link above).",
+      "Go to 'Advanced security options' → 'App passwords'.",
+      "Click 'Create a new app password' and copy the generated password.",
+      "Paste it into the SMTP and IMAP password fields below.",
     ],
-    note: "Personal Outlook accounts ke liye 2FA ON hona zaroori hai. Work/school accounts mein IT admin se SMTP AUTH enable karwana parta hai.",
+    note: "For personal Outlook accounts, 2FA must be enabled. For work/school accounts, your IT admin needs to enable SMTP AUTH.",
   },
   yahoo: {
-    title: "Yahoo App Password kese banayein",
+    title: "How to create a Yahoo App Password",
     link: "https://login.yahoo.com/account/security",
     linkLabel: "Open Yahoo Account Security",
     steps: [
-      "Yahoo Account Security page kholein (upar link).",
-      "2-step verification ON karein agar nahi hai.",
-      "'Generate app password' click karein → 'Other app' select karke Sendlyio name dein.",
-      "Generated password copy karke SMTP + IMAP password fields mein paste karein.",
+      "Open the Yahoo Account Security page (link above).",
+      "Turn on 2-step verification if it isn't already enabled.",
+      "Click 'Generate app password' → select 'Other app' and name it Sendlyio.",
+      "Copy the generated password and paste it into the SMTP and IMAP password fields below.",
     ],
   },
   zoho: {
-    title: "Zoho App Password kese banayein",
+    title: "How to create a Zoho App Password",
     link: "https://accounts.zoho.com/home#security/app_passwords",
     linkLabel: "Open Zoho App Passwords",
     steps: [
-      "Zoho Account → Security → App Passwords kholein (upar link).",
-      "'Generate New Password' click karein, naam 'Sendlyio' likhein.",
-      "Generated password ko SMTP + IMAP password fields mein paste karein.",
+      "Open Zoho Account → Security → App Passwords (link above).",
+      "Click 'Generate New Password' and name it 'Sendlyio'.",
+      "Paste the generated password into the SMTP and IMAP password fields below.",
     ],
-    note: "Free Zoho accounts mein SMTP/IMAP access alag se enable karna parta hai — Mail Settings → IMAP Access se ON karein.",
+    note: "Free Zoho accounts need SMTP/IMAP access enabled separately — turn it on under Mail Settings → IMAP Access.",
   },
   custom: {
     title: "Custom SMTP / IMAP setup",
     steps: [
-      "Apne email provider ki SMTP aur IMAP settings docs check karein.",
-      "SMTP host, port (usually 465 SSL ya 587 STARTTLS) aur IMAP host, port (usually 993 SSL) note karein.",
-      "Username usually aapka full email address hota hai. Password aapka mailbox password ya app password.",
-      "Neeche fields manually bharein aur Connect dabayein.",
+      "Check your email provider's SMTP and IMAP settings docs.",
+      "Note the SMTP host, port (usually 465 SSL or 587 STARTTLS) and IMAP host, port (usually 993 SSL).",
+      "Username is usually your full email address. Password is your mailbox password or an app password.",
+      "Fill in the fields below manually and click Connect.",
     ],
-    note: "Agar test fail ho to host/port aur SSL/TLS toggle dobara check karein.",
+    note: "If the test fails, double-check host/port and the SSL/TLS toggle.",
   },
 };
 
@@ -151,9 +151,9 @@ function ConnectDialog() {
         {step === "pick" ? (
           <>
             <DialogHeader>
-              <DialogTitle>Apna email provider chunein</DialogTitle>
+              <DialogTitle>Choose your email provider</DialogTitle>
               <DialogDescription>
-                Jis service se aap emails bhejna chahte hain woh select karein. Next step pe setup guide milegi.
+                Select the service you want to send emails from. You'll get a setup guide on the next step.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -183,7 +183,7 @@ function ConnectDialog() {
                 <span className="text-xl">{providerMeta.emoji}</span> Connect {providerMeta.name}
               </DialogTitle>
               <DialogDescription>
-                SMTP se emails bhejenge aur IMAP se replies detect karenge.
+                We'll send emails via SMTP and detect replies via IMAP.
               </DialogDescription>
             </DialogHeader>
 
@@ -282,7 +282,7 @@ function ConnectDialog() {
               <div className="space-y-1">
                 <Label>Daily send limit</Label>
                 <Input type="number" min={1} max={2000} value={form.daily_limit} onChange={(e) => setForm({ ...form, daily_limit: Number(e.target.value) })} />
-                <p className="text-xs text-muted-foreground">Provider ki daily send cap se neeche rakhein (Gmail: 500, Outlook: 300, Yahoo: 500, Zoho: 200).</p>
+                <p className="text-xs text-muted-foreground">Keep this below your provider's daily send cap (Gmail: 500, Outlook: 300, Yahoo: 500, Zoho: 200).</p>
               </div>
             </div>
 
