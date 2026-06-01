@@ -151,9 +151,9 @@ function ConnectDialog() {
         {step === "pick" ? (
           <>
             <DialogHeader>
-              <DialogTitle>Apna email provider chunein</DialogTitle>
+              <DialogTitle>Choose your email provider</DialogTitle>
               <DialogDescription>
-                Jis service se aap emails bhejna chahte hain woh select karein. Next step pe setup guide milegi.
+                Select the service you want to send emails from. You'll get a setup guide on the next step.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
