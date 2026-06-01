@@ -1,47 +1,33 @@
-## Transfer ke baad bachi hui setup
+## Status
 
-Maine naye workspace me secrets check kiye — **saare 5 critical secrets pehle se add hain**:
-- `CRON_SECRET` ✅
-- `GOOGLE_OAUTH_CLIENT_ID` ✅
-- `GOOGLE_OAUTH_CLIENT_SECRET` ✅
-- `PADDLE_API_KEY` ✅
-- `REOON_API_KEY` ✅
-- `LOVABLE_API_KEY` ✅ (auto-managed)
+Naye workspace me sab kuch verify ho gaya. Sirf **ek issue** mila:
 
-Bas 2 connectors link karne hain aur end-to-end verify karna hai.
+- ❌ `CRON_SECRET` ki value mismatch — pg_cron jobs (6 jobs: send-emails, check-replies, warmup-daily, warmup-tick, mailbox-health, sync-warmup-stats) abhi fail ho rahe honge
+- ⚠️ `JINA_API_KEY` skip (user ne kaha yaad nahi — agar baad me Jina feature break ho to add karenge)
 
----
+Baaki sab ✅:
+- 12/12 critical secrets present
+- Google Drive + Search Console connectors linked
+- OAuth encryption key auto-derived from `SUPABASE_SERVICE_ROLE_KEY` → Gmail tokens intact
+- Custom domain URLs configured (`sendlyio.com`, `www.sendlyio.com`)
+- Database, storage, RLS, cron schedules — sab intact
 
-### Step 1 — Google Drive connector link karein
-`standard_connectors--connect` ke through Google Drive ki connection select/create karni hai. Yeh `GOOGLE_DRIVE_API_KEY` env var inject karega jo backup/reporting features use karte hain.
+## Fix Steps
 
-### Step 2 — Google Search Console connector link karein
-Same flow GSC ke liye — `GOOGLE_SEARCH_CONSOLE_API_KEY` inject hoga. Yeh `src/lib/seo.functions.ts` (sitemap submit, URL inspect) ke liye chahiye.
+1. **Update `CRON_SECRET`** — `update_secret` tool trigger karunga. Aap ko form me ye EXACT value paste karni hai (anon key):
+   ```
+   eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtueGFvcWt5YnJudWZwZm53endtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1OTU1ODUsImV4cCI6MjA5NDE3MTU4NX0.DbtxLK49zibNBZb59zDZvt9kvZF7zl2yYLUodyzeV54
+   ```
 
-### Step 3 — Custom domain re-verify
-- `sendlyio.com` aur `www.sendlyio.com` naye workspace me Publish settings se add + verify karein
-- DNS records same hain, sirf Lovable side pe re-link
+2. **Verify cron** — 1-2 minute baad `cron.job_run_details` check karunga ke `send-emails-every-minute` (har minute chalta hai) 200 return kar raha hai ya nahi.
 
-### Step 4 — Smoke tests
-1. **Sign-in test** — email + Google OAuth dono try karein
-2. **Gmail inbox connect** — `/inboxes` se ek Gmail connect karke check karein ke OAuth flow + token encryption kaam karta hai (`OAUTH_TOKEN_ENC_KEY` `SUPABASE_SERVICE_ROLE_KEY` se derive hota hai, same Supabase project hai to auto-work karega)
-3. **Cron jobs verify** — `SELECT * FROM cron.job` chala ke confirm karein jobs intact hain aur `CRON_SECRET` value anon key se match karta hai
-4. **Paddle webhook test** — sandbox event bhejein
-5. **Beta signup flow** — end-to-end test
+3. **Smoke tests** (aap manually):
+   - `sendlyio.com` khol ke sign-in test
+   - Custom domain Publish settings me re-verify ho gaya ya nahi confirm
+   - Paddle dashboard me webhook URL same hai confirm (`https://sendlyio.com/api/public/hooks/paddle`)
+   - Ek Gmail inbox connect test (OAuth flow chal raha hai)
 
----
+## Notes
 
-### Technical Notes
-
-- Database same Supabase project (`knxaoqkybrnufpfnwzwm`) pe hai — auth users, inboxes, campaigns, sab intact
-- `OAUTH_TOKEN_ENC_KEY` alag se add karne ki zaroorat nahi (service role key se derive hoti hai, same hai)
-- Connectors (Drive + GSC) **workspace level** pe hote hain — isi liye transfer ke baad re-link karna parta hai
-- `fetch_secrets` me Drive/GSC ke `*_API_KEY` connect karne ke baad show honge
-
----
-
-### Implement plan dabate hi:
-1. Pehle `standard_connectors--connect` Google Drive ke liye chalega — aap picker me apni connection select karenge
-2. Phir GSC ke liye same
-3. `fetch_secrets` se confirm karunga dono inject ho gaye
-4. Aap manually domain re-verify + smoke tests karein, koi bhi step fail ho to mujhe batayein
+- Code me koi change nahi — sirf secret value fix
+- `CRON_SECRET` ko anon key set karna safe hai kyunke endpoints `/api/public/hooks/*` already authenticated hain timing-safe compare se, aur anon key already pg_cron jobs me embedded hai
