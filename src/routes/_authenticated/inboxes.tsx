@@ -324,7 +324,7 @@ function InboxesPage() {
           <p className="mt-1 text-muted-foreground">Connect SMTP/IMAP accounts to send and detect replies.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ConnectGoogleButton />
+          
           <ConnectDialog />
         </div>
       </div>
