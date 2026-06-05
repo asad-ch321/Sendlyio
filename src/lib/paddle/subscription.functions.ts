@@ -126,7 +126,10 @@ export const getMySubscription = createServerFn({ method: "GET" })
 
     let sub = subRow;
     if (!sub) {
-      const { data: inserted, error: insErr } = await supabase
+      // Subscriptions are service-role only (writes flow through Paddle webhook).
+      // Use admin client to create the initial trial row.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: inserted, error: insErr } = await supabaseAdmin
         .from("subscriptions")
         .insert({ user_id: userId, plan_id: "trial", status: "active", billing_cycle: "monthly" })
         .select("*")
@@ -137,6 +140,7 @@ export const getMySubscription = createServerFn({ method: "GET" })
       }
       sub = inserted;
     }
+
 
     // 2. Plan
     const { data: planRow, error: planErr } = await supabase
