@@ -1,18 +1,29 @@
 import { useEffect, useState, useCallback } from "react";
 import { initializePaddle, type Paddle, type Environments } from "@paddle/paddle-js";
+import { getPaddleClientConfig } from "./config.functions";
 
-/**
- * Reads Paddle client config from Vite env. Returns null if not configured
- * (so the UI can render disabled checkout buttons until secrets are set).
- */
-function getPaddleConfig() {
-  const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
-  const env = (import.meta.env.VITE_PADDLE_ENV as Environments | undefined) ?? "sandbox";
-  if (!token) return null;
-  return { token, environment: env };
+type PaddleConfig = { token: string; environment: Environments };
+
+let cachedConfig: PaddleConfig | null = null;
+let configPromise: Promise<PaddleConfig | null> | null = null;
+let configChecked = false;
+
+async function fetchPaddleConfig(): Promise<PaddleConfig | null> {
+  if (cachedConfig) return cachedConfig;
+  if (configPromise) return configPromise;
+  configPromise = getPaddleClientConfig()
+    .then((res) => {
+      configChecked = true;
+      if (!res?.token) return null;
+      cachedConfig = { token: res.token, environment: res.environment as Environments };
+      return cachedConfig;
+    })
+    .catch(() => {
+      configChecked = true;
+      return null;
+    });
+  return configPromise;
 }
-
-export const paddleConfigured = !!getPaddleConfig();
 
 let paddleSingleton: Paddle | null = null;
 let paddlePromise: Promise<Paddle | null> | null = null;
@@ -20,15 +31,16 @@ let paddlePromise: Promise<Paddle | null> | null = null;
 async function loadPaddle(): Promise<Paddle | null> {
   if (paddleSingleton) return paddleSingleton;
   if (paddlePromise) return paddlePromise;
-  const cfg = getPaddleConfig();
-  if (!cfg) return null;
-  paddlePromise = initializePaddle({
-    environment: cfg.environment,
-    token: cfg.token,
-  }).then((p) => {
+  paddlePromise = (async () => {
+    const cfg = await fetchPaddleConfig();
+    if (!cfg) return null;
+    const p = await initializePaddle({
+      environment: cfg.environment,
+      token: cfg.token,
+    });
     paddleSingleton = p ?? null;
     return paddleSingleton;
-  });
+  })();
   return paddlePromise;
 }
 
@@ -51,6 +63,33 @@ export function usePaddle() {
   return paddle;
 }
 
+/**
+ * Hook reporting whether Paddle has been configured on the server.
+ * Resolves once the server config fetch completes.
+ */
+export function usePaddleConfigured() {
+  const [state, setState] = useState<{ checked: boolean; configured: boolean }>({
+    checked: configChecked,
+    configured: cachedConfig !== null,
+  });
+  useEffect(() => {
+    if (state.checked) return;
+    let active = true;
+    fetchPaddleConfig().then((cfg) => {
+      if (active) setState({ checked: true, configured: cfg !== null });
+    });
+    return () => {
+      active = false;
+    };
+  }, [state.checked]);
+  return state;
+}
+
+/**
+ * Back-compat export. May be stale during initial load — prefer usePaddleConfigured().
+ */
+export const paddleConfigured = true;
+
 export interface OpenCheckoutOptions {
   priceId: string;
   userEmail: string;
@@ -67,13 +106,13 @@ export interface OpenCheckoutOptions {
  */
 export function useCheckout() {
   const paddle = usePaddle();
+  const { configured } = usePaddleConfigured();
 
   const openCheckout = useCallback(
     async (opts: OpenCheckoutOptions) => {
       const p = paddle ?? (await loadPaddle());
       if (!p) {
-        // Surface in console; UI should also gate the button via paddleConfigured.
-        console.warn("Paddle is not configured. Set VITE_PADDLE_CLIENT_TOKEN.");
+        console.warn("Paddle is not configured. Set PADDLE_CLIENT_TOKEN secret.");
         return;
       }
       p.Checkout.open({
@@ -95,5 +134,5 @@ export function useCheckout() {
     [paddle],
   );
 
-  return { openCheckout, ready: !!paddle, configured: paddleConfigured };
+  return { openCheckout, ready: !!paddle, configured };
 }

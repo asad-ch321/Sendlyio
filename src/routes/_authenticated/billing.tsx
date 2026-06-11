@@ -14,7 +14,7 @@ import {
   getPaddlePortalUrl,
   type PlanDTO,
 } from "@/lib/paddle/subscription.functions";
-import { useCheckout, paddleConfigured } from "@/lib/paddle/client";
+import { useCheckout, usePaddleConfigured } from "@/lib/paddle/client";
 import { useAuth } from "@/hooks/use-auth";
 
 const billingSearchSchema = z.object({
@@ -71,6 +71,7 @@ function BillingPage() {
 
   const [cycle, setCycle] = useState<"monthly" | "annual">(search.cycle ?? "monthly");
   const { openCheckout } = useCheckout();
+  const { checked: paddleChecked, configured: paddleConfigured } = usePaddleConfigured();
 
   const portalMut = useMutation({
     mutationFn: () => fetchPortal(),
@@ -306,7 +307,7 @@ function BillingPage() {
           })}
         </div>
 
-        {!paddleConfigured && (
+        {paddleChecked && !paddleConfigured && (
           <p className="mt-4 text-xs text-amber-400">
             Checkout is not yet configured. Add the Paddle client token to enable.
           </p>
