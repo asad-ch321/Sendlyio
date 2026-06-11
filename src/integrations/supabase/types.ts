@@ -124,30 +124,6 @@ export type Database = {
           },
         ]
       }
-      beta_signups: {
-        Row: {
-          created_at: string
-          email: string
-          id: string
-          status: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          email: string
-          id?: string
-          status?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          email?: string
-          id?: string
-          status?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       blog_posts: {
         Row: {
           author_name: string
@@ -1782,7 +1758,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      beta_spots_remaining: { Args: never; Returns: number }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -1819,7 +1794,6 @@ export type Database = {
           read_ct: number
         }[]
       }
-      reserve_beta_spot: { Args: never; Returns: Json }
       send_admin_broadcast: {
         Args: {
           _body: string
