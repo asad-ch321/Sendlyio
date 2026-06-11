@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateEmailWithClaude } from "@/lib/ai/claude.server";
+import { callGeminiJson } from "@/lib/ai/gemini.server";
 
 const Input = z.object({
   goal: z.string().min(1),
