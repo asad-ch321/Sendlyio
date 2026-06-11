@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, Pencil, ShieldAlert } from "lucide-react";
+import { Loader2, Plus, Trash2, Pencil, ShieldAlert, Plug, Lightbulb, Check, X, ArrowUpRight } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/roadmap")({
   component: AdminRoadmapPage,
@@ -29,6 +29,16 @@ type Item = {
   vote_count: number;
 };
 
+type ReqRow = {
+  id: string;
+  user_id: string;
+  type: "integration" | "feature";
+  title: string;
+  description: string | null;
+  status: "pending" | "approved" | "rejected" | "duplicate";
+  created_at: string;
+};
+
 const blank = { title: "", description: "", category: "general", status: "planned" as "planned" | "in_progress" | "shipped", target_quarter: "" };
 
 function AdminRoadmapPage() {
@@ -41,6 +51,8 @@ function AdminRoadmapPage() {
   const [editing, setEditing] = useState<Item | null>(null);
   const [form, setForm] = useState({ ...blank });
   const [saving, setSaving] = useState(false);
+  const [requests, setRequests] = useState<ReqRow[]>([]);
+  const [reqFilter, setReqFilter] = useState<"pending" | "all">("pending");
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -52,13 +64,46 @@ function AdminRoadmapPage() {
   }, [user, authLoading]);
 
   const load = async () => {
-    const { data, error } = await supabase.from("roadmap_items").select("*").order("vote_count", { ascending: false });
+    const [{ data, error }, { data: reqs, error: reqErr }] = await Promise.all([
+      supabase.from("roadmap_items").select("*").order("vote_count", { ascending: false }),
+      supabase.from("roadmap_requests").select("*").order("created_at", { ascending: false }).limit(500),
+    ]);
     if (error) { toast.error(error.message); return; }
+    if (reqErr) { toast.error(reqErr.message); }
     setItems((data ?? []) as Item[]);
+    setRequests((reqs ?? []) as ReqRow[]);
     setLoading(false);
   };
 
   useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+
+  const setReqStatus = async (id: string, status: ReqRow["status"]) => {
+    const { error } = await supabase.from("roadmap_requests").update({ status }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Marked ${status}`);
+    load();
+  };
+
+  const promoteRequest = async (r: ReqRow) => {
+    const { error } = await supabase.from("roadmap_items").insert({
+      title: r.title,
+      description: r.description,
+      category: r.type === "integration" ? "integrations" : "feature",
+      status: "planned",
+    });
+    if (error) { toast.error(error.message); return; }
+    await supabase.from("roadmap_requests").update({ status: "approved" }).eq("id", r.id);
+    toast.success("Promoted to roadmap");
+    load();
+  };
+
+  const delRequest = async (id: string) => {
+    if (!confirm("Delete this request?")) return;
+    const { error } = await supabase.from("roadmap_requests").delete().eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    load();
+  };
+
 
   const openNew = () => { setEditing(null); setForm({ ...blank }); setOpen(true); };
   const openEdit = (item: Item) => {
@@ -125,16 +170,76 @@ function AdminRoadmapPage() {
   }
 
   const totalVotes = items.reduce((sum, i) => sum + i.vote_count, 0);
+  const pendingReqs = requests.filter((r) => r.status === "pending");
+  const visibleReqs = reqFilter === "pending" ? pendingReqs : requests;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Manage Roadmap</h1>
-          <p className="text-sm text-muted-foreground mt-1">{items.length} items · {totalVotes} total votes</p>
+          <p className="text-sm text-muted-foreground mt-1">{items.length} items · {totalVotes} total votes · {pendingReqs.length} pending requests</p>
         </div>
         <Button onClick={openNew}><Plus className="size-4 mr-1" /> New Item</Button>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+          <CardTitle className="text-base">User Requests</CardTitle>
+          <Select value={reqFilter} onValueChange={(v) => setReqFilter(v as "pending" | "all")}>
+            <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="pending">Pending ({pendingReqs.length})</SelectItem>
+              <SelectItem value="all">All ({requests.length})</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {visibleReqs.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">No requests {reqFilter === "pending" ? "pending review" : "yet"}.</p>
+          ) : (
+            <div className="space-y-2">
+              {visibleReqs.map((r) => (
+                <div key={r.id} className="flex items-start gap-3 rounded-lg border border-border p-3">
+                  <Badge variant="outline" className={r.type === "integration" ? "bg-blue-500/10 text-blue-600 border-blue-500/30" : "bg-amber-500/10 text-amber-600 border-amber-500/30"}>
+                    {r.type === "integration" ? <Plug className="size-3 mr-1" /> : <Lightbulb className="size-3 mr-1" />}
+                    {r.type}
+                  </Badge>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-medium text-sm">{r.title}</h4>
+                      {r.status !== "pending" && (
+                        <Badge variant="outline" className="text-[10px]">{r.status}</Badge>
+                      )}
+                    </div>
+                    {r.description && <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap line-clamp-3">{r.description}</p>}
+                    <p className="text-[10px] text-muted-foreground mt-1">{new Date(r.created_at).toLocaleString()}</p>
+                  </div>
+                  {r.status === "pending" && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button size="sm" variant="outline" className="h-8" onClick={() => promoteRequest(r)} title="Add to roadmap">
+                        <ArrowUpRight className="size-3.5 mr-1" /> Promote
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setReqStatus(r.id, "rejected")} title="Reject">
+                        <X className="size-4 text-destructive" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setReqStatus(r.id, "duplicate")} title="Mark duplicate">
+                        <Check className="size-4" />
+                      </Button>
+                    </div>
+                  )}
+                  {r.status !== "pending" && (
+                    <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => delRequest(r.id)}>
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
 
       {loading ? (
         <div className="grid place-items-center py-20"><Loader2 className="size-6 animate-spin text-primary" /></div>
