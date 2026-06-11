@@ -14,7 +14,7 @@ import {
   getPaddlePortalUrl,
   type PlanDTO,
 } from "@/lib/paddle/subscription.functions";
-import { useCheckout, paddleConfigured } from "@/lib/paddle/client";
+import { useCheckout, usePaddleConfigured } from "@/lib/paddle/client";
 import { useAuth } from "@/hooks/use-auth";
 
 const billingSearchSchema = z.object({
