@@ -255,24 +255,21 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOLS = [{
-  type: "function",
-  function: {
-    name: "classify_and_draft",
-    description: "Classify reply and draft response",
-    parameters: {
-      type: "object",
-      properties: {
-        category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
-        confidence: { type: "number", minimum: 0, maximum: 1 },
-        reasoning: { type: "string", description: "1 sentence on why this category" },
-        draft_subject: { type: "string" },
-        draft_body: { type: "string" },
-      },
-      required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
+const REPLY_TOOL: ClaudeTool = {
+  name: "classify_and_draft",
+  description: "Classify reply and draft response",
+  input_schema: {
+    type: "object",
+    properties: {
+      category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
+      confidence: { type: "number", minimum: 0, maximum: 1 },
+      reasoning: { type: "string", description: "1 sentence on why this category" },
+      draft_subject: { type: "string" },
+      draft_body: { type: "string" },
     },
+    required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
   },
-}];
+};
 
 export const classifyAndDraftReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -287,9 +284,6 @@ export const classifyAndDraftReply = createServerFn({ method: "POST" })
     emailId: z.string().uuid().nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
-
     const userMsg = `ORIGINAL OUTREACH:
 Subject: ${data.originalSubject}
 ${data.originalBody}
@@ -300,28 +294,12 @@ ${data.inboundBody}
 
 Tone to match: ${data.campaignTone}`;
 
-    const res = await fetch(GATEWAY, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          { role: "system", content: REPLY_SYSTEM },
-          { role: "user", content: userMsg },
-        ],
-        tools: REPLY_TOOLS,
-        tool_choice: { type: "function", function: { name: "classify_and_draft" } },
-      }),
+    const args = await callClaudeTool<any>({
+      system: REPLY_SYSTEM,
+      user: userMsg,
+      tool: REPLY_TOOL,
+      max_tokens: 1500,
     });
-
-    if (res.status === 429) throw new Error("AI rate limit reached.");
-    if (res.status === 402) throw new Error("AI credits exhausted.");
-    if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
-
-    const json = await res.json();
-    const tc = json.choices?.[0]?.message?.tool_calls?.[0];
-    if (!tc) throw new Error("AI did not return classification");
-    const args = JSON.parse(tc.function.arguments);
 
     const { data: row, error } = await context.supabase.from("reply_drafts").insert({
       user_id: context.userId,
