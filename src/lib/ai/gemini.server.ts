@@ -10,9 +10,9 @@ function getKey(): string {
   return key;
 }
 
-type GeminiMessage = { role: "system" | "user" | "assistant"; content: string };
+export type GeminiMessage = { role: "system" | "user" | "assistant"; content: string };
 
-type GeminiTool = {
+export type GeminiTool = {
   type: "function";
   function: {
     name: string;
@@ -21,24 +21,27 @@ type GeminiTool = {
   };
 };
 
-async function chatCompletion(opts: {
+export async function callGemini(opts: {
   model?: string;
+  system?: string;
   messages: GeminiMessage[];
   tools?: GeminiTool[];
   tool_choice?: "auto" | "none" | { type: "function"; function: { name: string } };
   max_tokens?: number;
   temperature?: number;
-  response_format?: { type: "json_object" } | { type: "text" };
 }): Promise<{ text: string; tool_call?: { id: string; name: string; arguments: string } }> {
+  const messages = opts.system
+    ? [{ role: "system" as const, content: opts.system }, ...opts.messages]
+    : opts.messages;
+
   const body: Record<string, unknown> = {
     model: opts.model ?? DEFAULT_MODEL,
-    messages: opts.messages,
+    messages,
     max_tokens: opts.max_tokens ?? 1024,
     temperature: opts.temperature ?? 0.3,
   };
   if (opts.tools?.length) body.tools = opts.tools;
   if (opts.tool_choice) body.tool_choice = opts.tool_choice;
-  if (opts.response_format) body.response_format = opts.response_format;
 
   const res = await fetch(GATEWAY_URL, {
     method: "POST",
@@ -77,12 +80,9 @@ export async function callGeminiJson<T = any>(opts: {
   max_tokens?: number;
   temperature?: number;
 }): Promise<T> {
-  const r = await chatCompletion({
-    messages: [
-      { role: "system", content: opts.system },
-      { role: "user", content: opts.user },
-    ],
-    response_format: { type: "json_object" },
+  const r = await callGemini({
+    system: opts.system,
+    messages: [{ role: "user", content: opts.user }],
     max_tokens: opts.max_tokens ?? 1024,
     temperature: opts.temperature ?? 0.3,
   });
@@ -114,11 +114,9 @@ export async function callGeminiTool<T = any>(opts: {
   max_tokens?: number;
   temperature?: number;
 }): Promise<T> {
-  const r = await chatCompletion({
-    messages: [
-      { role: "system", content: opts.system },
-      { role: "user", content: opts.user },
-    ],
+  const r = await callGemini({
+    system: opts.system,
+    messages: [{ role: "user", content: opts.user }],
     tools: [opts.tool],
     tool_choice: { type: "function", function: { name: opts.tool.function.name } },
     max_tokens: opts.max_tokens ?? 1500,
