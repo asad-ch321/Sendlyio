@@ -169,7 +169,24 @@ function AdminUsersPage() {
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {format(new Date(u.created_at), "MMM d, yyyy")}
                       </td>
-                      <td className="px-4 py-3"><Badge variant="outline">{u.plan}</Badge></td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{u.plan}</Badge>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => {
+                              setPlanTarget({ id: u.id, email: u.email, plan: u.plan });
+                              setPlanChoice((u.plan === "free" ? "starter" : (u.plan as PlanId)));
+                              setMonthsChoice(1);
+                              setExtendChoice(false);
+                            }}
+                          >
+                            Grant
+                          </Button>
+                        </div>
+                      </td>
                       <td className="px-4 py-3 text-xs">{u.onboarded ? "Yes" : "No"}</td>
                       <td className="px-4 py-3">
                         <Select
