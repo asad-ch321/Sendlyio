@@ -1,7 +1,7 @@
 // Server-side classifier + drafter for inbound replies. Used by the cron path
 // (check-replies) where we don't have a user session — runs with supabaseAdmin.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { callClaudeTool, type ClaudeTool } from "@/lib/ai/claude.server";
+import { callGeminiTool, type GeminiTool } from "@/lib/ai/gemini.server";
 
 const REPLY_SYSTEM = `You are an expert sales reply analyst. You will receive an inbound reply to a cold outreach email.
 Your job: classify the reply AND draft a high-quality, context-aware response.
@@ -27,22 +27,25 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOL: ClaudeTool = {
-  name: "classify_and_draft",
-  description: "Classify reply and draft response",
-  input_schema: {
-    type: "object",
-    properties: {
-      category: {
-        type: "string",
-        enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"],
+const REPLY_TOOL: GeminiTool = {
+  type: "function",
+  function: {
+    name: "classify_and_draft",
+    description: "Classify reply and draft response",
+    parameters: {
+      type: "object",
+      properties: {
+        category: {
+          type: "string",
+          enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"],
+        },
+        confidence: { type: "number", minimum: 0, maximum: 1 },
+        reasoning: { type: "string" },
+        draft_subject: { type: "string" },
+        draft_body: { type: "string" },
       },
-      confidence: { type: "number", minimum: 0, maximum: 1 },
-      reasoning: { type: "string" },
-      draft_subject: { type: "string" },
-      draft_body: { type: "string" },
+      required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
     },
-    required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
   },
 };
 
@@ -63,8 +66,8 @@ export async function classifyAndDraftInbound(
   supabase: SupabaseClient,
   args: ClassifyArgs,
 ): Promise<{ category: string; confidence: number } | null> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.error("classifyAndDraftInbound: ANTHROPIC_API_KEY missing");
+  if (!process.env.LOVABLE_API_KEY) {
+    console.error("classifyAndDraftInbound: LOVABLE_API_KEY missing");
     return null;
   }
 
@@ -80,14 +83,14 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
 
   let parsed: any;
   try {
-    parsed = await callClaudeTool({
+    parsed = await callGeminiTool({
       system: REPLY_SYSTEM,
       user: userMsg,
       tool: REPLY_TOOL,
       max_tokens: 1500,
     });
   } catch (e: any) {
-    console.error("classifyAndDraftInbound: Claude failed", e?.message ?? e);
+    console.error("classifyAndDraftInbound: Gemini failed", e?.message ?? e);
     return null;
   }
 
