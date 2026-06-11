@@ -87,6 +87,37 @@ function RoadmapPage() {
     setBusy(null);
   };
 
+  // ---- Request submission ----
+  const [reqOpen, setReqOpen] = useState(false);
+  const [reqType, setReqType] = useState<"integration" | "feature">("feature");
+  const [reqTitle, setReqTitle] = useState("");
+  const [reqDesc, setReqDesc] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const openRequest = (t: "integration" | "feature") => {
+    setReqType(t);
+    setReqTitle("");
+    setReqDesc("");
+    setReqOpen(true);
+  };
+
+  const submitRequest = async () => {
+    if (!user) return;
+    const title = reqTitle.trim();
+    if (title.length < 3) { toast.error("Title must be at least 3 characters"); return; }
+    setSubmitting(true);
+    const { error } = await supabase.from("roadmap_requests").insert({
+      user_id: user.id,
+      type: reqType,
+      title,
+      description: reqDesc.trim() || null,
+    });
+    setSubmitting(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Thanks! Your request was submitted.");
+    setReqOpen(false);
+  };
+
   const grouped = (status: Item["status"]) =>
     [...visible.filter((i) => i.status === status)].sort((a, b) => b.vote_count - a.vote_count);
 
@@ -101,15 +132,66 @@ function RoadmapPage() {
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Product Roadmap</h1>
           <p className="text-sm text-muted-foreground mt-1">Vote for the features you want most. Top-voted items get built first.</p>
         </div>
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {categories.map((c) => (
-              <SelectItem key={c} value={c}>{c === "all" ? "All categories" : c}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => openRequest("integration")}>
+            <Plug className="size-4 mr-1" /> Request Integration
+          </Button>
+          <Button size="sm" onClick={() => openRequest("feature")}>
+            <Lightbulb className="size-4 mr-1" /> Request Feature
+          </Button>
+          <Select value={category} onValueChange={setCategory}>
+            <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {categories.map((c) => (
+                <SelectItem key={c} value={c}>{c === "all" ? "All categories" : c}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
+
+      <Dialog open={reqOpen} onOpenChange={setReqOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {reqType === "integration" ? <Plug className="size-4" /> : <Lightbulb className="size-4" />}
+              {reqType === "integration" ? "Request an Integration" : "Request a Feature"}
+            </DialogTitle>
+            <DialogDescription>
+              Tell us what you'd like to see. The team reviews every request — popular ones get prioritized.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Title</Label>
+              <Input
+                value={reqTitle}
+                onChange={(e) => setReqTitle(e.target.value)}
+                placeholder={reqType === "integration" ? "e.g. HubSpot CRM sync" : "e.g. Bulk lead deduplication"}
+                maxLength={200}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Details (optional)</Label>
+              <Textarea
+                value={reqDesc}
+                onChange={(e) => setReqDesc(e.target.value)}
+                placeholder="Describe the use case, what should it do, why it matters…"
+                rows={5}
+                maxLength={4000}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReqOpen(false)} disabled={submitting}>Cancel</Button>
+            <Button onClick={submitRequest} disabled={submitting}>
+              {submitting ? <Loader2 className="size-4 animate-spin mr-1" /> : <Plus className="size-4 mr-1" />}
+              Submit
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       {items.length === 0 ? (
         <Card>
