@@ -6,8 +6,7 @@ import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { secureToken } from "@/lib/secure-token";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-2.5-flash";
+import { callClaude, callClaudeTool, type ClaudeTool, type ClaudeMessage } from "@/lib/ai/claude.server";
 
 type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
 
