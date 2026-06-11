@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { callClaudeJson } from "@/lib/ai/claude.server";
 
 const VerdictInput = z.object({
   campaignId: z.string().uuid(),
@@ -61,7 +62,6 @@ function summarizeLead(lead: LeadForVerdict): string {
 }
 
 async function judgeLead(
-  apiKey: string,
   icp: string,
   lead: LeadForVerdict,
 ): Promise<{ verdict: Verdict; reason: string }> {
@@ -79,33 +79,15 @@ ${icp}
 Prospect:
 ${summarizeLead(lead)}`;
 
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      response_format: { type: "json_object" },
-    }),
-  });
-
-  if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
-  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-  if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
-
-  const json = await res.json();
-  const content = json.choices?.[0]?.message?.content ?? "{}";
   let parsed: { verdict?: string; reason?: string } = {};
   try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = { verdict: "maybe", reason: "Could not parse AI response" };
+    parsed = await callClaudeJson<{ verdict?: string; reason?: string }>({
+      system,
+      user,
+      max_tokens: 400,
+    });
+  } catch (e) {
+    parsed = { verdict: "maybe", reason: e instanceof Error ? e.message.slice(0, 200) : "AI error" };
   }
 
   const raw = (parsed.verdict ?? "").toLowerCase().trim();
