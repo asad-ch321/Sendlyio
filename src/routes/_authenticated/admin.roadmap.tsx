@@ -29,6 +29,16 @@ type Item = {
   vote_count: number;
 };
 
+type ReqRow = {
+  id: string;
+  user_id: string;
+  type: "integration" | "feature";
+  title: string;
+  description: string | null;
+  status: "pending" | "approved" | "rejected" | "duplicate";
+  created_at: string;
+};
+
 const blank = { title: "", description: "", category: "general", status: "planned" as "planned" | "in_progress" | "shipped", target_quarter: "" };
 
 function AdminRoadmapPage() {
