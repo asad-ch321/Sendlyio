@@ -307,7 +307,7 @@ function BillingPage() {
           })}
         </div>
 
-        {!paddleConfigured && (
+        {paddleChecked && !paddleConfigured && (
           <p className="mt-4 text-xs text-amber-400">
             Checkout is not yet configured. Add the Paddle client token to enable.
           </p>
