@@ -66,6 +66,32 @@ function AdminUsersPage() {
     onError: (e: Error) => toast.error(e.message ?? "Failed to invite"),
   });
 
+  const grantPlan = useServerFn(grantUserPlan);
+  const [planTarget, setPlanTarget] = useState<{ id: string; email: string | null; plan: string } | null>(null);
+  const [planChoice, setPlanChoice] = useState<PlanId>("starter");
+  const [monthsChoice, setMonthsChoice] = useState<1 | 2 | 3 | 6 | 12>(1);
+  const [extendChoice, setExtendChoice] = useState(false);
+
+  const planMutation = useMutation({
+    mutationFn: () =>
+      grantPlan({
+        data: {
+          userId: planTarget!.id,
+          planId: planChoice,
+          months: monthsChoice,
+          extend: extendChoice,
+        },
+      }),
+    onSuccess: () => {
+      toast.success(`Plan updated for ${planTarget?.email ?? "user"}`);
+      setPlanTarget(null);
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (e: Error) => toast.error(e.message ?? "Failed to update plan"),
+  });
+
+
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-end">
