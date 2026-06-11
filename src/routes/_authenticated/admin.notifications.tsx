@@ -172,7 +172,7 @@ function AdminNotificationsPage() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="free">Free</SelectItem>
-                  <SelectItem value="beta">Beta</SelectItem>
+                  
                   <SelectItem value="starter">Starter</SelectItem>
                   <SelectItem value="growth">Growth</SelectItem>
                   <SelectItem value="agency">Agency</SelectItem>
