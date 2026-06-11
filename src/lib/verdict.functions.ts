@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { callClaudeJson } from "@/lib/ai/claude.server";
+import { callGeminiJson } from "@/lib/ai/gemini.server";
 
 const VerdictInput = z.object({
   campaignId: z.string().uuid(),
@@ -81,7 +81,7 @@ ${summarizeLead(lead)}`;
 
   let parsed: { verdict?: string; reason?: string } = {};
   try {
-    parsed = await callClaudeJson<{ verdict?: string; reason?: string }>({
+    parsed = await callGeminiJson<{ verdict?: string; reason?: string }>({
       system,
       user,
       max_tokens: 400,
@@ -112,7 +112,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
   .inputValidator((d) => VerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY not configured");
+    if (!process.env.LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     const { data: camp, error: campErr } = await supabase
       .from("campaigns")
@@ -250,8 +250,8 @@ export const reverdictLead = createServerFn({ method: "POST" })
   .inputValidator((d) => LeadVerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) throw new Error("ANTHROPIC_API_KEY not configured");
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
 
     const { data: lead, error } = await supabase
       .from("leads")
