@@ -168,3 +168,171 @@ Users should NOT skip steps 2 (DNS) or 3 (warmup). Block step 8 in code if eithe
 - Never use purchased lead lists (will tank domain reputation — warn user on import).
 - Never put the unsubscribe link inline mid-body — always footer.
 - Never write follow-ups longer than the initial email.
+
+---
+
+## 9. Examples (good vs bad)
+
+Rules sirf samjhane ke liye hain — AI ko shape examples se milti hai. Har naye prompt / template change ke baad in examples ko reference benchmark maano.
+
+### Example A — 1st email (B2B SaaS, book demo)
+
+**❌ Bad**
+```
+Subject: AMAZING OPPORTUNITY!!! Don't miss out
+
+Hi {{first_name}},
+
+I hope this email finds you well! We are the #1 revolutionary platform that GUARANTEES to 10x your revenue. Our solution is used by thousands of happy customers worldwide.
+
+Click here to book a FREE demo today: https://example.com/demo
+Or reply to this email
+Or check out our case studies: https://example.com/cases
+
+Act now — limited time offer!
+
+Best regards,
+The Team
+```
+Why it's bad: ALL CAPS + `!!!`, banned spam triggers (`guarantee`, `act now`, `free`, `limited time`), 3 CTAs, 3 links, generic flattery, no personalization beyond `{{first_name}}`, signature block (we append it), no real relevance.
+
+**✅ Good**
+```
+Subject: quick idea for {{company}}
+
+Hi {{first_name}},
+
+Noticed {{company}} is hiring 3 AEs this quarter — usually means pipeline is the bottleneck, not closing. We help Series A SaaS teams add 15–25 qualified meetings/month without adding SDR headcount.
+
+Worth a 15-min look next week to see if the numbers would work for {{company}}?
+```
+Why it works: lowercase subject under 50 chars, specific hook (hiring signal), one number-backed value sentence, exactly one soft CTA, 55 words, no signature.
+
+### Example B — Follow-up #1 (+3 days)
+
+**❌ Bad**
+```
+Subject: Re: Re: FOLLOWING UP
+
+Hi {{first_name}},
+
+Just bumping this up to the top of your inbox. Did you see my email below? Let me know!
+```
+Why it's bad: fake `Re: Re:`, no new value, "did you see my email" anti-pattern, zero new angle.
+
+**✅ Good**
+```
+Subject: another angle for {{company}}
+
+Hi {{first_name}},
+
+Different angle: one of our customers (similar stage to {{company}}) cut their cost-per-meeting from $340 to $90 in 6 weeks using this — happy to share the playbook even if we never work together.
+
+Want me to send the 1-pager?
+```
+Why it works: new value (case study + offer to share regardless), CTA softer than #1, 40 words, no thread quoting.
+
+### Example C — Breakup (final follow-up)
+
+**✅ Good**
+```
+Subject: closing the loop
+
+Hi {{first_name}},
+
+Haven't heard back so I'll assume the timing isn't right — totally fair. I'll stop reaching out.
+
+If pipeline ever becomes the top problem again, my inbox is open.
+```
+Why it works: honest close, no guilt-trip, no final big ask, 30 words. These convert because they signal you're not desperate.
+
+---
+
+## 10. Reply classification (`src/lib/replies/classify-reply.server.ts`)
+
+Every inbound reply MUST be classified into ONE of these categories. The classifier returns this enum and the scheduler/UI acts on it.
+
+| Category | Signal | Action |
+|----------|--------|--------|
+| `interested` | Asks question, wants demo/info, positive sentiment | Stop follow-ups. Notify user (in-app + email). Mark lead `status=interested`. Surface in Replies inbox top. |
+| `not_interested` | Polite decline, "not now", "no budget", "not a fit" | Stop follow-ups. Mark `status=not_interested`. Do NOT suppress (user may re-target later). |
+| `ooo` | Auto-reply mentioning vacation / out-of-office / parental leave | Pause follow-ups. Parse return date if present; resume next step +1 day after return. If no date, resume after 14 days. |
+| `wrong_person` | "I'm not the right person", forwards to colleague, "I left the company" | Stop follow-ups for this lead. Mark `status=wrong_person`. Surface for user to add the suggested contact manually. |
+| `unsubscribe_request` | "Remove me", "stop emailing", "unsubscribe" (without using the link) | Stop follow-ups. Add to `suppressions` table immediately. Confirm via auto-reply is NOT required (avoid extra send). |
+| `other` | Auto-replies (delivery receipts, ticket systems), unclear intent | Stop follow-ups for safety. Surface in Replies inbox for manual review. Do NOT suppress. |
+
+Rules:
+- Every category EXCEPT `ooo` halts the sequence permanently for that lead.
+- `unsubscribe_request` is the only category that writes to `suppressions`.
+- Never auto-reply to any category — the user replies manually from the Replies inbox.
+- Confidence < 0.6 → fall back to `other`.
+
+---
+
+## 11. Merge tag fallbacks (edge cases)
+
+Leads almost always have missing fields. Generators and the send-time renderer MUST apply these fallbacks — never let a raw `{{tag}}` or "Hi ," ship.
+
+| Tag | Primary | Fallback 1 | Fallback 2 |
+|-----|---------|------------|------------|
+| `{{first_name}}` | `lead.first_name` | "there" (use "Hi there,") | — |
+| `{{last_name}}` | `lead.last_name` | omit entirely (rewrite sentence) | — |
+| `{{company}}` | `lead.company` | domain from email (`acme.com` → `Acme`) | "your team" |
+| `{{title}}` | `lead.title` | "your role" | omit |
+| `{{industry}}` | `lead.industry` | derived from ICP | omit |
+| `{{custom_intro}}` | `lead.custom_intro` (enriched) | drop the entire intro sentence | — |
+
+Implementation rules:
+- If fallback is "omit", rewrite the sentence at generation time so the sentence still reads naturally — never leave dangling commas or "in ." artifacts.
+- If `{{first_name}}` falls back to "there", capitalize correctly in the greeting (`Hi there,`).
+- If `{{company}}` derived from domain, strip TLD and title-case (`acme-corp.io` → `Acme Corp`).
+- Send-time renderer must scan for any unresolved `{{...}}` pattern and block the send with a clear error — never send raw template syntax.
+
+---
+
+## 12. A/B testing rules
+
+A/B tests run on subject line OR opening sentence — never both at once (can't isolate the variable).
+
+**Setup**
+- 2 variants only (A vs B). No A/B/C/D — sample sizes get too small to be meaningful.
+- 50/50 random split at lead-assignment time, locked per lead (same lead always sees same variant).
+- Same step number only (test step 1 vs step 1; never step 1 vs step 2).
+
+**Sample size**
+- Minimum **200 sends per variant** (400 total) before looking at results.
+- Minimum **7 days elapsed** since first send (reply rates lag by 3–5 days).
+- If campaign sends < 50/day, the test will take 2+ weeks — that's fine, don't peek early.
+
+**Declaring a winner**
+- Primary metric: **reply rate** (not open rate — open tracking is unreliable post-Apple MPP).
+- Secondary tiebreaker: **positive reply rate** (interested + ooo, excluding unsubscribe).
+- Winner needs **≥ 30% relative lift** (e.g. 4% vs 3% reply rate = 33% lift = winner).
+- Below 30% lift → call it a tie, keep variant A as control.
+- After declaring, auto-promote winner to 100% of remaining sends for that step.
+
+**Never**
+- Never stop a test early because variant A "looks better" on day 2.
+- Never run > 1 A/B test per campaign at a time.
+- Never A/B test on < 400 total leads — results are noise.
+
+---
+
+## 13. Industry-specific tone hints
+
+Same template doesn't work across verticals. When the agent collects ICP, map industry → angle adjustments:
+
+| Industry | Tone | Hook angle | CTA style | Avoid |
+|----------|------|------------|-----------|-------|
+| **B2B SaaS** | direct, metric-driven | hiring signals, funding round, product launch, integration gap | "15-min look", "worth a call?" | fluffy adjectives, "synergy" |
+| **Agencies (marketing/dev/design)** | peer-to-peer, founder-voice | client wins, capacity bottleneck, white-label angle | "open to a quick chat?", "reply if relevant" | corporate jargon, enterprise pricing talk |
+| **E-commerce / DTC brands** | casual, founder-friendly | product spotted, ad creative comment, conversion rate angle | "happy to send a Loom", "want the teardown?" | B2B SaaS jargon (MQL, ICP, ARR) |
+| **Enterprise (1000+ employees)** | professional, formal | regulatory/compliance angle, vendor consolidation, board-level metric | "intro to the right person?", "15 min with your team?" | over-familiarity, emojis, "hey" |
+| **Local / SMB (restaurants, clinics, trades)** | warm, plain-English | local context (city, neighborhood), Google reviews, seasonal angle | "want me to drop by?", "free walkthrough?" | acronyms, "platform", "stack" |
+| **Recruiters / talent** | fast, transactional | open role spotted, candidate-fit angle | "got 2 candidates — want intros?" | long pitch, case studies |
+| **VC / PE / investors** | concise, signal-dense | portfolio company angle, thesis match, deal flow | "worth 10 min on this?" | feature lists, demos |
+
+Cross-cutting rules:
+- Tone setting from `agent.functions.ts` (`professional`/`friendly`/`direct`/`casual`) layers ON TOP of industry default — industry sets the angle, user's tone choice sets the voice.
+- When industry is unknown or "other", default to **B2B SaaS direct** — safest baseline.
+- For local/SMB, NEVER use merge tags like `{{industry}}` or `{{title}}` — these leads rarely have enriched data and fallbacks look obvious.
