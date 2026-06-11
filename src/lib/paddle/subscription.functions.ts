@@ -229,3 +229,64 @@ export const requestCancelSubscription = createServerFn({ method: "POST" })
       message: "Please use the Paddle customer portal link in your billing email to confirm cancellation.",
     };
   });
+
+/**
+ * Authenticated — returns a one-time Paddle customer portal URL.
+ * Requires the user to have a paddle_customer_id (i.e. completed at least one checkout).
+ */
+export const getPaddlePortalUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data: sub, error } = await supabase
+      .from("subscriptions")
+      .select("paddle_customer_id, paddle_subscription_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      console.error("[getPaddlePortalUrl] sub fetch", error);
+      throw new Error("Failed to load subscription");
+    }
+    if (!sub?.paddle_customer_id) {
+      throw new Error("No billing portal available yet. Subscribe to a plan first.");
+    }
+
+    const apiKey = process.env.PADDLE_API_KEY;
+    if (!apiKey) {
+      console.error("[getPaddlePortalUrl] PADDLE_API_KEY missing");
+      throw new Error("Billing portal not configured");
+    }
+    const env = (process.env.PADDLE_ENV ?? "sandbox").toLowerCase();
+    const base = env === "live" || env === "production"
+      ? "https://api.paddle.com"
+      : "https://sandbox-api.paddle.com";
+
+    const body: Record<string, unknown> = {};
+    if (sub.paddle_subscription_id) {
+      body.subscription_ids = [sub.paddle_subscription_id];
+    }
+
+    const resp = await fetch(`${base}/customers/${sub.paddle_customer_id}/portal-sessions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.error("[getPaddlePortalUrl] paddle error", resp.status, txt);
+      throw new Error("Could not open billing portal");
+    }
+    const json = (await resp.json()) as {
+      data?: { urls?: { general?: { overview?: string } } };
+    };
+    const url = json.data?.urls?.general?.overview;
+    if (!url) {
+      console.error("[getPaddlePortalUrl] no overview url in response", json);
+      throw new Error("Portal URL missing in Paddle response");
+    }
+    return { url };
+  });
+
