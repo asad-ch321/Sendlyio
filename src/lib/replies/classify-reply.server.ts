@@ -1,9 +1,7 @@
 // Server-side classifier + drafter for inbound replies. Used by the cron path
 // (check-replies) where we don't have a user session — runs with supabaseAdmin.
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-2.5-flash";
+import { callClaudeTool, type ClaudeTool } from "@/lib/ai/claude.server";
 
 const REPLY_SYSTEM = `You are an expert sales reply analyst. You will receive an inbound reply to a cold outreach email.
 Your job: classify the reply AND draft a high-quality, context-aware response.
@@ -29,29 +27,24 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOLS = [
-  {
-    type: "function",
-    function: {
-      name: "classify_and_draft",
-      description: "Classify reply and draft response",
-      parameters: {
-        type: "object",
-        properties: {
-          category: {
-            type: "string",
-            enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"],
-          },
-          confidence: { type: "number", minimum: 0, maximum: 1 },
-          reasoning: { type: "string" },
-          draft_subject: { type: "string" },
-          draft_body: { type: "string" },
-        },
-        required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
+const REPLY_TOOL: ClaudeTool = {
+  name: "classify_and_draft",
+  description: "Classify reply and draft response",
+  input_schema: {
+    type: "object",
+    properties: {
+      category: {
+        type: "string",
+        enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"],
       },
+      confidence: { type: "number", minimum: 0, maximum: 1 },
+      reasoning: { type: "string" },
+      draft_subject: { type: "string" },
+      draft_body: { type: "string" },
     },
+    required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
   },
-];
+};
 
 export type ClassifyArgs = {
   userId: string;
@@ -70,9 +63,8 @@ export async function classifyAndDraftInbound(
   supabase: SupabaseClient,
   args: ClassifyArgs,
 ): Promise<{ category: string; confidence: number } | null> {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) {
-    console.error("classifyAndDraftInbound: LOVABLE_API_KEY missing");
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.error("classifyAndDraftInbound: ANTHROPIC_API_KEY missing");
     return null;
   }
 
@@ -86,47 +78,19 @@ ${args.inboundBody}
 
 Tone to match: ${args.campaignTone ?? "professional"}`;
 
-  let res: Response;
-  try {
-    res = await fetch(GATEWAY, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          { role: "system", content: REPLY_SYSTEM },
-          { role: "user", content: userMsg },
-        ],
-        tools: REPLY_TOOLS,
-        tool_choice: { type: "function", function: { name: "classify_and_draft" } },
-      }),
-    });
-  } catch (e: any) {
-    console.error("classifyAndDraftInbound: gateway fetch failed", e?.message ?? e);
-    return null;
-  }
-
-  if (!res.ok) {
-    console.error(`classifyAndDraftInbound: gateway ${res.status}`);
-    return null;
-  }
-
-  const json = (await res.json()) as any;
-  const tc = json.choices?.[0]?.message?.tool_calls?.[0];
-  if (!tc) {
-    console.error("classifyAndDraftInbound: no tool_call returned");
-    return null;
-  }
-
   let parsed: any;
   try {
-    parsed = JSON.parse(tc.function.arguments);
-  } catch {
-    console.error("classifyAndDraftInbound: invalid tool arguments JSON");
+    parsed = await callClaudeTool({
+      system: REPLY_SYSTEM,
+      user: userMsg,
+      tool: REPLY_TOOL,
+      max_tokens: 1500,
+    });
+  } catch (e: any) {
+    console.error("classifyAndDraftInbound: Claude failed", e?.message ?? e);
     return null;
   }
 
-  // Update the inbound_replies row with classification.
   await supabase
     .from("inbound_replies")
     .update({
@@ -136,7 +100,6 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
     })
     .eq("id", args.inboundReplyId);
 
-  // Only create a draft row for categories that warrant a human reply.
   const draftWorthy = ["interested", "question", "not_interested", "unsubscribe"].includes(
     parsed.category,
   );
@@ -164,7 +127,9 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
         link: "/replies",
         severity: parsed.category === "interested" ? "success" : "info",
       });
-    } catch (e) { console.error("notify reply failed", e); }
+    } catch (e) {
+      console.error("notify reply failed", e);
+    }
   }
 
   return { category: parsed.category, confidence: parsed.confidence };

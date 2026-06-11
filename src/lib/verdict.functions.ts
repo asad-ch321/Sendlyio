@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { callClaudeJson } from "@/lib/ai/claude.server";
 
 const VerdictInput = z.object({
   campaignId: z.string().uuid(),
@@ -61,7 +62,6 @@ function summarizeLead(lead: LeadForVerdict): string {
 }
 
 async function judgeLead(
-  apiKey: string,
   icp: string,
   lead: LeadForVerdict,
 ): Promise<{ verdict: Verdict; reason: string }> {
@@ -79,33 +79,15 @@ ${icp}
 Prospect:
 ${summarizeLead(lead)}`;
 
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      response_format: { type: "json_object" },
-    }),
-  });
-
-  if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
-  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-  if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
-
-  const json = await res.json();
-  const content = json.choices?.[0]?.message?.content ?? "{}";
   let parsed: { verdict?: string; reason?: string } = {};
   try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = { verdict: "maybe", reason: "Could not parse AI response" };
+    parsed = await callClaudeJson<{ verdict?: string; reason?: string }>({
+      system,
+      user,
+      max_tokens: 400,
+    });
+  } catch (e) {
+    parsed = { verdict: "maybe", reason: e instanceof Error ? e.message.slice(0, 200) : "AI error" };
   }
 
   const raw = (parsed.verdict ?? "").toLowerCase().trim();
@@ -130,8 +112,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
   .inputValidator((d) => VerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY not configured");
 
     const { data: camp, error: campErr } = await supabase
       .from("campaigns")
@@ -171,7 +152,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
         if (i >= leads!.length) return;
         const lead = leads![i] as LeadForVerdict;
         try {
-          const r = await judgeLead(apiKey!, data.icp, lead);
+          const r = await judgeLead(data.icp, lead);
           counts[r.verdict]++;
           await supabase
             .from("leads")
@@ -269,8 +250,8 @@ export const reverdictLead = createServerFn({ method: "POST" })
   .inputValidator((d) => LeadVerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) throw new Error("ANTHROPIC_API_KEY not configured");
 
     const { data: lead, error } = await supabase
       .from("leads")
@@ -280,7 +261,7 @@ export const reverdictLead = createServerFn({ method: "POST" })
       .single();
     if (error || !lead) throw new Error("Lead not found");
 
-    const r = await judgeLead(apiKey, data.icp, lead as LeadForVerdict);
+    const r = await judgeLead(data.icp, lead as LeadForVerdict);
     await supabase
       .from("leads")
       .update({

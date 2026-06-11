@@ -6,8 +6,7 @@ import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { secureToken } from "@/lib/secure-token";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-2.5-flash";
+import { callClaude, callClaudeTool, type ClaudeTool, type ClaudeMessage } from "@/lib/ai/claude.server";
 
 type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
 
@@ -40,67 +39,65 @@ WHEN WRITING SEQUENCE STEPS:
 - Use {{first_name}} and {{company}} merge tags naturally
 - Match the agreed tone and value prop`;
 
-const TOOLS = [
-  {
-    type: "function",
-    function: {
-      name: "propose_campaign",
-      description: "Call this when you have collected enough info to build a complete cold email campaign. Includes campaign name, brief, and 3-5 sequence steps.",
-      parameters: {
+const PROPOSE_TOOL: ClaudeTool = {
+  name: "propose_campaign",
+  description:
+    "Call this when you have collected enough info to build a complete cold email campaign. Includes campaign name, brief, and 3-5 sequence steps.",
+  input_schema: {
+    type: "object",
+    properties: {
+      campaign_name: { type: "string", description: "A short descriptive name like 'Q2 SaaS Founders Outreach'" },
+      brief: {
         type: "object",
         properties: {
-          campaign_name: { type: "string", description: "A short descriptive name like 'Q2 SaaS Founders Outreach'" },
-          brief: {
-            type: "object",
-            properties: {
-              product_url: { type: "string" },
-              goal: { type: "string" },
-              icp: { type: "string", description: "Detailed ICP: industry, role, company size, pain point" },
-              value_prop: { type: "string" },
-              tone: { type: "string", enum: ["professional", "friendly", "direct", "casual"] },
-              schedule_timezone: { type: "string", description: "IANA tz like 'America/New_York'" },
-              schedule_start_hour: { type: "integer", minimum: 0, maximum: 23 },
-              schedule_end_hour: { type: "integer", minimum: 1, maximum: 23 },
-              daily_send_limit: { type: "integer", minimum: 10, maximum: 500 },
-            },
-            required: ["product_url", "goal", "icp", "value_prop", "tone", "schedule_timezone", "schedule_start_hour", "schedule_end_hour", "daily_send_limit"],
-          },
-          steps: {
-            type: "array",
-            minItems: 1,
-            maxItems: 6,
-            items: {
-              type: "object",
-              properties: {
-                delay_days: { type: "integer", minimum: 0, maximum: 60 },
-                subject: { type: "string" },
-                body: { type: "string" },
-              },
-              required: ["delay_days", "subject", "body"],
-            },
-          },
+          product_url: { type: "string" },
+          goal: { type: "string" },
+          icp: { type: "string", description: "Detailed ICP: industry, role, company size, pain point" },
+          value_prop: { type: "string" },
+          tone: { type: "string", enum: ["professional", "friendly", "direct", "casual"] },
+          schedule_timezone: { type: "string", description: "IANA tz like 'America/New_York'" },
+          schedule_start_hour: { type: "integer", minimum: 0, maximum: 23 },
+          schedule_end_hour: { type: "integer", minimum: 1, maximum: 23 },
+          daily_send_limit: { type: "integer", minimum: 10, maximum: 500 },
         },
-        required: ["campaign_name", "brief", "steps"],
+        required: ["product_url", "goal", "icp", "value_prop", "tone", "schedule_timezone", "schedule_start_hour", "schedule_end_hour", "daily_send_limit"],
+      },
+      steps: {
+        type: "array",
+        minItems: 1,
+        maxItems: 6,
+        items: {
+          type: "object",
+          properties: {
+            delay_days: { type: "integer", minimum: 0, maximum: 60 },
+            subject: { type: "string" },
+            body: { type: "string" },
+          },
+          required: ["delay_days", "subject", "body"],
+        },
       },
     },
+    required: ["campaign_name", "brief", "steps"],
   },
-];
+};
 
-async function callAI(messages: ChatMsg[]) {
-  const apiKey = process.env.LOVABLE_API_KEY;
-  if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
-
-  const res = await fetch(GATEWAY, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: MODEL, messages, tools: TOOLS }),
-  });
-
-  if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
-  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-  if (!res.ok) throw new Error(`AI gateway error: ${res.status} ${await res.text()}`);
-
-  return res.json();
+/** Convert stored OpenAI-style history to Claude messages.
+ * Drops tool_call-only assistant turns, keeps text content, ensures alternation. */
+function toClaudeMessages(history: ChatMsg[]): ClaudeMessage[] {
+  const out: ClaudeMessage[] = [];
+  for (const m of history) {
+    if (m.role !== "user" && m.role !== "assistant") continue;
+    const text = typeof m.content === "string" ? m.content.trim() : "";
+    if (!text) continue;
+    const last = out[out.length - 1];
+    if (last && last.role === m.role) {
+      // Merge consecutive same-role messages to satisfy Claude's alternation rule.
+      last.content = `${last.content as string}\n\n${text}`;
+    } else {
+      out.push({ role: m.role, content: text });
+    }
+  }
+  return out;
 }
 
 // ============ agentChat ============
@@ -115,7 +112,6 @@ export const agentChat = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // Load or create session
     let session: any;
     if (data.sessionId) {
       const { data: s } = await supabase.from("agent_sessions").select("*").eq("id", data.sessionId).single();
@@ -134,36 +130,27 @@ export const agentChat = createServerFn({ method: "POST" })
     const history: ChatMsg[] = (session.messages as ChatMsg[]) ?? [];
     history.push({ role: "user", content: data.userMessage });
 
-    const ai = await callAI([{ role: "system", content: SYSTEM_PROMPT }, ...history]);
-    const choice = ai.choices?.[0]?.message;
-    if (!choice) throw new Error("No AI response");
+    const claudeMessages = toClaudeMessages(history);
+    const ai = await callClaude({
+      system: SYSTEM_PROMPT,
+      messages: claudeMessages,
+      tools: [PROPOSE_TOOL],
+      max_tokens: 2500,
+    });
 
     let proposal: any = null;
-    let assistantContent: string = choice.content ?? "";
+    let assistantContent: string = ai.text ?? "";
     let newStatus = session.status;
 
-    // Tool call?
-    if (choice.tool_calls?.length) {
-      const tc = choice.tool_calls[0];
-      if (tc.function?.name === "propose_campaign") {
-        try {
-          proposal = JSON.parse(tc.function.arguments);
-          newStatus = "proposed";
-          if (!assistantContent) {
-            assistantContent = "Theek hai, maine pura campaign banaya hai. Right side me preview dekho — ICP, schedule, aur sequence steps. Agar sahi lage to 'Create campaign' dabao, ya kuch change karwana ho to bata do.";
-          }
-        } catch (e) {
-          assistantContent = "Maine campaign propose karne ki koshish ki lekin format galat tha. Ek aur try karta hun…";
-        }
+    if (ai.tool_use && ai.tool_use.name === "propose_campaign") {
+      proposal = ai.tool_use.input;
+      newStatus = "proposed";
+      if (!assistantContent) {
+        assistantContent = "Theek hai, maine pura campaign banaya hai. Right side me preview dekho — ICP, schedule, aur sequence steps. Agar sahi lage to 'Create campaign' dabao, ya kuch change karwana ho to bata do.";
       }
-      history.push({
-        role: "assistant",
-        content: assistantContent,
-        tool_calls: choice.tool_calls,
-      });
-    } else {
-      history.push({ role: "assistant", content: assistantContent });
     }
+
+    history.push({ role: "assistant", content: assistantContent });
 
     const updates: any = { messages: history, status: newStatus };
     if (proposal) updates.proposal = proposal;
@@ -268,24 +255,21 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOLS = [{
-  type: "function",
-  function: {
-    name: "classify_and_draft",
-    description: "Classify reply and draft response",
-    parameters: {
-      type: "object",
-      properties: {
-        category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
-        confidence: { type: "number", minimum: 0, maximum: 1 },
-        reasoning: { type: "string", description: "1 sentence on why this category" },
-        draft_subject: { type: "string" },
-        draft_body: { type: "string" },
-      },
-      required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
+const REPLY_TOOL: ClaudeTool = {
+  name: "classify_and_draft",
+  description: "Classify reply and draft response",
+  input_schema: {
+    type: "object",
+    properties: {
+      category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
+      confidence: { type: "number", minimum: 0, maximum: 1 },
+      reasoning: { type: "string", description: "1 sentence on why this category" },
+      draft_subject: { type: "string" },
+      draft_body: { type: "string" },
     },
+    required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
   },
-}];
+};
 
 export const classifyAndDraftReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -300,9 +284,6 @@ export const classifyAndDraftReply = createServerFn({ method: "POST" })
     emailId: z.string().uuid().nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
-
     const userMsg = `ORIGINAL OUTREACH:
 Subject: ${data.originalSubject}
 ${data.originalBody}
@@ -313,28 +294,12 @@ ${data.inboundBody}
 
 Tone to match: ${data.campaignTone}`;
 
-    const res = await fetch(GATEWAY, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          { role: "system", content: REPLY_SYSTEM },
-          { role: "user", content: userMsg },
-        ],
-        tools: REPLY_TOOLS,
-        tool_choice: { type: "function", function: { name: "classify_and_draft" } },
-      }),
+    const args = await callClaudeTool<any>({
+      system: REPLY_SYSTEM,
+      user: userMsg,
+      tool: REPLY_TOOL,
+      max_tokens: 1500,
     });
-
-    if (res.status === 429) throw new Error("AI rate limit reached.");
-    if (res.status === 402) throw new Error("AI credits exhausted.");
-    if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
-
-    const json = await res.json();
-    const tc = json.choices?.[0]?.message?.tool_calls?.[0];
-    if (!tc) throw new Error("AI did not return classification");
-    const args = JSON.parse(tc.function.arguments);
 
     const { data: row, error } = await context.supabase.from("reply_drafts").insert({
       user_id: context.userId,
