@@ -64,13 +64,46 @@ function AdminRoadmapPage() {
   }, [user, authLoading]);
 
   const load = async () => {
-    const { data, error } = await supabase.from("roadmap_items").select("*").order("vote_count", { ascending: false });
+    const [{ data, error }, { data: reqs, error: reqErr }] = await Promise.all([
+      supabase.from("roadmap_items").select("*").order("vote_count", { ascending: false }),
+      supabase.from("roadmap_requests").select("*").order("created_at", { ascending: false }).limit(500),
+    ]);
     if (error) { toast.error(error.message); return; }
+    if (reqErr) { toast.error(reqErr.message); }
     setItems((data ?? []) as Item[]);
+    setRequests((reqs ?? []) as ReqRow[]);
     setLoading(false);
   };
 
   useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+
+  const setReqStatus = async (id: string, status: ReqRow["status"]) => {
+    const { error } = await supabase.from("roadmap_requests").update({ status }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Marked ${status}`);
+    load();
+  };
+
+  const promoteRequest = async (r: ReqRow) => {
+    const { error } = await supabase.from("roadmap_items").insert({
+      title: r.title,
+      description: r.description,
+      category: r.type === "integration" ? "integrations" : "feature",
+      status: "planned",
+    });
+    if (error) { toast.error(error.message); return; }
+    await supabase.from("roadmap_requests").update({ status: "approved" }).eq("id", r.id);
+    toast.success("Promoted to roadmap");
+    load();
+  };
+
+  const delRequest = async (id: string) => {
+    if (!confirm("Delete this request?")) return;
+    const { error } = await supabase.from("roadmap_requests").delete().eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    load();
+  };
+
 
   const openNew = () => { setEditing(null); setForm({ ...blank }); setOpen(true); };
   const openEdit = (item: Item) => {
