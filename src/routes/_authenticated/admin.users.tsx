@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listUsers, setUserRole, inviteUser } from "@/lib/admin.functions";
+import { listUsers, setUserRole, inviteUser, grantUserPlan } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { format } from "date-fns";
 import { useState } from "react";
 
 type Role = "admin" | "moderator" | "user";
+type PlanId = "free" | "trial" | "starter" | "growth" | "agency";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsersPage,
@@ -64,6 +65,32 @@ function AdminUsersPage() {
     },
     onError: (e: Error) => toast.error(e.message ?? "Failed to invite"),
   });
+
+  const grantPlan = useServerFn(grantUserPlan);
+  const [planTarget, setPlanTarget] = useState<{ id: string; email: string | null; plan: string } | null>(null);
+  const [planChoice, setPlanChoice] = useState<PlanId>("starter");
+  const [monthsChoice, setMonthsChoice] = useState<1 | 2 | 3 | 6 | 12>(1);
+  const [extendChoice, setExtendChoice] = useState(false);
+
+  const planMutation = useMutation({
+    mutationFn: () =>
+      grantPlan({
+        data: {
+          userId: planTarget!.id,
+          planId: planChoice,
+          months: monthsChoice,
+          extend: extendChoice,
+        },
+      }),
+    onSuccess: () => {
+      toast.success(`Plan updated for ${planTarget?.email ?? "user"}`);
+      setPlanTarget(null);
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (e: Error) => toast.error(e.message ?? "Failed to update plan"),
+  });
+
+
 
   return (
     <div className="space-y-4">
@@ -142,7 +169,24 @@ function AdminUsersPage() {
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {format(new Date(u.created_at), "MMM d, yyyy")}
                       </td>
-                      <td className="px-4 py-3"><Badge variant="outline">{u.plan}</Badge></td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{u.plan}</Badge>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => {
+                              setPlanTarget({ id: u.id, email: u.email, plan: u.plan });
+                              setPlanChoice((u.plan === "free" ? "starter" : (u.plan as PlanId)));
+                              setMonthsChoice(1);
+                              setExtendChoice(false);
+                            }}
+                          >
+                            Grant
+                          </Button>
+                        </div>
+                      </td>
                       <td className="px-4 py-3 text-xs">{u.onboarded ? "Yes" : "No"}</td>
                       <td className="px-4 py-3">
                         <Select
@@ -173,6 +217,62 @@ function AdminUsersPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={planTarget !== null} onOpenChange={(o) => !o && setPlanTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Grant plan</DialogTitle>
+            <DialogDescription>
+              Assign a paid plan to {planTarget?.email ?? "this user"}. This bypasses Paddle billing and is for comps / manual upgrades.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Plan</Label>
+              <Select value={planChoice} onValueChange={(v) => setPlanChoice(v as PlanId)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="starter">Starter</SelectItem>
+                  <SelectItem value="growth">Growth</SelectItem>
+                  <SelectItem value="agency">Agency</SelectItem>
+                  <SelectItem value="trial">Trial</SelectItem>
+                  <SelectItem value="free">Free (downgrade)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Duration (months)</Label>
+              <Select value={String(monthsChoice)} onValueChange={(v) => setMonthsChoice(Number(v) as 1 | 2 | 3 | 6 | 12)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1 month</SelectItem>
+                  <SelectItem value="2">2 months</SelectItem>
+                  <SelectItem value="3">3 months</SelectItem>
+                  <SelectItem value="6">6 months</SelectItem>
+                  <SelectItem value="12">12 months</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={extendChoice}
+                onChange={(e) => setExtendChoice(e.target.checked)}
+              />
+              Extend from current period end (instead of starting today)
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPlanTarget(null)} disabled={planMutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={() => planMutation.mutate()} disabled={planMutation.isPending}>
+              {planMutation.isPending ? <Loader2 className="size-4 animate-spin mr-1" /> : null}
+              Apply
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
