@@ -2,7 +2,7 @@
 // Uses OpenAI-compatible /chat/completions via Lovable AI Gateway.
 
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const DEFAULT_MODEL = "google/gemini-3.5-flash";
+const DEFAULT_MODEL = "google/gemini-2.5-flash";
 
 function getKey(): string {
   const key = process.env.LOVABLE_API_KEY;
