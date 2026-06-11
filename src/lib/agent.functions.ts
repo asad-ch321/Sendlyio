@@ -6,7 +6,7 @@ import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { secureToken } from "@/lib/secure-token";
 
-import { callClaude, callClaudeTool, type ClaudeTool, type ClaudeMessage } from "@/lib/ai/claude.server";
+import { callGemini, callGeminiTool, type GeminiTool, type GeminiMessage } from "@/lib/ai/gemini.server";
 
 type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
 
@@ -39,60 +39,63 @@ WHEN WRITING SEQUENCE STEPS:
 - Use {{first_name}} and {{company}} merge tags naturally
 - Match the agreed tone and value prop`;
 
-const PROPOSE_TOOL: ClaudeTool = {
-  name: "propose_campaign",
-  description:
-    "Call this when you have collected enough info to build a complete cold email campaign. Includes campaign name, brief, and 3-5 sequence steps.",
-  input_schema: {
-    type: "object",
-    properties: {
-      campaign_name: { type: "string", description: "A short descriptive name like 'Q2 SaaS Founders Outreach'" },
-      brief: {
-        type: "object",
-        properties: {
-          product_url: { type: "string" },
-          goal: { type: "string" },
-          icp: { type: "string", description: "Detailed ICP: industry, role, company size, pain point" },
-          value_prop: { type: "string" },
-          tone: { type: "string", enum: ["professional", "friendly", "direct", "casual"] },
-          schedule_timezone: { type: "string", description: "IANA tz like 'America/New_York'" },
-          schedule_start_hour: { type: "integer", minimum: 0, maximum: 23 },
-          schedule_end_hour: { type: "integer", minimum: 1, maximum: 23 },
-          daily_send_limit: { type: "integer", minimum: 10, maximum: 500 },
-        },
-        required: ["product_url", "goal", "icp", "value_prop", "tone", "schedule_timezone", "schedule_start_hour", "schedule_end_hour", "daily_send_limit"],
-      },
-      steps: {
-        type: "array",
-        minItems: 1,
-        maxItems: 6,
-        items: {
+const PROPOSE_TOOL: GeminiTool = {
+  type: "function",
+  function: {
+    name: "propose_campaign",
+    description:
+      "Call this when you have collected enough info to build a complete cold email campaign. Includes campaign name, brief, and 3-5 sequence steps.",
+    parameters: {
+      type: "object",
+      properties: {
+        campaign_name: { type: "string", description: "A short descriptive name like 'Q2 SaaS Founders Outreach'" },
+        brief: {
           type: "object",
           properties: {
-            delay_days: { type: "integer", minimum: 0, maximum: 60 },
-            subject: { type: "string" },
-            body: { type: "string" },
+            product_url: { type: "string" },
+            goal: { type: "string" },
+            icp: { type: "string", description: "Detailed ICP: industry, role, company size, pain point" },
+            value_prop: { type: "string" },
+            tone: { type: "string", enum: ["professional", "friendly", "direct", "casual"] },
+            schedule_timezone: { type: "string", description: "IANA tz like 'America/New_York'" },
+            schedule_start_hour: { type: "integer", minimum: 0, maximum: 23 },
+            schedule_end_hour: { type: "integer", minimum: 1, maximum: 23 },
+            daily_send_limit: { type: "integer", minimum: 10, maximum: 500 },
           },
-          required: ["delay_days", "subject", "body"],
+          required: ["product_url", "goal", "icp", "value_prop", "tone", "schedule_timezone", "schedule_start_hour", "schedule_end_hour", "daily_send_limit"],
+        },
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              delay_days: { type: "integer", minimum: 0, maximum: 60 },
+              subject: { type: "string" },
+              body: { type: "string" },
+            },
+            required: ["delay_days", "subject", "body"],
+          },
         },
       },
+      required: ["campaign_name", "brief", "steps"],
     },
-    required: ["campaign_name", "brief", "steps"],
   },
 };
 
-/** Convert stored OpenAI-style history to Claude messages.
+/** Convert stored OpenAI-style history to Gemini messages.
  * Drops tool_call-only assistant turns, keeps text content, ensures alternation. */
-function toClaudeMessages(history: ChatMsg[]): ClaudeMessage[] {
-  const out: ClaudeMessage[] = [];
+function toGeminiMessages(history: ChatMsg[]): GeminiMessage[] {
+  const out: GeminiMessage[] = [];
   for (const m of history) {
     if (m.role !== "user" && m.role !== "assistant") continue;
     const text = typeof m.content === "string" ? m.content.trim() : "";
     if (!text) continue;
     const last = out[out.length - 1];
     if (last && last.role === m.role) {
-      // Merge consecutive same-role messages to satisfy Claude's alternation rule.
-      last.content = `${last.content as string}\n\n${text}`;
+      // Merge consecutive same-role messages to satisfy alternation rule.
+      last.content = `${last.content}\n\n${text}`;
     } else {
       out.push({ role: m.role, content: text });
     }
@@ -130,10 +133,10 @@ export const agentChat = createServerFn({ method: "POST" })
     const history: ChatMsg[] = (session.messages as ChatMsg[]) ?? [];
     history.push({ role: "user", content: data.userMessage });
 
-    const claudeMessages = toClaudeMessages(history);
-    const ai = await callClaude({
+    const geminiMessages = toGeminiMessages(history);
+    const ai = await callGemini({
       system: SYSTEM_PROMPT,
-      messages: claudeMessages,
+      messages: geminiMessages,
       tools: [PROPOSE_TOOL],
       max_tokens: 2500,
     });
@@ -142,8 +145,8 @@ export const agentChat = createServerFn({ method: "POST" })
     let assistantContent: string = ai.text ?? "";
     let newStatus = session.status;
 
-    if (ai.tool_use && ai.tool_use.name === "propose_campaign") {
-      proposal = ai.tool_use.input;
+    if (ai.tool_call && ai.tool_call.name === "propose_campaign") {
+      proposal = JSON.parse(ai.tool_call.arguments);
       newStatus = "proposed";
       if (!assistantContent) {
         assistantContent = "Theek hai, maine pura campaign banaya hai. Right side me preview dekho — ICP, schedule, aur sequence steps. Agar sahi lage to 'Create campaign' dabao, ya kuch change karwana ho to bata do.";
@@ -255,19 +258,22 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOL: ClaudeTool = {
-  name: "classify_and_draft",
-  description: "Classify reply and draft response",
-  input_schema: {
-    type: "object",
-    properties: {
-      category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
-      confidence: { type: "number", minimum: 0, maximum: 1 },
-      reasoning: { type: "string", description: "1 sentence on why this category" },
-      draft_subject: { type: "string" },
-      draft_body: { type: "string" },
+const REPLY_TOOL: GeminiTool = {
+  type: "function",
+  function: {
+    name: "classify_and_draft",
+    description: "Classify reply and draft response",
+    parameters: {
+      type: "object",
+      properties: {
+        category: { type: "string", enum: ["interested", "not_interested", "question", "ooo", "unsubscribe", "other"] },
+        confidence: { type: "number", minimum: 0, maximum: 1 },
+        reasoning: { type: "string", description: "1 sentence on why this category" },
+        draft_subject: { type: "string" },
+        draft_body: { type: "string" },
+      },
+      required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
     },
-    required: ["category", "confidence", "reasoning", "draft_subject", "draft_body"],
   },
 };
 
@@ -294,7 +300,7 @@ ${data.inboundBody}
 
 Tone to match: ${data.campaignTone}`;
 
-    const args = await callClaudeTool<any>({
+    const args = await callGeminiTool<any>({
       system: REPLY_SYSTEM,
       user: userMsg,
       tool: REPLY_TOOL,
