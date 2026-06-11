@@ -40,5 +40,14 @@ Sender: ${data.senderName || "the sender"}
 Sender's company: ${data.companyDescription || "(unspecified)"}
 ${stepGuidance}`;
 
-    return await generateEmailWithClaude({ system, user });
+    // 1st email → Claude Haiku (higher quality). Follow-ups → Gemini 2.5 Flash (cheaper).
+    if (data.stepNumber === 1) {
+      return await generateEmailWithClaude({ system, user });
+    }
+    return await callGeminiJson<{ subject: string; body: string }>({
+      system,
+      user,
+      max_tokens: 600,
+      temperature: 0.5,
+    });
   });
