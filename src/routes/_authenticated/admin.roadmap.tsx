@@ -51,6 +51,8 @@ function AdminRoadmapPage() {
   const [editing, setEditing] = useState<Item | null>(null);
   const [form, setForm] = useState({ ...blank });
   const [saving, setSaving] = useState(false);
+  const [requests, setRequests] = useState<ReqRow[]>([]);
+  const [reqFilter, setReqFilter] = useState<"pending" | "all">("pending");
 
   useEffect(() => {
     if (authLoading || !user) return;
