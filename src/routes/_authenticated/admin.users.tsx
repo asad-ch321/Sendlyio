@@ -17,6 +17,7 @@ import { format } from "date-fns";
 import { useState } from "react";
 
 type Role = "admin" | "moderator" | "user";
+type PlanId = "free" | "trial" | "starter" | "growth" | "agency";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: AdminUsersPage,
