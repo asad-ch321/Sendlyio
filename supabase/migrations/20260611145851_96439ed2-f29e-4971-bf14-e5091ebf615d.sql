@@ -1,0 +1,1 @@
+UPDATE public.plans SET features = features - 'Email warmup' WHERE id IN ('starter', 'growth', 'agency');
