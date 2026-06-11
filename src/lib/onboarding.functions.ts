@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { callClaudeJson } from "@/lib/ai/claude.server";
 
 const BusinessInfo = z.object({
   company_name: z.string().min(1).max(200),
@@ -98,8 +99,7 @@ type SequenceStep = { step: number; delay_days: number; subject: string; body: s
 export const generateStrategyPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ sequence: SequenceStep[] }> => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("AI gateway not configured");
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error("AI not configured");
     const { supabase, userId } = context;
     const { data: profile } = await supabase
       .from("profiles")
@@ -135,29 +135,11 @@ Tone: ${tone.tone || "professional"}
 Length preference: ${tone.length || "short"}
 Language: ${tone.language || "English"}`;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-        response_format: { type: "json_object" },
-      }),
+    const parsed = await callClaudeJson<{ sequence?: SequenceStep[] }>({
+      system,
+      user,
+      max_tokens: 2000,
     });
-    if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
-    if (res.status === 402) throw new Error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-    if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
-    const json = await res.json();
-    const content = json.choices?.[0]?.message?.content ?? "{}";
-    let parsed: { sequence?: SequenceStep[] };
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      parsed = {};
-    }
     const seq = Array.isArray(parsed.sequence) ? parsed.sequence.slice(0, 3) : [];
     if (seq.length < 3) throw new Error("AI returned an incomplete sequence. Try regenerating.");
     return { sequence: seq };
