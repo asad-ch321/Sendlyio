@@ -277,3 +277,51 @@ export const inviteUser = createServerFn({ method: "POST" })
 
     return { ok: true, invited, userId: targetUserId };
   });
+
+// ============ Grant / extend a user's plan ============
+
+const planEnum = z.enum(["free", "trial", "starter", "growth", "agency"]);
+
+export const grantUserPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({
+      userId: z.string().uuid(),
+      planId: planEnum,
+      months: z.number().int().min(1).max(12),
+      extend: z.boolean().optional(),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+
+    const { data: existing } = await supabaseAdmin
+      .from("subscriptions")
+      .select("current_period_end, plan_id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+
+    const now = Date.now();
+    const base =
+      data.extend && existing?.current_period_end && existing.plan_id === data.planId
+        ? Math.max(now, new Date(existing.current_period_end).getTime())
+        : now;
+    const periodEnd = new Date(base + data.months * 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { error } = await supabaseAdmin
+      .from("subscriptions")
+      .upsert(
+        {
+          user_id: data.userId,
+          plan_id: data.planId,
+          status: data.planId === "free" ? "canceled" : "active",
+          billing_cycle: "monthly",
+          current_period_end: periodEnd,
+          cancel_at: null,
+        },
+        { onConflict: "user_id" },
+      );
+    if (error) throw new Error(error.message);
+
+    return { ok: true, periodEnd };
+  });
