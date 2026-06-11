@@ -33,12 +33,24 @@ export const Route = createFileRoute("/signup")({
 
 function SignupPage() {
   const navigate = useNavigate();
+  const { plan, cycle } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const postSignupRedirect = () => {
+    if (plan) {
+      navigate({
+        to: "/billing",
+        search: { plan, cycle: cycle === "annual" ? "annual" : "monthly", autocheckout: "1" },
+      });
+    } else {
+      navigate({ to: "/onboarding" });
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -57,16 +69,19 @@ function SignupPage() {
     }
     setLoading(false);
     toast.success("Account created!");
-    navigate({ to: "/onboarding" });
+    postSignupRedirect();
   };
 
   const handleOAuth = async (provider: "google" | "apple") => {
+    const redirectPath = plan
+      ? `/billing?plan=${encodeURIComponent(plan)}&cycle=${cycle === "annual" ? "annual" : "monthly"}&autocheckout=1`
+      : "/onboarding";
     const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/onboarding`,
+      redirect_uri: `${window.location.origin}${redirectPath}`,
     });
     if (result.redirected) return;
     if (result.error) return toast.error(result.error.message);
-    navigate({ to: "/onboarding" });
+    postSignupRedirect();
   };
 
 
