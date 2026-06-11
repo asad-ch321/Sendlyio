@@ -71,6 +71,7 @@ function BillingPage() {
 
   const [cycle, setCycle] = useState<"monthly" | "annual">(search.cycle ?? "monthly");
   const { openCheckout } = useCheckout();
+  const { checked: paddleChecked, configured: paddleConfigured } = usePaddleConfigured();
 
   const portalMut = useMutation({
     mutationFn: () => fetchPortal(),
