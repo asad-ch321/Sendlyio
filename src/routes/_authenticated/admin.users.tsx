@@ -217,6 +217,62 @@ function AdminUsersPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={planTarget !== null} onOpenChange={(o) => !o && setPlanTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Grant plan</DialogTitle>
+            <DialogDescription>
+              Assign a paid plan to {planTarget?.email ?? "this user"}. This bypasses Paddle billing and is for comps / manual upgrades.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Plan</Label>
+              <Select value={planChoice} onValueChange={(v) => setPlanChoice(v as PlanId)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="starter">Starter</SelectItem>
+                  <SelectItem value="growth">Growth</SelectItem>
+                  <SelectItem value="agency">Agency</SelectItem>
+                  <SelectItem value="trial">Trial</SelectItem>
+                  <SelectItem value="free">Free (downgrade)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Duration (months)</Label>
+              <Select value={String(monthsChoice)} onValueChange={(v) => setMonthsChoice(Number(v) as 1 | 2 | 3 | 6 | 12)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1 month</SelectItem>
+                  <SelectItem value="2">2 months</SelectItem>
+                  <SelectItem value="3">3 months</SelectItem>
+                  <SelectItem value="6">6 months</SelectItem>
+                  <SelectItem value="12">12 months</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={extendChoice}
+                onChange={(e) => setExtendChoice(e.target.checked)}
+              />
+              Extend from current period end (instead of starting today)
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPlanTarget(null)} disabled={planMutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={() => planMutation.mutate()} disabled={planMutation.isPending}>
+              {planMutation.isPending ? <Loader2 className="size-4 animate-spin mr-1" /> : null}
+              Apply
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
