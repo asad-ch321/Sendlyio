@@ -153,7 +153,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
         if (i >= leads!.length) return;
         const lead = leads![i] as LeadForVerdict;
         try {
-          const r = await judgeLead(apiKey!, data.icp, lead);
+          const r = await judgeLead(data.icp, lead);
           counts[r.verdict]++;
           await supabase
             .from("leads")
@@ -262,7 +262,7 @@ export const reverdictLead = createServerFn({ method: "POST" })
       .single();
     if (error || !lead) throw new Error("Lead not found");
 
-    const r = await judgeLead(apiKey, data.icp, lead as LeadForVerdict);
+    const r = await judgeLead(data.icp, lead as LeadForVerdict);
     await supabase
       .from("leads")
       .update({
