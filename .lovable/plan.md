@@ -1,57 +1,65 @@
-# Full Paddle Checkout Flow
+# Hybrid AI Setup — Claude Haiku (1st email) + Gemini 2.5 Flash (rest)
 
-## Current state
-- ✅ Paddle webhook (`/api/public/hooks/paddle`) — signed, idempotent, handles subscription + transaction events
-- ✅ `subscriptions` table — writes locked to service role
-- ✅ Pricing page Subscribe button — already calls `openCheckout` when configured + price IDs exist
-- ✅ `@paddle/paddle-js` SDK installed, `useCheckout` hook ready
-- ❌ Billing page is a stub
-- ❌ No portal-session server fn (Manage Subscription / Update Payment / Cancel)
-- ❌ `paddle_price_*_id` values in `plans` table are empty
-- ❌ `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENV`, `PADDLE_WEBHOOK_SECRET` not set
+## Goal
+Pehla cold email (step 1) **Claude Haiku 4.5** se generate ho — kyunki yeh sab se important conversion-driver hai. Baki sab (follow-ups, spam check, reply classification, strategy preview) **Gemini 2.5 Flash** par rahega — fast aur sasta.
 
-## What I'll build
+## Setup Required
 
-### 1. Billing page (`src/routes/_authenticated/billing.tsx`)
-- **Current plan card** — name, price, status (trial / active / past_due / canceling), trial-ends or next-renewal date
-- **Usage meters** — leads, sends, AI credits, inboxes used vs plan limits (progress bars)
-- **Plan switcher** — table of all public plans with monthly/annual toggle. Current plan disabled; others show "Upgrade" or "Switch" button that opens Paddle checkout overlay
-- **Manage subscription** — button that calls new `getPaddlePortalUrl` fn, redirects to Paddle-hosted portal (update card, view invoices, cancel)
-- **Cancel banner** — if `cancel_at` is set, show "Your plan ends on {date}" with re-activate link to portal
-- **Success toast** — when URL has `?checkout=success`, show "Subscription activated! It may take a few seconds to reflect"
+**Anthropic API key chahiye** — Lovable mein built-in Claude nahi hai. Aap ko:
+1. https://console.anthropic.com/ → Sign up → Billing mein $5-10 credits add karein
+2. API Keys section se ek key generate karein
+3. Plan approve karne ke baad main `ANTHROPIC_API_KEY` add karne ke liye secret form kholunga
 
-### 2. New server fn `getPaddlePortalUrl`
-- File: `src/lib/paddle/subscription.functions.ts`
-- Authenticated, reads user's `paddle_customer_id`
-- Calls Paddle Management API: `POST /customers/{id}/portal-sessions` with `PADDLE_API_KEY`
-- Picks API base from `PADDLE_ENV` env (`sandbox` → `https://sandbox-api.paddle.com`, else `https://api.paddle.com`)
-- Returns `{ url }` (urls.general.overview); throws if no customer ID yet (user must have completed first checkout)
+## Changes
 
-### 3. Signup → checkout handoff (already wired via `?plan=&cycle=` query)
-- Verify `src/routes/signup.tsx` reads these params and after successful signup, redirects to `/billing?plan=...&cycle=...&autocheckout=1`. Billing page then auto-opens checkout for that plan on mount.
+### 1. New helper: `src/lib/ai/claude.server.ts`
+- Anthropic Messages API wrapper (`https://api.anthropic.com/v1/messages`)
+- Model: `claude-haiku-4-5`
+- Handle 429 / 402 / 401 errors with clear messages
+- JSON output parsing (Claude returns markdown-wrapped JSON sometimes)
 
-## What YOU need to do (cannot be automated)
+### 2. Update `src/lib/ai-email.functions.ts`
+- `generateEmail` server fn already has `stepNumber` param
+- **If `stepNumber === 1`** → call Claude Haiku
+- **Else** → keep current Gemini 2.5 Flash path
+- Same system prompt structure, same JSON output shape `{subject, body}` → no UI changes needed
 
-1. **Create products + prices in Paddle dashboard** (sandbox first):
-   - Sendlyio Starter — monthly $25, yearly $240
-   - Sendlyio Growth  — monthly $47, yearly $451
-   - Sendlyio Agency  — monthly $129, yearly $1238
-   Note each price ID (`pri_xxxx`).
+### 3. Update `src/lib/onboarding.functions.ts` → `generateStrategyPreview`
+- Yeh 3-step sequence ek hi call mein generate karta hai
+- **Option A (recommended):** Sirf step 1 Claude se, steps 2-3 Gemini se (2 API calls)
+- **Option B:** Pura sequence Gemini par chhor dein (cheaper, current behavior)
+- **Default: Option A** — match karega real campaign generation flow
 
-2. **Give me the price IDs** — I'll run a migration to populate `plans.paddle_price_monthly_id` / `paddle_price_yearly_id`.
+### 4. No changes to:
+- `spam-check.functions.ts` (Gemini)
+- `classify-reply.server.ts` (Gemini)
+- `agent.functions.ts` (Gemini)
+- Frontend / UI
 
-3. **Configure secrets** (I'll prompt via `add_secret` when ready):
-   - `VITE_PADDLE_CLIENT_TOKEN` — Paddle dashboard → Developer tools → Authentication → Client-side token (build secret — workspace settings)
-   - `VITE_PADDLE_ENV` — `sandbox` or `live` (build secret)
-   - `PADDLE_WEBHOOK_SECRET` — Paddle → Notifications → create webhook to `https://sendlyio.com/api/public/hooks/paddle`, copy secret
-   - `PADDLE_ENV` — `sandbox` or `live` (runtime, for portal API calls)
+## Updated Cost (worst case, 100% limit usage)
 
-4. **Configure Paddle webhook** — point at `https://sendlyio.com/api/public/hooks/paddle`, subscribe to: `subscription.created`, `subscription.activated`, `subscription.updated`, `subscription.canceled`, `subscription.paused`, `subscription.resumed`, `transaction.completed`, `transaction.payment_failed`.
+| Plan | 1st email calls/mo | Claude cost | Gemini cost | Total AI cost |
+|---|---|---|---|---|
+| Starter (1K leads) | ~1,000 | $4.00 | $0.30 | **$4.30** |
+| Growth (5K leads) | ~5,000 | $20.00 | $1.00 | **$21.00** |
+| Agency (15K leads) | ~15,000 | $60.00 | $3.00 | **$63.00** |
 
-## Technical notes
-- Portal session API requires a `paddle_customer_id`, which we get after the first checkout. New users see "Subscribe to a plan to unlock portal" instead.
-- All subscription writes still flow through the webhook only — no client write paths added.
-- Billing page protected by `_authenticated` layout (no SSR auth issue).
-- Annual prices displayed as `$X/mo, billed yearly`; checkout sends the yearly `pri_xxxx`.
+**Margin impact:**
+- Starter ($25): profit $16 → **64% margin** (was 81%)
+- Growth ($47): profit $18 → **38% margin** (was 80%) ⚠️
+- Agency ($129): profit $35 → **27% margin** (was 73%) ⚠️
 
-Confirm and I'll start with steps 1–2 (billing page + portal fn). When that's merged, ping me with your Paddle price IDs and I'll patch the migration + walk you through the secrets.
+⚠️ **Warning:** Agency aur Growth plans par margin kaafi gir jaayega. Real usage 60-70% hoti hai to actual margin behtar hogi, but worst-case planning zaroori hai.
+
+## Alternative to Consider
+Agar margin bachani hai to: **Claude Haiku sirf paid plans (Starter+) ke 1st email ke liye**, trial users ke liye Gemini hi. Yeh add karna easy hai — bas user ki plan check karke route karna hoga.
+
+## Files Changed
+- `src/lib/ai/claude.server.ts` (new)
+- `src/lib/ai-email.functions.ts` (route step 1 → Claude)
+- `src/lib/onboarding.functions.ts` (step 1 → Claude in preview)
+
+## After Approval
+1. `ANTHROPIC_API_KEY` secret add karne ka form aayega
+2. Code changes apply honge
+3. Aap test kar saken ge ek campaign create karke
