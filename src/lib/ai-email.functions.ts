@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { generateEmailWithClaude, isClaudeAvailable } from "@/lib/ai/claude.server";
+
 
 const Input = z.object({
   goal: z.string().min(1),
@@ -16,9 +18,6 @@ export const generateEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => Input.parse(d))
   .handler(async ({ data }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
-
     const stepGuidance =
       data.stepNumber === 1
         ? "This is the FIRST cold outreach email. Hook with relevance, then a single clear ask."
@@ -40,6 +39,19 @@ Tone: ${data.tone}
 Sender: ${data.senderName || "the sender"}
 Sender's company: ${data.companyDescription || "(unspecified)"}
 ${stepGuidance}`;
+
+    // Claude Haiku for 1st email (highest conversion impact) when key is available
+    if (data.stepNumber === 1 && isClaudeAvailable()) {
+      try {
+        return await generateEmailWithClaude({ system, user });
+      } catch (e: any) {
+        // Log but fall through to Gemini on any Claude failure
+        console.warn("Claude 1st-email failed, falling back to Gemini:", e?.message ?? e);
+      }
+    }
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
