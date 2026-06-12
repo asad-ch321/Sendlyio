@@ -10,7 +10,6 @@ import {
   generateStrategyPreview,
 } from "@/lib/onboarding.functions";
 import { connectSmtpInbox } from "@/lib/inboxes.functions";
-import { startGoogleOAuth } from "@/lib/google-oauth.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,9 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, ArrowLeft, ArrowRight, Sparkles, X, Mail, Server, Check } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, Sparkles, X, Check } from "lucide-react";
 
 export const Route = createFileRoute("/onboarding")({ component: OnboardingWizard });
 
@@ -466,11 +464,9 @@ function Step4({
   onBack: () => void;
   onConnected: () => void;
 }) {
-  const startOAuth = useServerFn(startGoogleOAuth);
   const connectSmtp = useServerFn(connectSmtpInbox);
   const save = useServerFn(saveOnboardingStep);
 
-  const [oauthLoading, setOauthLoading] = useState(false);
   const [smtp, setSmtp] = useState({
     email: "",
     display_name: "",
@@ -486,19 +482,6 @@ function Step4({
     imap_secure: true,
     daily_limit: 50,
   });
-
-  const handleGmail = async () => {
-    setOauthLoading(true);
-    try {
-      const res = (await startOAuth()) as { url?: string };
-      if (res?.url) window.location.href = res.url;
-      else toast.error("Failed to start Google OAuth");
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setOauthLoading(false);
-    }
-  };
 
   const smtpM = useMutation({
     mutationFn: () => connectSmtp({ data: smtp }),
@@ -530,20 +513,9 @@ function Step4({
           <p className="mt-1 text-xs text-muted-foreground">You can add more later from the Inboxes page.</p>
         </div>
       ) : (
-        <Tabs defaultValue="gmail">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="gmail"><Mail className="mr-2 size-4" /> Gmail</TabsTrigger>
-            <TabsTrigger value="smtp"><Server className="mr-2 size-4" /> SMTP</TabsTrigger>
-          </TabsList>
-          <TabsContent value="gmail" className="space-y-3 pt-4">
-            <p className="text-sm text-muted-foreground">One click. We'll get permission to send from your Gmail. Highest deliverability.</p>
-            <Button onClick={handleGmail} disabled={oauthLoading} className="w-full gradient-primary text-primary-foreground border-0">
-              {oauthLoading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4" />}
-              Connect with Google
-            </Button>
-            <p className="text-[11px] text-muted-foreground">You'll be sent to Google to authorize, then returned here.</p>
-          </TabsContent>
-          <TabsContent value="smtp" className="space-y-3 pt-4">
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">Connect any mailbox via SMTP/IMAP using an app password. Works with Gmail, Outlook, Yahoo, Zoho and custom providers.</p>
+          <div>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>From email</Label>
@@ -574,8 +546,8 @@ function Step4({
               {smtpM.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
               Connect SMTP
             </Button>
-          </TabsContent>
-        </Tabs>
+          </div>
+        </div>
       )}
 
       <div className="flex justify-between pt-2">
