@@ -1,6 +1,9 @@
 import { getRequestHost, getRequestProtocol } from "@tanstack/react-start/server";
 
-const STABLE_OAUTH_ORIGIN = "https://sendly-ai-spark.lovable.app";
+// Stable origin used for the Google OAuth redirect URI. Must exactly match the
+// "Authorized redirect URI" registered in Google Cloud Console (Google requires
+// an exact match, so this can't follow per-deploy preview URLs).
+const STABLE_OAUTH_ORIGIN = "https://sendlyio.com";
 
 export function getGoogleOAuthRedirectUri() {
   const requestHost = getRequestHost({ xForwardedHost: true });
