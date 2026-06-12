@@ -4,7 +4,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { listInboxes, connectSmtpInbox, deleteInbox, updateInboxLimits, resumeInbox } from "@/lib/inboxes.functions";
-import { startGoogleOAuth } from "@/lib/google-oauth.functions";
 import { getWarmupInfo } from "@/lib/inboxes/warmup-limit";
 
 import { Button } from "@/components/ui/button";
@@ -301,30 +300,6 @@ function ConnectDialog() {
 }
 
 
-function ConnectGmailButton() {
-  const start = useServerFn(startGoogleOAuth);
-  const [loading, setLoading] = useState(false);
-  return (
-    <Button
-      variant="outline"
-      disabled={loading}
-      onClick={async () => {
-        setLoading(true);
-        try {
-          const { url } = await start();
-          window.location.href = url;
-        } catch (e: any) {
-          setLoading(false);
-          toast.error(e?.message ?? "Could not start Google sign-in");
-        }
-      }}
-    >
-      {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4 text-primary" />}
-      Connect Gmail
-    </Button>
-  );
-}
-
 function InboxesPage() {
   const qc = useQueryClient();
   const fetchInboxes = useServerFn(listInboxes);
@@ -366,7 +341,6 @@ function InboxesPage() {
           <p className="mt-1 text-muted-foreground">Connect SMTP/IMAP accounts to send and detect replies.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ConnectGmailButton />
           <ConnectDialog />
         </div>
       </div>
