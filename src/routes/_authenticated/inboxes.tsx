@@ -227,57 +227,75 @@ function ConnectDialog() {
                 </div>
               </div>
 
-              <div className="rounded-lg border p-4 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-semibold"><Server className="size-4 text-primary" />SMTP (sending)</div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1 sm:col-span-2">
-                    <Label>Host</Label>
-                    <Input value={form.smtp_host} onChange={(e) => setForm({ ...form, smtp_host: e.target.value })} placeholder="smtp.example.com" disabled={provider !== "custom"} />
+              {provider === "custom" ? (
+                <>
+                  <div className="rounded-lg border p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold"><Server className="size-4 text-primary" />SMTP (sending)</div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label>Host</Label>
+                        <Input value={form.smtp_host} onChange={(e) => setForm({ ...form, smtp_host: e.target.value })} placeholder="smtp.example.com" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Port</Label>
+                        <Input type="number" value={form.smtp_port} onChange={(e) => setForm({ ...form, smtp_port: Number(e.target.value) })} />
+                      </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label>Username</Label>
+                        <Input value={form.smtp_user} onChange={(e) => setForm({ ...form, smtp_user: e.target.value })} placeholder="usually your email" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Password</Label>
+                        <Input type="password" value={form.smtp_password} onChange={(e) => setForm({ ...form, smtp_password: e.target.value })} placeholder="mailbox or app password" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch checked={form.smtp_secure} onCheckedChange={(v) => setForm({ ...form, smtp_secure: v })} />
+                      <Label className="text-sm">Use SSL/TLS (port 465)</Label>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label>Port</Label>
-                    <Input type="number" value={form.smtp_port} onChange={(e) => setForm({ ...form, smtp_port: Number(e.target.value) })} disabled={provider !== "custom"} />
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label>Username</Label>
-                    <Input value={form.smtp_user} onChange={(e) => setForm({ ...form, smtp_user: e.target.value })} placeholder="usually your email" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>App password</Label>
-                    <Input type="password" value={form.smtp_password} onChange={(e) => setForm({ ...form, smtp_password: e.target.value })} placeholder="paste app password" />
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.smtp_secure} onCheckedChange={(v) => setForm({ ...form, smtp_secure: v })} disabled={provider !== "custom"} />
-                  <Label className="text-sm">Use SSL/TLS (port 465)</Label>
-                </div>
-              </div>
 
-              <div className="rounded-lg border p-4 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-semibold"><Mail className="size-4 text-primary" />IMAP (reply detection — optional)</div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1 sm:col-span-2">
-                    <Label>Host</Label>
-                    <Input value={form.imap_host} onChange={(e) => setForm({ ...form, imap_host: e.target.value })} placeholder="imap.example.com" disabled={provider !== "custom"} />
+                  <div className="rounded-lg border p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold"><Mail className="size-4 text-primary" />IMAP (reply detection — optional)</div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label>Host</Label>
+                        <Input value={form.imap_host} onChange={(e) => setForm({ ...form, imap_host: e.target.value })} placeholder="imap.example.com" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Port</Label>
+                        <Input type="number" value={form.imap_port} onChange={(e) => setForm({ ...form, imap_port: Number(e.target.value) })} />
+                      </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label>Username</Label>
+                        <Input value={form.imap_user} onChange={(e) => setForm({ ...form, imap_user: e.target.value })} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Password</Label>
+                        <Input type="password" value={form.imap_password} onChange={(e) => setForm({ ...form, imap_password: e.target.value })} placeholder="usually same app password" />
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label>Port</Label>
-                    <Input type="number" value={form.imap_port} onChange={(e) => setForm({ ...form, imap_port: Number(e.target.value) })} disabled={provider !== "custom"} />
-                  </div>
+                </>
+              ) : (
+                <div className="rounded-lg border p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold"><Server className="size-4 text-primary" />{providerMeta.name} app password</div>
+                  <Label>App password</Label>
+                  <Input
+                    type="password"
+                    value={form.smtp_password}
+                    onChange={(e) => setForm({ ...form, smtp_password: e.target.value, imap_password: e.target.value })}
+                    placeholder="paste the app password"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Bas itna kaafi hai — {providerMeta.name} ke server settings khud bhar gaye, aur yeh password sending (SMTP) aur reply detection (IMAP) dono ke liye use hoga. (App password banane ka tareeqa upar guide mein hai.)
+                  </p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label>Username</Label>
-                    <Input value={form.imap_user} onChange={(e) => setForm({ ...form, imap_user: e.target.value })} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Password</Label>
-                    <Input type="password" value={form.imap_password} onChange={(e) => setForm({ ...form, imap_password: e.target.value })} placeholder="usually same app password" />
-                  </div>
-                </div>
-              </div>
+              )}
 
               <div className="space-y-1">
                 <Label>Daily send limit</Label>
