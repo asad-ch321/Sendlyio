@@ -99,7 +99,7 @@ type SequenceStep = { step: number; delay_days: number; subject: string; body: s
 export const generateStrategyPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ sequence: SequenceStep[] }> => {
-    if (!process.env.LOVABLE_API_KEY) throw new Error("AI not configured");
+    if (!process.env.GEMINI_API_KEY) throw new Error("AI not configured");
     const { supabase, userId } = context;
     const { data: profile } = await supabase
       .from("profiles")

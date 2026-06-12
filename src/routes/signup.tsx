@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff } from "lucide-react";
-import { lovable } from "@/integrations/lovable";
 import { AuthShell } from "./login";
 import { z } from "zod";
 
@@ -72,16 +71,15 @@ function SignupPage() {
     postSignupRedirect();
   };
 
-  const handleOAuth = async (provider: "google" | "apple") => {
+  const handleOAuth = async () => {
     const redirectPath = plan
       ? `/billing?plan=${encodeURIComponent(plan)}&cycle=${cycle === "annual" ? "annual" : "monthly"}&autocheckout=1`
       : "/onboarding";
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}${redirectPath}`,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}${redirectPath}` },
     });
-    if (result.redirected) return;
-    if (result.error) return toast.error(result.error.message);
-    postSignupRedirect();
+    if (error) toast.error(error.message);
   };
 
 
@@ -149,11 +147,8 @@ function SignupPage() {
       <div className="h-px flex-1 bg-border" />
     </div>
     <div className="space-y-2">
-      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")}>
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth()}>
         Continue with Google
-      </Button>
-      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")}>
-        Continue with Apple
       </Button>
     </div>
 

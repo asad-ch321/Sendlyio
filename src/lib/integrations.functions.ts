@@ -10,7 +10,7 @@ export type IntegrationStatus = {
   reoon: boolean;
   jina: boolean;
   gmail_oauth: boolean;
-  lovable_ai: boolean;
+  gemini: boolean;
 };
 
 export const getIntegrationStatus = createServerFn({ method: "GET" })
@@ -23,6 +23,6 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
         process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() &&
           process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim(),
       ),
-      lovable_ai: Boolean(process.env.LOVABLE_API_KEY?.trim()),
+      gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
     };
   });

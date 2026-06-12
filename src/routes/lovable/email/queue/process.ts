@@ -1,6 +1,64 @@
-import { sendLovableEmail } from '@lovable.dev/email-js'
 import { createClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
+
+// Send one email via the Resend API. Throws an error carrying `status` and
+// `retryAfterSeconds` so the queue's rate-limit (429) / forbidden (403) / retry
+// handling below keeps working unchanged.
+async function sendEmailViaResend(
+  resendApiKey: string,
+  payload: {
+    to: string
+    from?: string
+    subject: string
+    html?: string
+    text?: string
+    unsubscribe_token?: string
+    idempotency_key?: string
+  }
+): Promise<void> {
+  const appUrl =
+    process.env.APP_URL ?? process.env.PUBLIC_APP_URL ?? 'https://sendlyio.com'
+
+  const emailHeaders: Record<string, string> = {}
+  if (payload.unsubscribe_token) {
+    const unsubUrl = `${appUrl}/api/public/unsubscribe?token=${encodeURIComponent(payload.unsubscribe_token)}`
+    emailHeaders['List-Unsubscribe'] = `<${unsubUrl}>`
+    emailHeaders['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
+  }
+
+  const body: Record<string, unknown> = {
+    from: payload.from || process.env.EMAIL_FROM || 'noreply@sendlyio.com',
+    to: [payload.to],
+    subject: payload.subject,
+  }
+  if (payload.html) body.html = payload.html
+  if (payload.text) body.text = payload.text
+  if (Object.keys(emailHeaders).length) body.headers = emailHeaders
+
+  const reqHeaders: Record<string, string> = {
+    Authorization: `Bearer ${resendApiKey}`,
+    'Content-Type': 'application/json',
+  }
+  if (payload.idempotency_key) reqHeaders['Idempotency-Key'] = payload.idempotency_key
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: reqHeaders,
+    body: JSON.stringify(body),
+  })
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '')
+    const retryAfter = res.headers.get('retry-after')
+    const err = new Error(`Resend ${res.status}: ${errText.slice(0, 300)}`) as Error & {
+      status: number
+      retryAfterSeconds: number
+    }
+    err.status = res.status
+    err.retryAfterSeconds = retryAfter ? parseInt(retryAfter, 10) || 60 : 60
+    throw err
+  }
+}
 
 const MAX_RETRIES = 5
 const DEFAULT_BATCH_SIZE = 10
@@ -65,11 +123,11 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env.LOVABLE_API_KEY
+        const resendApiKey = process.env.RESEND_API_KEY
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-        if (!apiKey || !supabaseUrl || !supabaseServiceKey) {
+        if (!resendApiKey || !supabaseUrl || !supabaseServiceKey) {
           console.error('Missing required environment variables')
           return Response.json(
             { error: 'Server configuration error' },
@@ -222,23 +280,15 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
             }
 
             try {
-              await sendLovableEmail(
-                {
-                  run_id: payload.run_id,
-                  to: payload.to,
-                  from: payload.from,
-                  sender_domain: payload.sender_domain,
-                  subject: payload.subject,
-                  html: payload.html,
-                  text: payload.text,
-                  purpose: payload.purpose,
-                  label: payload.label,
-                  idempotency_key: payload.idempotency_key,
-                  unsubscribe_token: payload.unsubscribe_token,
-                  message_id: payload.message_id,
-                },
-                { apiKey, sendUrl: process.env.LOVABLE_SEND_URL }
-              )
+              await sendEmailViaResend(resendApiKey, {
+                to: payload.to,
+                from: payload.from,
+                subject: payload.subject,
+                html: payload.html,
+                text: payload.text,
+                unsubscribe_token: payload.unsubscribe_token,
+                idempotency_key: payload.idempotency_key,
+              })
 
               // Log success
               await supabase.from('email_send_log').insert({

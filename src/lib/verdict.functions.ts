@@ -112,7 +112,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
   .inputValidator((d) => VerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!process.env.LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+    if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured");
 
     const { data: camp, error: campErr } = await supabase
       .from("campaigns")
@@ -250,8 +250,7 @@ export const reverdictLead = createServerFn({ method: "POST" })
   .inputValidator((d) => LeadVerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+    if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured");
 
     const { data: lead, error } = await supabase
       .from("leads")

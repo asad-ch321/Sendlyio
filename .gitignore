@@ -14,7 +14,11 @@ dist-ssr
 .vinxi
 .tanstack/**
 .nitro
+.vercel
 *.local
+
+# Local env (secrets live in Vercel env vars, not git)
+.env
 
 # Wrangler / Cloudflare
 .wrangler/

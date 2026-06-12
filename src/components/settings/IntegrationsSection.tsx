@@ -73,7 +73,7 @@ function IntegrationCard({
 
       <div className="mt-4 rounded-lg bg-muted/40 p-3 text-xs">
         <div className="font-semibold text-muted-foreground">
-          Secret name in Lovable Cloud
+          Environment variable
         </div>
         <code className="mt-1 block font-mono text-foreground">{secretName}</code>
         {notes && (
@@ -83,8 +83,7 @@ function IntegrationCard({
 
       {!connected && (
         <div className="mt-3 text-xs text-muted-foreground">
-          To add the key, ask Lovable in chat:{" "}
-          <span className="font-mono">"Add my {secretName}"</span>
+          Set <span className="font-mono">{secretName}</span> in your environment to enable.
         </div>
       )}
     </div>
@@ -158,15 +157,15 @@ export function IntegrationsSection() {
           Icon={Mail}
           connected={status.gmail_oauth}
           secretName="GOOGLE_OAUTH_CLIENT_ID + GOOGLE_OAUTH_CLIENT_SECRET"
-          notes="Already configured by Lovable Cloud — connect inboxes from the Inboxes page."
+          notes="Set GOOGLE_OAUTH_CLIENT_ID + GOOGLE_OAUTH_CLIENT_SECRET, then connect inboxes from the Inboxes page."
         />
         <IntegrationCard
-          name="Lovable AI"
+          name="Google Gemini"
           description="Powers AI verdict, email generation, reply classification."
           Icon={Sparkles}
-          connected={status.lovable_ai}
-          secretName="LOVABLE_API_KEY"
-          notes="Auto-provisioned by Lovable Cloud. Usage billed per request."
+          connected={status.gemini}
+          secretName="GEMINI_API_KEY"
+          notes="Direct Google Gemini API. Set GEMINI_API_KEY in your environment."
         />
       </div>
     </div>

@@ -1,13 +1,19 @@
-// Lovable AI Gateway wrapper — Gemini for non-1st-email AI tasks.
-// Uses OpenAI-compatible /chat/completions via Lovable AI Gateway.
+// Direct Google Gemini wrapper — used for non-1st-email AI tasks.
+// Uses Gemini's OpenAI-compatible /chat/completions endpoint.
 
-const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const DEFAULT_MODEL = "google/gemini-2.5-flash";
+const GATEWAY_URL =
+  "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const DEFAULT_MODEL = "gemini-2.5-flash";
 
 function getKey(): string {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("LOVABLE_API_KEY not configured");
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY not configured");
   return key;
+}
+
+// Gemini's OpenAI-compatible endpoint expects bare model ids (no "google/" prefix).
+function normalizeModel(model?: string): string {
+  return (model ?? DEFAULT_MODEL).replace(/^google\//, "");
 }
 
 export type GeminiMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -27,6 +33,7 @@ export async function callGemini(opts: {
   messages: GeminiMessage[];
   tools?: GeminiTool[];
   tool_choice?: "auto" | "none" | { type: "function"; function: { name: string } };
+  response_format?: { type: "json_object" };
   max_tokens?: number;
   temperature?: number;
 }): Promise<{ text: string; tool_call?: { id: string; name: string; arguments: string } }> {
@@ -35,19 +42,20 @@ export async function callGemini(opts: {
     : opts.messages;
 
   const body: Record<string, unknown> = {
-    model: opts.model ?? DEFAULT_MODEL,
+    model: normalizeModel(opts.model),
     messages,
     max_tokens: opts.max_tokens ?? 1024,
     temperature: opts.temperature ?? 0.3,
   };
   if (opts.tools?.length) body.tools = opts.tools;
   if (opts.tool_choice) body.tool_choice = opts.tool_choice;
+  if (opts.response_format) body.response_format = opts.response_format;
 
   const res = await fetch(GATEWAY_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Lovable-API-Key": getKey(),
+      Authorization: `Bearer ${getKey()}`,
     },
     body: JSON.stringify(body),
   });
@@ -131,5 +139,5 @@ export async function callGeminiTool<T = any>(opts: {
 }
 
 export function isGeminiAvailable(): boolean {
-  return !!process.env.LOVABLE_API_KEY;
+  return !!process.env.GEMINI_API_KEY;
 }

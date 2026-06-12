@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { callGemini, isGeminiAvailable } from "@/lib/ai/gemini.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RunInput = z.object({ campaignId: z.string().uuid() });
@@ -117,7 +118,6 @@ function summarizeLead(lead: LeadForGen): string {
 }
 
 async function generateEmailsForLead(
-  apiKey: string,
   icp: string,
   sender: SenderCtx,
   lead: LeadForGen,
@@ -161,31 +161,16 @@ ${summarizeLead(lead)}
 
 Write 3 emails for this specific prospect.`;
 
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      response_format: { type: "json_object" },
-    }),
+  const r = await callGemini({
+    system,
+    messages: [{ role: "user", content: user }],
+    response_format: { type: "json_object" },
+    max_tokens: 2048,
   });
 
-  if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
-  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-  if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
-
-  const json = await res.json();
-  const content = json.choices?.[0]?.message?.content ?? "{}";
   let parsed: Partial<EmailTriple> = {};
   try {
-    parsed = JSON.parse(content);
+    parsed = JSON.parse(r.text || "{}");
   } catch {
     throw new Error("AI returned invalid JSON");
   }
@@ -207,8 +192,7 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
   .inputValidator((d) => RunInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+    if (!isGeminiAvailable()) throw new Error("GEMINI_API_KEY not configured");
 
     const [{ data: camp, error: campErr }, { data: prof }] = await Promise.all([
       supabase
@@ -288,7 +272,7 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
         if (i >= todo.length) return;
         const lead = todo[i];
         try {
-          const triple = await generateEmailsForLead(apiKey!, icp!, sender, lead);
+          const triple = await generateEmailsForLead(icp!, sender, lead);
           const unsubToken = await ensureUnsubscribeToken(supabase, {
             userId,
             campaignId: data.campaignId,
@@ -376,8 +360,7 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
   .inputValidator((d) => RegenInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+    if (!isGeminiAvailable()) throw new Error("GEMINI_API_KEY not configured");
 
     const { data: lead, error } = await supabase
       .from("leads")
@@ -404,7 +387,6 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       .in("status", ["draft", "rejected"]);
 
     const triple = await generateEmailsForLead(
-      apiKey,
       icp,
       {
         senderName: prof?.sender_name ?? null,

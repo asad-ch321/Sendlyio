@@ -66,8 +66,8 @@ export async function classifyAndDraftInbound(
   supabase: SupabaseClient,
   args: ClassifyArgs,
 ): Promise<{ category: string; confidence: number } | null> {
-  if (!process.env.LOVABLE_API_KEY) {
-    console.error("classifyAndDraftInbound: LOVABLE_API_KEY missing");
+  if (!process.env.GEMINI_API_KEY) {
+    console.error("classifyAndDraftInbound: GEMINI_API_KEY missing");
     return null;
   }
 

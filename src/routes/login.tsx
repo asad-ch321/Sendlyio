@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { lovable } from "@/integrations/lovable";
 import logoUrl from "@/assets/sendlyio-logo.png";
 
 
@@ -40,13 +39,12 @@ function LoginPage() {
     navigate({ to: "/dashboard" });
   };
 
-  const handleOAuth = async (provider: "google" | "apple") => {
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/dashboard`,
+  const handleOAuth = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/dashboard` },
     });
-    if (result.redirected) return;
-    if (result.error) return toast.error(result.error.message);
-    navigate({ to: "/dashboard" });
+    if (error) toast.error(error.message);
   };
 
 
@@ -75,11 +73,8 @@ function LoginPage() {
       <div className="h-px flex-1 bg-border" />
     </div>
     <div className="space-y-2">
-      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")}>
+      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth()}>
         Continue with Google
-      </Button>
-      <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")}>
-        Continue with Apple
       </Button>
     </div>
 

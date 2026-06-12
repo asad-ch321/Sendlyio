@@ -3,9 +3,15 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
+// NOTE: Google Search Console integration previously ran through the Lovable
+// connector gateway. That dependency was removed during the self-hosting
+// migration. These admin-only endpoints are stubbed to a clear "disabled"
+// state. To re-enable, wire them to the Google Search Console API directly
+// using a Google service-account / OAuth credential.
 const SITE_URL = "https://sendlyio.com/";
 const SITEMAP_PATH = "sitemap.xml";
+const DISABLED_MSG =
+  "Google Search Console integration is not configured. (Removed with the Lovable migration — re-wire to the GSC API directly to enable.)";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -18,56 +24,23 @@ async function assertAdmin(userId: string) {
   if (!data) throw new Error("Forbidden: admin only");
 }
 
-function gscHeaders() {
-  const lovable = process.env.LOVABLE_API_KEY;
-  const gsc = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
-  if (!lovable) throw new Error("LOVABLE_API_KEY is not configured");
-  if (!gsc) throw new Error("GOOGLE_SEARCH_CONSOLE_API_KEY is not configured");
-  return {
-    Authorization: `Bearer ${lovable}`,
-    "X-Connection-Api-Key": gsc,
-    "Content-Type": "application/json",
-  };
-}
-
-/** Internal — submit (or resubmit) the sitemap to GSC. Safe to call repeatedly. */
+/** Internal — previously submitted the sitemap to GSC. Now a no-op stub. */
 export async function submitSitemapInternal(): Promise<{ ok: true } | { ok: false; error: string }> {
-  try {
-    const siteEnc = encodeURIComponent(SITE_URL);
-    const feedEnc = encodeURIComponent(`${SITE_URL}${SITEMAP_PATH}`);
-    const res = await fetch(
-      `${GATEWAY}/webmasters/v3/sites/${siteEnc}/sitemaps/${feedEnc}`,
-      { method: "PUT", headers: gscHeaders() },
-    );
-    if (!res.ok && res.status !== 204) {
-      const body = await res.text();
-      return { ok: false, error: `GSC sitemap submit ${res.status}: ${body}` };
-    }
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message ?? "unknown error" };
-  }
+  return { ok: false, error: DISABLED_MSG };
 }
 
 export const submitSitemap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const r = await submitSitemapInternal();
-    if (!r.ok) throw new Error(r.error);
-    return { ok: true, siteUrl: SITE_URL, sitemap: `${SITE_URL}${SITEMAP_PATH}` };
+    throw new Error(DISABLED_MSG);
   });
 
 export const listSitemaps = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const siteEnc = encodeURIComponent(SITE_URL);
-    const res = await fetch(`${GATEWAY}/webmasters/v3/sites/${siteEnc}/sitemaps`, {
-      headers: gscHeaders(),
-    });
-    if (!res.ok) throw new Error(`GSC list ${res.status}: ${await res.text()}`);
-    return res.json();
+    return { sitemap: [], disabled: true, message: DISABLED_MSG, siteUrl: SITE_URL, sitemapUrl: `${SITE_URL}${SITEMAP_PATH}` };
   });
 
 export const inspectUrl = createServerFn({ method: "POST" })
@@ -75,16 +48,7 @@ export const inspectUrl = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z.object({ inspectionUrl: z.string().url().max(1000) }).parse(input),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const res = await fetch(`${GATEWAY}/webmasters/v3/urlInspection/index:inspect`, {
-      method: "POST",
-      headers: gscHeaders(),
-      body: JSON.stringify({
-        inspectionUrl: data.inspectionUrl,
-        siteUrl: SITE_URL,
-      }),
-    });
-    if (!res.ok) throw new Error(`GSC inspect ${res.status}: ${await res.text()}`);
-    return res.json();
+    throw new Error(DISABLED_MSG);
   });
