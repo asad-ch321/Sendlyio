@@ -13,7 +13,6 @@ import {
   ExternalLink,
   ShieldCheck,
   Globe,
-  Mail,
   Sparkles,
 } from "lucide-react";
 
@@ -150,14 +149,6 @@ export function IntegrationsSection() {
           setupUrl="https://jina.ai/reader"
           secretName="JINA_API_KEY"
           notes="Free tier available — paid plans for higher throughput."
-        />
-        <IntegrationCard
-          name="Gmail (OAuth)"
-          description="Send via Gmail and poll replies via Gmail API."
-          Icon={Mail}
-          connected={status.gmail_oauth}
-          secretName="GOOGLE_OAUTH_CLIENT_ID + GOOGLE_OAUTH_CLIENT_SECRET"
-          notes="Set GOOGLE_OAUTH_CLIENT_ID + GOOGLE_OAUTH_CLIENT_SECRET, then connect inboxes from the Inboxes page."
         />
         <IntegrationCard
           name="Google Gemini"

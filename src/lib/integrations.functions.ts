@@ -9,7 +9,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export type IntegrationStatus = {
   reoon: boolean;
   jina: boolean;
-  gmail_oauth: boolean;
   gemini: boolean;
 };
 
@@ -19,10 +18,6 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
     return {
       reoon: Boolean(process.env.REOON_API_KEY?.trim()),
       jina: Boolean(process.env.JINA_API_KEY?.trim()),
-      gmail_oauth: Boolean(
-        process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() &&
-          process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim(),
-      ),
       gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
     };
   });
