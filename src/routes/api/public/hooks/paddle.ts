@@ -50,6 +50,9 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
         const expected = createHmac("sha256", secret).update(signedPayload).digest("hex");
         const expectedBuf = Buffer.from(expected, "hex");
         const providedBuf = Buffer.from(h1, "hex");
+        console.log(
+          `[paddle-webhook-debug] secretLen=${secret.length} head=${secret.slice(0, 9)} tail=${secret.slice(-6)} ts=${ts} rawLen=${raw.length} h1head=${h1.slice(0, 12)} exphead=${expected.slice(0, 12)} match=${expectedBuf.length === providedBuf.length && timingSafeEqual(expectedBuf, providedBuf)}`,
+        );
         if (
           expectedBuf.length !== providedBuf.length ||
           !timingSafeEqual(expectedBuf, providedBuf)
