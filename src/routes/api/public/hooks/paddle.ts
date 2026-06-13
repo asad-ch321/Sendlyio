@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
             secret_head: secret.slice(0, 9),
             secret_tail: secret.slice(-6),
             raw_len: raw.length,
-            raw_head: raw.slice(0, 200),
+            raw_head: raw,
             raw_tail: raw.slice(-120),
             sig_header: sigHeader,
             ts,
