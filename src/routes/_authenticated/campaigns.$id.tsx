@@ -25,6 +25,7 @@ import { ApprovalGatePanel } from "@/components/campaigns/ApprovalGatePanel";
 import { InboxReadinessPanel } from "@/components/campaigns/InboxReadinessPanel";
 import { CampaignReportsPanel } from "@/components/campaigns/CampaignReportsPanel";
 import { AddLeadDialog, ImportCsvDialog } from "@/components/leads/LeadDialogs";
+import { AutopilotPanel } from "@/components/campaigns/AutopilotPanel";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -35,6 +36,7 @@ type Campaign = {
   inbox_ids?: string[] | null;
   agent_managed?: boolean;
   agent_brief?: Record<string, any> | null;
+  auto_mode?: boolean;
 };
 
 type SmtpInboxMissingImap = { id: string; email: string };
@@ -61,6 +63,7 @@ function CampaignDetail() {
   const [smtpMissingImap, setSmtpMissingImap] = useState<SmtpInboxMissingImap[]>([]);
   const [leadsVersion, setLeadsVersion] = useState(0);
   const [wizardStep, setWizardStep] = useState(0);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const callLaunch = useServerFn(launchCampaign);
   const callPause = useServerFn(pauseCampaign);
   const callResume = useServerFn(resumeCampaign);
@@ -177,9 +180,45 @@ function CampaignDetail() {
   const updateCampaign = async (patch: Partial<Campaign>) => {
     if (!campaign) return;
     setCampaign({ ...campaign, ...patch });
-    const { error } = await supabase.from("campaigns").update(patch).eq("id", id);
+    const { error } = await supabase.from("campaigns").update(patch as any).eq("id", id);
     if (error) toast.error(error.message);
   };
+
+  const recipientsSection = (
+      <section className="glass rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Users className="size-5 text-primary" /> Recipients
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add the prospects this campaign will email. Import a CSV/Excel list or add one manually — they go straight into this campaign.
+            </p>
+          </div>
+          {campaign && (
+            <div className="flex flex-wrap gap-2">
+              <ImportCsvDialog
+                campaigns={[{ id: campaign.id, name: campaign.name }]}
+                lockedCampaignId={campaign.id}
+                onDone={refreshLeads}
+              />
+              <AddLeadDialog
+                campaigns={[{ id: campaign.id, name: campaign.name }]}
+                lockedCampaignId={campaign.id}
+                onDone={refreshLeads}
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-2xl font-bold">{leadCount}</span>
+          <span className="text-sm text-muted-foreground">lead{leadCount === 1 ? "" : "s"} in this campaign</span>
+          <Link to="/leads" className="ml-auto text-sm font-medium text-primary hover:underline">
+            Manage all leads →
+          </Link>
+        </div>
+      </section>
+  );
 
   if (loading || !campaign) {
     return <div className="grid place-items-center py-20"><Loader2 className="size-6 animate-spin text-primary" /></div>;
@@ -263,6 +302,28 @@ function CampaignDetail() {
         )}
       </div>
 
+      {campaign.auto_mode && !showAdvanced ? (
+        <div className="space-y-6">
+          {recipientsSection}
+          <AutopilotPanel
+            campaignId={id}
+            leadCount={leadCount}
+            hasSteps={steps.length > 0}
+            icp={(campaign.agent_brief as { icp?: string } | null)?.icp ?? null}
+            status={campaign.status}
+            onLaunched={load}
+          />
+          <div className="flex justify-center">
+            <Button variant="ghost" size="sm" onClick={() => setShowAdvanced(true)}>Advanced controls →</Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {campaign.auto_mode && (
+            <div className="mb-2 flex justify-end">
+              <Button variant="ghost" size="sm" onClick={() => setShowAdvanced(false)}>← Back to Autopilot</Button>
+            </div>
+          )}
       {/* ── Guided setup wizard ─────────────────────────────────── */}
       <div className="glass rounded-2xl p-4">
         <div className="flex items-center overflow-x-auto pb-1">
@@ -291,41 +352,7 @@ function CampaignDetail() {
       </div>
 
       <div className="space-y-6">
-        {wizardStep === 0 && (
-      <section className="glass rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Users className="size-5 text-primary" /> Recipients
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add the prospects this campaign will email. Import a CSV/Excel list or add one manually — they go straight into this campaign.
-            </p>
-          </div>
-          {campaign && (
-            <div className="flex flex-wrap gap-2">
-              <ImportCsvDialog
-                campaigns={[{ id: campaign.id, name: campaign.name }]}
-                lockedCampaignId={campaign.id}
-                onDone={refreshLeads}
-              />
-              <AddLeadDialog
-                campaigns={[{ id: campaign.id, name: campaign.name }]}
-                lockedCampaignId={campaign.id}
-                onDone={refreshLeads}
-              />
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-2xl font-bold">{leadCount}</span>
-          <span className="text-sm text-muted-foreground">lead{leadCount === 1 ? "" : "s"} in this campaign</span>
-          <Link to="/leads" className="ml-auto text-sm font-medium text-primary hover:underline">
-            Manage all leads →
-          </Link>
-        </div>
-      </section>
-        )}
+        {wizardStep === 0 && recipientsSection}
 
         {wizardStep === 1 && <VerifyLeadsPanel key={`verify-${leadsVersion}`} campaignId={id} />}
 
@@ -442,6 +469,8 @@ function CampaignDetail() {
           </Button>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

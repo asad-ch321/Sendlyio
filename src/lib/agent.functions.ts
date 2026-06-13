@@ -207,7 +207,9 @@ export const agentCommitCampaign = createServerFn({ method: "POST" })
         schedule_start_hour: proposal.brief.schedule_start_hour ?? 9,
         schedule_end_hour: proposal.brief.schedule_end_hour ?? 17,
         schedule_timezone: proposal.brief.schedule_timezone ?? "UTC",
-      })
+        // Agent-built campaigns default to Autopilot (auto-runs the pipeline).
+        auto_mode: true,
+      } as any)
       .select("*").single();
     if (cErr) throw new Error(cErr.message);
 
