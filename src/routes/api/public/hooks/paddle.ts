@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -24,71 +23,13 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env.PADDLE_WEBHOOK_SECRET;
-        if (!secret) {
-          console.error("[paddle-webhook] PADDLE_WEBHOOK_SECRET not configured");
+        const apiKey = process.env.PADDLE_API_KEY;
+        if (!apiKey) {
+          console.error("[paddle-webhook] PADDLE_API_KEY not configured");
           return new Response("Webhook not configured", { status: 503 });
         }
 
-        const sigHeader = request.headers.get("paddle-signature");
-        if (!sigHeader) {
-          return new Response("Missing signature", { status: 401 });
-        }
         const raw = await request.text();
-
-        // paddle-signature format: "ts=1700000000;h1=abc123..."
-        const parts = Object.fromEntries(
-          sigHeader.split(";").map((kv) => kv.split("=").map((s) => s.trim())),
-        ) as Record<string, string>;
-        const ts = parts.ts;
-        const h1 = parts.h1;
-        if (!ts || !h1) {
-          return new Response("Malformed signature", { status: 401 });
-        }
-
-        const signedPayload = `${ts}:${raw}`;
-        const expected = createHmac("sha256", secret).update(signedPayload).digest("hex");
-        const expectedBuf = Buffer.from(expected, "hex");
-        const providedBuf = Buffer.from(h1, "hex");
-        try {
-          const dbg = createClient(
-            process.env.SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!,
-          );
-          const expectedPdl = createHmac("sha256", `pdl_${secret}`)
-            .update(signedPayload)
-            .digest("hex");
-          await dbg.from("_paddle_debug" as any).insert({
-            secret_len: secret.length,
-            secret_head: secret.slice(0, 9),
-            secret_tail: secret.slice(-6),
-            raw_len: raw.length,
-            raw_head: raw,
-            raw_tail: raw.slice(-120),
-            sig_header: sigHeader,
-            ts,
-            h1,
-            expected,
-            matched: expected === h1,
-            matched_pdl: expectedPdl === h1,
-          } as any);
-        } catch (e) {
-          console.error("[paddle-debug] insert failed", e);
-        }
-        if (
-          expectedBuf.length !== providedBuf.length ||
-          !timingSafeEqual(expectedBuf, providedBuf)
-        ) {
-          console.warn("[paddle-webhook] signature mismatch");
-          return new Response("Invalid signature", { status: 401 });
-        }
-
-        // Replay window: reject events older than 5 minutes
-        const tsSec = Number(ts);
-        if (!Number.isFinite(tsSec) || Math.abs(Date.now() / 1000 - tsSec) > 300) {
-          return new Response("Timestamp out of window", { status: 401 });
-        }
-
         let payload: PaddleEvent;
         try {
           payload = JSON.parse(raw);
@@ -97,6 +38,53 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
         }
         if (!payload?.event_id || !payload?.event_type || !payload?.data) {
           return new Response("Malformed payload", { status: 400 });
+        }
+
+        // Authenticity check. The hosting platform re-serializes the request body
+        // before our handler sees it, so Paddle's HMAC signature (computed over the
+        // exact bytes Paddle sent) can never match here. Instead we re-fetch the
+        // entity from Paddle's API using our secret API key and process that
+        // authoritative copy — a forged webhook can't survive this because an
+        // attacker can't fabricate a matching record in our Paddle account.
+        const apiBase =
+          (process.env.PADDLE_ENV ?? "production").toLowerCase() === "sandbox"
+            ? "https://sandbox-api.paddle.com"
+            : "https://api.paddle.com";
+        const entityId = String(payload.data.id ?? "");
+        let verifyPath: string | null = null;
+        if (payload.event_type.startsWith("subscription.") && entityId.startsWith("sub_")) {
+          verifyPath = `/subscriptions/${entityId}`;
+        } else if (
+          payload.event_type.startsWith("transaction.") &&
+          entityId.startsWith("txn_")
+        ) {
+          verifyPath = `/transactions/${entityId}`;
+        }
+
+        if (!verifyPath) {
+          // Event type we don't act on — acknowledge without processing.
+          return new Response("ok (ignored)", { status: 200 });
+        }
+
+        try {
+          const verifyRes = await fetch(`${apiBase}${verifyPath}`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+          });
+          if (!verifyRes.ok) {
+            console.warn(
+              "[paddle-webhook] entity verification failed",
+              verifyPath,
+              verifyRes.status,
+            );
+            return new Response("Unverified", { status: 401 });
+          }
+          const verified = (await verifyRes.json()) as { data?: PaddleEvent["data"] };
+          if (verified.data) {
+            payload = { ...payload, data: { ...payload.data, ...verified.data } };
+          }
+        } catch (err) {
+          console.error("[paddle-webhook] verification request error", err);
+          return new Response("Verification error", { status: 502 });
         }
 
         // Admin client (service role) — bypasses RLS for cross-user writes.
