@@ -15,7 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck, AlertTriangle, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck, AlertTriangle, Users } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
@@ -48,6 +48,8 @@ export const Route = createFileRoute("/_authenticated/campaigns/$id")({
   component: CampaignDetail,
 });
 
+const WIZARD_STEPS = ["Recipients", "Verify", "Enrich", "Qualify", "Write emails", "Approve & launch"];
+
 function CampaignDetail() {
   const { id } = useParams({ from: "/_authenticated/campaigns/$id" });
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -58,6 +60,7 @@ function CampaignDetail() {
   const [launching, setLaunching] = useState(false);
   const [smtpMissingImap, setSmtpMissingImap] = useState<SmtpInboxMissingImap[]>([]);
   const [leadsVersion, setLeadsVersion] = useState(0);
+  const [wizardStep, setWizardStep] = useState(0);
   const callLaunch = useServerFn(launchCampaign);
   const callPause = useServerFn(pauseCampaign);
   const callResume = useServerFn(resumeCampaign);
@@ -260,6 +263,110 @@ function CampaignDetail() {
         )}
       </div>
 
+      {/* ── Guided setup wizard ─────────────────────────────────── */}
+      <div className="glass rounded-2xl p-4">
+        <div className="flex items-center overflow-x-auto pb-1">
+          {WIZARD_STEPS.map((title, i) => (
+            <div key={title} className="flex items-center">
+              <button type="button" onClick={() => setWizardStep(i)} className="flex shrink-0 items-center gap-2">
+                <span
+                  className={`grid size-7 place-items-center rounded-full text-xs font-bold transition ${
+                    i === wizardStep
+                      ? "gradient-primary text-white ring-2 ring-primary/30"
+                      : i < wizardStep
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {i + 1}
+                </span>
+                <span className={`whitespace-nowrap text-sm ${i === wizardStep ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                  {title}
+                </span>
+              </button>
+              {i < WIZARD_STEPS.length - 1 && <div className="mx-3 h-px w-6 shrink-0 bg-border sm:w-10" />}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-6">
+        {wizardStep === 0 && (
+      <section className="glass rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Users className="size-5 text-primary" /> Recipients
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add the prospects this campaign will email. Import a CSV/Excel list or add one manually — they go straight into this campaign.
+            </p>
+          </div>
+          {campaign && (
+            <div className="flex flex-wrap gap-2">
+              <ImportCsvDialog
+                campaigns={[{ id: campaign.id, name: campaign.name }]}
+                lockedCampaignId={campaign.id}
+                onDone={refreshLeads}
+              />
+              <AddLeadDialog
+                campaigns={[{ id: campaign.id, name: campaign.name }]}
+                lockedCampaignId={campaign.id}
+                onDone={refreshLeads}
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-2xl font-bold">{leadCount}</span>
+          <span className="text-sm text-muted-foreground">lead{leadCount === 1 ? "" : "s"} in this campaign</span>
+          <Link to="/leads" className="ml-auto text-sm font-medium text-primary hover:underline">
+            Manage all leads →
+          </Link>
+        </div>
+      </section>
+        )}
+
+        {wizardStep === 1 && <VerifyLeadsPanel key={`verify-${leadsVersion}`} campaignId={id} />}
+
+        {wizardStep === 2 && <EnrichLeadsPanel key={`enrich-${leadsVersion}`} campaignId={id} />}
+
+        {wizardStep === 3 && <VerdictPanel campaignId={id} />}
+
+        {wizardStep === 4 && (
+          <>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Sequence steps</h2>
+          <Button variant="outline" onClick={addStep}><Plus className="mr-2 size-4" />Add step</Button>
+        </div>
+
+        {steps.length === 0 ? (
+          <div className="glass rounded-2xl p-10 text-center text-sm text-muted-foreground">
+            No steps yet. Add your first email to get started.
+          </div>
+        ) : (
+          steps.map((s, idx) => (
+            <StepCard
+              key={s.id}
+              step={s}
+              isFirst={idx === 0}
+              previousSubject={idx > 0 ? steps[idx - 1].subject : ""}
+              onChange={(patch) => updateStep(s.id, patch)}
+              onSave={() => saveStep(s)}
+              onDelete={() => deleteStep(s.id)}
+            />
+          ))
+        )}
+      </section>
+            <GenerateEmailsPanel campaignId={id} />
+          </>
+        )}
+
+        {wizardStep === 5 && (
+          <>
+            <ApprovalGatePanel campaignId={id} />
+            <InboxReadinessPanel campaignId={id} />
       <section className="glass rounded-2xl p-6">
         <h2 className="text-lg font-semibold">Schedule & limits</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -314,79 +421,27 @@ function CampaignDetail() {
           <p className="text-xs text-muted-foreground">Emails will only be sent on selected days, between the start and end hours of the chosen timezone.</p>
         </div>
       </section>
-
-      <section className="glass rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Users className="size-5 text-primary" /> Recipients
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add the prospects this campaign will email. Import a CSV/Excel list or add one manually — they go straight into this campaign.
-            </p>
-          </div>
-          {campaign && (
-            <div className="flex flex-wrap gap-2">
-              <ImportCsvDialog
-                campaigns={[{ id: campaign.id, name: campaign.name }]}
-                lockedCampaignId={campaign.id}
-                onDone={refreshLeads}
-              />
-              <AddLeadDialog
-                campaigns={[{ id: campaign.id, name: campaign.name }]}
-                lockedCampaignId={campaign.id}
-                onDone={refreshLeads}
-              />
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-2xl font-bold">{leadCount}</span>
-          <span className="text-sm text-muted-foreground">lead{leadCount === 1 ? "" : "s"} in this campaign</span>
-          <Link to="/leads" className="ml-auto text-sm font-medium text-primary hover:underline">
-            Manage all leads →
-          </Link>
-        </div>
-      </section>
-
-      <VerifyLeadsPanel key={`verify-${leadsVersion}`} campaignId={id} />
-
-      <EnrichLeadsPanel key={`enrich-${leadsVersion}`} campaignId={id} />
-
-      <VerdictPanel campaignId={id} />
-
-      <GenerateEmailsPanel campaignId={id} />
-
-      <ApprovalGatePanel campaignId={id} />
-
-      <InboxReadinessPanel campaignId={id} />
-
-      <CampaignReportsPanel campaignId={id} />
-
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Sequence steps</h2>
-          <Button variant="outline" onClick={addStep}><Plus className="mr-2 size-4" />Add step</Button>
-        </div>
-
-        {steps.length === 0 ? (
-          <div className="glass rounded-2xl p-10 text-center text-sm text-muted-foreground">
-            No steps yet. Add your first email to get started.
-          </div>
-        ) : (
-          steps.map((s, idx) => (
-            <StepCard
-              key={s.id}
-              step={s}
-              isFirst={idx === 0}
-              previousSubject={idx > 0 ? steps[idx - 1].subject : ""}
-              onChange={(patch) => updateStep(s.id, patch)}
-              onSave={() => saveStep(s)}
-              onDelete={() => deleteStep(s.id)}
-            />
-          ))
+            <CampaignReportsPanel campaignId={id} />
+          </>
         )}
-      </section>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <Button variant="outline" onClick={() => setWizardStep((s) => Math.max(0, s - 1))} disabled={wizardStep === 0}>
+          <ArrowLeft className="mr-1 size-4" /> Back
+        </Button>
+        <span className="text-xs font-medium text-muted-foreground">Step {wizardStep + 1} of {WIZARD_STEPS.length}</span>
+        {wizardStep < WIZARD_STEPS.length - 1 ? (
+          <Button onClick={() => setWizardStep((s) => Math.min(WIZARD_STEPS.length - 1, s + 1))} className="gradient-primary text-white">
+            Next <ArrowRight className="ml-1 size-4" />
+          </Button>
+        ) : (
+          <Button onClick={onLaunch} disabled={launching || steps.length === 0 || (stats?.approved ?? 0) === 0} className="gradient-primary text-white">
+            {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+            Launch campaign
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
