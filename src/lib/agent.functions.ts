@@ -38,6 +38,12 @@ QUICK-REPLY OPTIONS (IMPORTANT — the UI shows these as tappable buttons):
 - Each option under ~30 characters. The user can still type their own — options are shortcuts.
 - OMIT the OPTIONS line for truly open-ended questions (e.g. "what's your website?", "describe your product"), and NEVER add it when you call the propose_campaign tool.
 
+LIVE PLAN (the UI shows a campaign plan that fills in as the user answers):
+- On EVERY turn while gathering info, append a final line EXACTLY like:
+  PLAN: {"name":"","goal":"","icp":"","value_prop":"","tone":"","followups":3}
+- Fill ONLY the fields you already know from the conversation; leave the rest as empty strings. Keep values short (a few words). Update/expand it each turn as you learn more.
+- This PLAN line is hidden metadata for the UI — it is separate from the OPTIONS line and from the propose_campaign tool. Put OPTIONS first, then PLAN on the very last line.
+
 WHEN WRITING SEQUENCE STEPS:
 - Step 1: delay_days = 0 (initial outreach)
 - Follow-ups: spread 3-7 days apart
@@ -160,17 +166,25 @@ export const agentChat = createServerFn({ method: "POST" })
       }
     }
 
-    // Extract quick-reply options the AI appended (UI renders them as buttons).
+    // Extract quick-reply options + the live plan snapshot the AI appended.
     let options: string[] = [];
+    let plan: Record<string, any> | null = null;
     if (!proposal) {
-      const m = assistantContent.match(/OPTIONS:\s*(\[[\s\S]*?\])\s*$/i);
-      if (m) {
+      assistantContent = assistantContent.replace(/^[ \t]*OPTIONS:\s*(\[[\s\S]*?\])[ \t]*$/im, (_full, json) => {
         try {
-          const arr = JSON.parse(m[1]);
-          if (Array.isArray(arr)) options = arr.map((x) => String(x)).filter(Boolean).slice(0, 4);
+          const arr = JSON.parse(json);
+          if (Array.isArray(arr)) options = arr.map((x: unknown) => String(x)).filter(Boolean).slice(0, 4);
         } catch { /* ignore malformed options */ }
-        assistantContent = assistantContent.slice(0, m.index).trim();
-      }
+        return "";
+      });
+      assistantContent = assistantContent.replace(/^[ \t]*PLAN:\s*(\{[\s\S]*?\})[ \t]*$/im, (_full, json) => {
+        try {
+          const obj = JSON.parse(json);
+          if (obj && typeof obj === "object") plan = obj;
+        } catch { /* ignore malformed plan */ }
+        return "";
+      });
+      assistantContent = assistantContent.trim();
     }
 
     history.push({ role: "assistant", content: assistantContent });
@@ -185,6 +199,7 @@ export const agentChat = createServerFn({ method: "POST" })
       sessionId: session.id,
       assistantMessage: assistantContent,
       options,
+      plan,
       status: newStatus,
       proposal: proposal ?? session.proposal ?? null,
     };

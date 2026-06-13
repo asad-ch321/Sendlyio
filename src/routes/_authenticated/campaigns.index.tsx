@@ -4,8 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Send, Loader2, ArrowRight, Trash2, Sparkles } from "lucide-react";
-import { NewCampaignButton } from "@/components/campaigns/StrategistDialog";
+import { Plus, Send, Loader2, ArrowRight, Trash2, Sparkles } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -60,7 +59,11 @@ function CampaignsPage() {
           <h1 className="text-3xl font-extrabold tracking-tight">Campaigns</h1>
           <p className="mt-1 text-muted-foreground">Design AI-powered outreach sequences.</p>
         </div>
-        <NewCampaignButton />
+        <Button asChild className="gradient-primary text-white">
+          <Link to="/campaigns/new">
+            <Plus className="mr-2 size-4" />New campaign
+          </Link>
+        </Button>
       </div>
 
 
@@ -73,7 +76,9 @@ function CampaignsPage() {
             <h3 className="mt-4 text-lg font-semibold">No campaigns yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">Create your first campaign to start sending.</p>
             <div className="mt-5 flex justify-center">
-              <NewCampaignButton />
+              <Button asChild className="gradient-primary text-white">
+                <Link to="/campaigns/new"><Plus className="mr-2 size-4" />New campaign</Link>
+              </Button>
             </div>
           </div>
         ) : (

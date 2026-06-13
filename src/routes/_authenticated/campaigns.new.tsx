@@ -32,6 +32,8 @@ function AgentWizard() {
   const [sending, setSending] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [proposal, setProposal] = useState<any>(null);
+  const [options, setOptions] = useState<string[]>([]);
+  const [plan, setPlan] = useState<Record<string, any>>({});
   const [status, setStatus] = useState<"gathering" | "proposed" | "committed">("gathering");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -39,10 +41,11 @@ function AgentWizard() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (textArg?: string) => {
+    const text = (textArg ?? input).trim();
     if (!text || sending) return;
     setInput("");
+    setOptions([]);
     setMessages((m) => [...m, { role: "user", content: text }]);
     setSending(true);
     try {
@@ -50,6 +53,17 @@ function AgentWizard() {
       setSessionId(r.sessionId);
       setStatus(r.status as any);
       if (r.proposal) setProposal(r.proposal);
+      setOptions(Array.isArray((r as any).options) ? ((r as any).options as string[]) : []);
+      const incoming = (r as any).plan;
+      if (incoming && typeof incoming === "object") {
+        setPlan((prev) => {
+          const merged = { ...prev };
+          for (const [k, v] of Object.entries(incoming)) {
+            if (v !== "" && v != null) merged[k] = v;
+          }
+          return merged;
+        });
+      }
       setMessages((m) => [...m, { role: "assistant", content: r.assistantMessage || "..." }]);
     } catch (e: any) {
       toast.error(e?.message ?? "Agent error");
@@ -123,21 +137,37 @@ function AgentWizard() {
         </ScrollArea>
 
         <div className="border-t border-border bg-card/40 p-3 backdrop-blur lg:p-4">
-          <div className="mx-auto flex max-w-2xl items-end gap-2">
-            <Textarea
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
-              }}
-              placeholder="Type your reply… (Enter to send, Shift+Enter for new line)"
-              className="min-h-10 max-h-40 resize-none"
-              disabled={sending}
-            />
-            <Button onClick={send} disabled={sending || !input.trim()} size="icon" className="gradient-primary text-white">
-              {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            </Button>
+          <div className="mx-auto max-w-2xl space-y-2">
+            {options.length > 0 && !sending && !proposal && (
+              <div className="flex flex-wrap gap-2">
+                {options.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => send(opt)}
+                    className="rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition hover:bg-primary/10"
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <Textarea
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
+                }}
+                placeholder={options.length > 0 ? "Tap an option above, or type your own…" : "Type your reply… (Enter to send, Shift+Enter for new line)"}
+                className="min-h-10 max-h-40 resize-none"
+                disabled={sending}
+              />
+              <Button onClick={() => send()} disabled={sending || !input.trim()} size="icon" className="gradient-primary text-white">
+                {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -160,16 +190,33 @@ function AgentWizard() {
 
         <ScrollArea className="flex-1 px-4 py-4 lg:px-5">
           {!proposal ? (
-            <div className="grid h-full place-items-center py-20 text-center">
-              <div>
-                <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted">
-                  <Sparkles className="size-5 text-muted-foreground" />
+            Object.keys(plan).filter((k) => plan[k] !== "" && plan[k] != null).length === 0 ? (
+              <div className="grid h-full place-items-center py-20 text-center">
+                <div>
+                  <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted">
+                    <Sparkles className="size-5 text-muted-foreground" />
+                  </div>
+                  <p className="mt-4 max-w-xs text-sm text-muted-foreground">
+                    Answer the questions on the left — your campaign plan builds here as you go.
+                  </p>
                 </div>
-                <p className="mt-4 max-w-xs text-sm text-muted-foreground">
-                  Keep chatting. The agent will propose your full campaign here once it has enough info.
-                </p>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin text-primary" /> Building your plan…
+                </div>
+                <div className="space-y-2 text-sm">
+                  <Field label="Name" value={plan.name} />
+                  <Field label="Goal" value={plan.goal} />
+                  <Field label="Ideal customer" value={plan.icp} multiline />
+                  <Field label="Value prop" value={plan.value_prop} multiline />
+                  <Field label="Tone" value={plan.tone} />
+                  <Field label="Follow-ups" value={plan.followups != null && plan.followups !== "" ? String(plan.followups) : undefined} />
+                </div>
+                <p className="text-xs text-muted-foreground">Keep answering — once there's enough, the full sequence appears here.</p>
+              </div>
+            )
           ) : (
             <div className="space-y-5">
               <div>
