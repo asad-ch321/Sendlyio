@@ -30,6 +30,7 @@ RULES:
 - If user gives a website URL early, acknowledge and use it for context in suggestions.
 - Keep your messages short (1-3 sentences usually). Be warm.
 - After ~5-8 turns, OR once you have enough to propose, CALL the propose_campaign tool with the full brief and 3-5 sequence steps. Do NOT ask the user "ready to propose?" — just call the tool when ready.
+- CRITICAL: To propose, use ONLY the real function-call mechanism. NEVER write the call as text — never output \`tool_code\`, \`print(...)\`, \`default_api\`, \`ProposeCampaignBrief\`, or any code block in your message. Your visible messages are plain conversational text only.
 
 QUICK-REPLY OPTIONS (IMPORTANT — the UI shows these as tappable buttons):
 - EVERY time you ask the user a multiple-choice-style question, end your message with a line EXACTLY in this format (must be the last line):
@@ -158,12 +159,38 @@ export const agentChat = createServerFn({ method: "POST" })
     let assistantContent: string = ai.text ?? "";
     let newStatus = session.status;
 
+    const TOOL_LEAK_RE = /tool_code|default_api\.|propose_campaign\s*\(|ProposeCampaignBrief|print\s*\(/i;
+
     if (ai.tool_call && ai.tool_call.name === "propose_campaign") {
       proposal = JSON.parse(ai.tool_call.arguments);
       newStatus = "proposed";
-      if (!assistantContent) {
-        assistantContent = "Theek hai, maine pura campaign banaya hai. Right side me preview dekho — ICP, schedule, aur sequence steps. Agar sahi lage to 'Create campaign' dabao, ya kuch change karwana ho to bata do.";
-      }
+    } else if (!proposal && TOOL_LEAK_RE.test(assistantContent)) {
+      // Gemini's OpenAI-compat endpoint sometimes prints the tool call as a
+      // ```tool_code print(default_api.propose_campaign(...)) text block instead
+      // of a real function call. Force a proper structured proposal and hide the
+      // raw code from the chat.
+      try {
+        const forced = await callGemini({
+          system: SYSTEM_PROMPT,
+          messages: geminiMessages,
+          tools: [PROPOSE_TOOL],
+          tool_choice: { type: "function", function: { name: "propose_campaign" } },
+          max_tokens: 2500,
+        });
+        if (forced.tool_call?.name === "propose_campaign") {
+          proposal = JSON.parse(forced.tool_call.arguments);
+          newStatus = "proposed";
+        }
+      } catch { /* ignore — handled below */ }
+      assistantContent = "";
+    }
+
+    // Defensive: never surface raw code / leaked tool calls in the chat.
+    assistantContent = assistantContent.replace(/```[\s\S]*?```/g, "").trim();
+    if (TOOL_LEAK_RE.test(assistantContent)) assistantContent = "";
+
+    if (proposal && !assistantContent) {
+      assistantContent = "All set — I've built your full campaign. Review it on the right and hit Create campaign, or tell me what to change.";
     }
 
     // Extract quick-reply options + the live plan snapshot the AI appended.
