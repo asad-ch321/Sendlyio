@@ -50,9 +50,27 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
         const expected = createHmac("sha256", secret).update(signedPayload).digest("hex");
         const expectedBuf = Buffer.from(expected, "hex");
         const providedBuf = Buffer.from(h1, "hex");
-        console.log(
-          `[paddle-webhook-debug] secretLen=${secret.length} head=${secret.slice(0, 9)} tail=${secret.slice(-6)} ts=${ts} rawLen=${raw.length} h1head=${h1.slice(0, 12)} exphead=${expected.slice(0, 12)} match=${expectedBuf.length === providedBuf.length && timingSafeEqual(expectedBuf, providedBuf)}`,
-        );
+        try {
+          const dbg = createClient(
+            process.env.SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+          );
+          await dbg.from("_paddle_debug" as any).insert({
+            secret_len: secret.length,
+            secret_head: secret.slice(0, 9),
+            secret_tail: secret.slice(-6),
+            raw_len: raw.length,
+            raw_head: raw.slice(0, 80),
+            ts,
+            h1,
+            expected,
+            matched:
+              expectedBuf.length === providedBuf.length &&
+              timingSafeEqual(expectedBuf, providedBuf),
+          } as any);
+        } catch (e) {
+          console.error("[paddle-debug] insert failed", e);
+        }
         if (
           expectedBuf.length !== providedBuf.length ||
           !timingSafeEqual(expectedBuf, providedBuf)
