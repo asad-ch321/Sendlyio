@@ -15,7 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Sparkles, Plus, Trash2, Loader2, Save, ShieldCheck, AlertTriangle, Users } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
@@ -24,6 +24,7 @@ import { GenerateEmailsPanel } from "@/components/campaigns/GenerateEmailsPanel"
 import { ApprovalGatePanel } from "@/components/campaigns/ApprovalGatePanel";
 import { InboxReadinessPanel } from "@/components/campaigns/InboxReadinessPanel";
 import { CampaignReportsPanel } from "@/components/campaigns/CampaignReportsPanel";
+import { AddLeadDialog, ImportCsvDialog } from "@/components/leads/LeadDialogs";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -56,6 +57,7 @@ function CampaignDetail() {
   const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; stopped: number; replied: number; nextSendAt: string | null } | null>(null);
   const [launching, setLaunching] = useState(false);
   const [smtpMissingImap, setSmtpMissingImap] = useState<SmtpInboxMissingImap[]>([]);
+  const [leadsVersion, setLeadsVersion] = useState(0);
   const callLaunch = useServerFn(launchCampaign);
   const callPause = useServerFn(pauseCampaign);
   const callResume = useServerFn(resumeCampaign);
@@ -91,6 +93,9 @@ function CampaignDetail() {
   };
 
   useEffect(() => { load(); }, [id]);
+
+  // Refresh lead count + force the Verify/Enrich panels to refetch after leads change.
+  const refreshLeads = () => { void load(); setLeadsVersion((v) => v + 1); };
 
   useEffect(() => {
     let cancelled = false;
@@ -310,9 +315,43 @@ function CampaignDetail() {
         </div>
       </section>
 
-      <VerifyLeadsPanel campaignId={id} />
+      <section className="glass rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Users className="size-5 text-primary" /> Recipients
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add the prospects this campaign will email. Import a CSV/Excel list or add one manually — they go straight into this campaign.
+            </p>
+          </div>
+          {campaign && (
+            <div className="flex flex-wrap gap-2">
+              <ImportCsvDialog
+                campaigns={[{ id: campaign.id, name: campaign.name }]}
+                lockedCampaignId={campaign.id}
+                onDone={refreshLeads}
+              />
+              <AddLeadDialog
+                campaigns={[{ id: campaign.id, name: campaign.name }]}
+                lockedCampaignId={campaign.id}
+                onDone={refreshLeads}
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-2xl font-bold">{leadCount}</span>
+          <span className="text-sm text-muted-foreground">lead{leadCount === 1 ? "" : "s"} in this campaign</span>
+          <Link to="/leads" className="ml-auto text-sm font-medium text-primary hover:underline">
+            Manage all leads →
+          </Link>
+        </div>
+      </section>
 
-      <EnrichLeadsPanel campaignId={id} />
+      <VerifyLeadsPanel key={`verify-${leadsVersion}`} campaignId={id} />
+
+      <EnrichLeadsPanel key={`enrich-${leadsVersion}`} campaignId={id} />
 
       <VerdictPanel campaignId={id} />
 
