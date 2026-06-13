@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { callGemini, isGeminiAvailable } from "@/lib/ai/gemini.server";
+import { callGemini, isGeminiAvailable, looseJsonParse } from "@/lib/ai/gemini.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RunInput = z.object({ campaignId: z.string().uuid() });
@@ -165,15 +165,13 @@ Write 3 emails for this specific prospect.`;
     system,
     messages: [{ role: "user", content: user }],
     response_format: { type: "json_object" },
-    max_tokens: 2048,
+    max_tokens: 3500,
   });
 
-  let parsed: Partial<EmailTriple> = {};
-  try {
-    parsed = JSON.parse(r.text || "{}");
-  } catch {
-    throw new Error("AI returned invalid JSON");
-  }
+  // Gemini occasionally wraps JSON in markdown fences or pads it with prose even
+  // in json_object mode, and long 3-email payloads can need extra tokens — parse
+  // defensively instead of a raw JSON.parse.
+  const parsed = looseJsonParse<Partial<EmailTriple>>(r.text);
 
   const slot = (s: { subject?: string; body?: string } | undefined, fallbackSubj: string) => ({
     subject: (s?.subject ?? "").toString().slice(0, 200) || fallbackSubj,

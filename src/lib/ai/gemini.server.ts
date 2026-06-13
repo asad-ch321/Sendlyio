@@ -81,7 +81,35 @@ export async function callGemini(opts: {
   };
 }
 
-/** Ask Gemini for a JSON object. Strips markdown fences. */
+/**
+ * Parse a JSON object out of a model response that may be wrapped in markdown
+ * fences or padded with stray prose. Falls back to the first {...} block.
+ * Throws "AI returned invalid JSON" if nothing parses.
+ */
+export function looseJsonParse<T = any>(text: string): T {
+  const cleaned = (text ?? "")
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/, "")
+    .replace(/\s*```$/, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    // Grab the largest {...} span (handles leading/trailing prose).
+    const first = cleaned.indexOf("{");
+    const last = cleaned.lastIndexOf("}");
+    if (first !== -1 && last > first) {
+      try {
+        return JSON.parse(cleaned.slice(first, last + 1)) as T;
+      } catch {
+        /* fall through */
+      }
+    }
+    throw new Error("AI returned invalid JSON");
+  }
+}
+
+/** Ask Gemini for a JSON object. Forces JSON mode + strips markdown fences. */
 export async function callGeminiJson<T = any>(opts: {
   system: string;
   user: string;
@@ -91,27 +119,11 @@ export async function callGeminiJson<T = any>(opts: {
   const r = await callGemini({
     system: opts.system,
     messages: [{ role: "user", content: opts.user }],
+    response_format: { type: "json_object" },
     max_tokens: opts.max_tokens ?? 1024,
     temperature: opts.temperature ?? 0.3,
   });
-  const cleaned = r.text
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/, "")
-    .replace(/\s*```$/, "")
-    .trim();
-  try {
-    return JSON.parse(cleaned) as T;
-  } catch {
-    const m = cleaned.match(/\{[\s\S]*\}/);
-    if (m) {
-      try {
-        return JSON.parse(m[0]) as T;
-      } catch {
-        /* fall through */
-      }
-    }
-    throw new Error("AI returned invalid JSON");
-  }
+  return looseJsonParse<T>(r.text);
 }
 
 /** Force a single tool call and return its parsed arguments. */
