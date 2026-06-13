@@ -55,6 +55,9 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
             process.env.SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
           );
+          const expectedPdl = createHmac("sha256", `pdl_${secret}`)
+            .update(signedPayload)
+            .digest("hex");
           await dbg.from("_paddle_debug" as any).insert({
             secret_len: secret.length,
             secret_head: secret.slice(0, 9),
@@ -64,9 +67,8 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
             ts,
             h1,
             expected,
-            matched:
-              expectedBuf.length === providedBuf.length &&
-              timingSafeEqual(expectedBuf, providedBuf),
+            matched: expected === h1,
+            matched_pdl: expectedPdl === h1,
           } as any);
         } catch (e) {
           console.error("[paddle-debug] insert failed", e);
