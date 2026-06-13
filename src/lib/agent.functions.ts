@@ -31,6 +31,13 @@ RULES:
 - Keep your messages short (1-3 sentences usually). Be warm.
 - After ~5-8 turns, OR once you have enough to propose, CALL the propose_campaign tool with the full brief and 3-5 sequence steps. Do NOT ask the user "ready to propose?" — just call the tool when ready.
 
+QUICK-REPLY OPTIONS (IMPORTANT — the UI shows these as tappable buttons):
+- EVERY time you ask the user a multiple-choice-style question, end your message with a line EXACTLY in this format (must be the last line):
+  OPTIONS: ["short answer 1", "short answer 2", "short answer 3"]
+- Give 2-4 short, likely answers the user can tap. Examples — goal: ["Book a demo","Free trial signups","Just get replies"]; tone: ["Professional","Friendly","Direct","Casual"]; follow-ups: ["1","2","3","5"]. Match the conversation language.
+- Each option under ~30 characters. The user can still type their own — options are shortcuts.
+- OMIT the OPTIONS line for truly open-ended questions (e.g. "what's your website?", "describe your product"), and NEVER add it when you call the propose_campaign tool.
+
 WHEN WRITING SEQUENCE STEPS:
 - Step 1: delay_days = 0 (initial outreach)
 - Follow-ups: spread 3-7 days apart
@@ -153,6 +160,19 @@ export const agentChat = createServerFn({ method: "POST" })
       }
     }
 
+    // Extract quick-reply options the AI appended (UI renders them as buttons).
+    let options: string[] = [];
+    if (!proposal) {
+      const m = assistantContent.match(/OPTIONS:\s*(\[[\s\S]*?\])\s*$/i);
+      if (m) {
+        try {
+          const arr = JSON.parse(m[1]);
+          if (Array.isArray(arr)) options = arr.map((x) => String(x)).filter(Boolean).slice(0, 4);
+        } catch { /* ignore malformed options */ }
+        assistantContent = assistantContent.slice(0, m.index).trim();
+      }
+    }
+
     history.push({ role: "assistant", content: assistantContent });
 
     const updates: any = { messages: history, status: newStatus };
@@ -164,6 +184,7 @@ export const agentChat = createServerFn({ method: "POST" })
     return {
       sessionId: session.id,
       assistantMessage: assistantContent,
+      options,
       status: newStatus,
       proposal: proposal ?? session.proposal ?? null,
     };

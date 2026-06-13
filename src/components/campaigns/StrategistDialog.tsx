@@ -29,6 +29,7 @@ export function StrategistDialog({ trigger }: { trigger?: ReactNode }) {
   const [sending, setSending] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [proposal, setProposal] = useState<any>(null);
+  const [options, setOptions] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const greeting: Msg = {
@@ -52,18 +53,21 @@ export function StrategistDialog({ trigger }: { trigger?: ReactNode }) {
     setMessages([]);
     setInput("");
     setProposal(null);
+    setOptions([]);
   };
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (textArg?: string) => {
+    const text = (textArg ?? input).trim();
     if (!text || sending) return;
     setInput("");
+    setOptions([]);
     setMessages((m) => [...m, { role: "user", content: text }]);
     setSending(true);
     try {
       const r = await chat({ data: { sessionId: sessionId ?? null, userMessage: text } });
       setSessionId(r.sessionId);
       if (r.proposal) setProposal(r.proposal);
+      setOptions(Array.isArray((r as any).options) ? ((r as any).options as string[]) : []);
       setMessages((m) => [...m, { role: "assistant", content: r.assistantMessage || "..." }]);
     } catch (e: any) {
       toast.error(e?.message ?? "Agent error");
@@ -161,18 +165,32 @@ export function StrategistDialog({ trigger }: { trigger?: ReactNode }) {
             </Button>
           </div>
         ) : (
-          <div className="border-t border-border p-3">
+          <div className="space-y-2 border-t border-border p-3">
+            {options.length > 0 && !sending && (
+              <div className="flex flex-wrap gap-2">
+                {options.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => send(opt)}
+                    className="rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition hover:bg-primary/10"
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex items-end gap-2">
               <Textarea
                 rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-                placeholder="Type your answer… (Enter to send)"
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
+                placeholder={options.length > 0 ? "Tap an option above, or type your own…" : "Type your answer… (Enter to send)"}
                 className="max-h-32 min-h-9 resize-none"
                 disabled={sending}
               />
-              <Button onClick={send} disabled={sending || !input.trim()} size="icon" className="gradient-primary text-white">
+              <Button onClick={() => send()} disabled={sending || !input.trim()} size="icon" className="gradient-primary text-white">
                 {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
               </Button>
             </div>
