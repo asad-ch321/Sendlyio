@@ -63,8 +63,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Sendlyio — AI Cold Email Outreach" },
       { name: "twitter:description", content: "Sendlyio is the AI-powered cold outreach platform that grows your pipeline. Connect inboxes, write with AI, and scale safely." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/d8e5a4eb-ab82-4156-aee2-9a4042dea80f/id-preview-b5fbe780--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app-1778845483325.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/d8e5a4eb-ab82-4156-aee2-9a4042dea80f/id-preview-b5fbe780--70ee80aa-bed9-4248-bdfd-7e3c86b23189.lovable.app-1778845483325.png" },
+      { property: "og:url", content: "https://sendlyio.com/" },
+      { property: "og:image", content: "https://sendlyio.com/og.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { name: "twitter:image", content: "https://sendlyio.com/og.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
