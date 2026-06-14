@@ -214,6 +214,32 @@ export const agentChat = createServerFn({ method: "POST" })
       assistantContent = assistantContent.trim();
     }
 
+    // If the model produced no actual message (often it only emitted a PLAN line),
+    // it's usually out of things to ask. Don't show an empty "..." bubble — once
+    // there have been a few exchanges, force the proposal; otherwise nudge.
+    if (!proposal && !assistantContent) {
+      const userTurns = history.filter((m: any) => m.role === "user").length;
+      if (userTurns >= 3) {
+        try {
+          const forced = await callGemini({
+            system: SYSTEM_PROMPT,
+            messages: geminiMessages,
+            tools: [PROPOSE_TOOL],
+            tool_choice: { type: "function", function: { name: "propose_campaign" } },
+            max_tokens: 2500,
+          });
+          if (forced.tool_call?.name === "propose_campaign") {
+            proposal = JSON.parse(forced.tool_call.arguments);
+            newStatus = "proposed";
+            assistantContent = "All set — I've built your full campaign. Review it on the right and hit Create campaign, or tell me what to change.";
+          }
+        } catch { /* ignore — fall through to nudge */ }
+      }
+      if (!proposal && !assistantContent) {
+        assistantContent = "Got it — I think I have what I need. Want me to put the full campaign together now, or tweak anything first?";
+      }
+    }
+
     history.push({ role: "assistant", content: assistantContent });
 
     const updates: any = { messages: history, status: newStatus };
