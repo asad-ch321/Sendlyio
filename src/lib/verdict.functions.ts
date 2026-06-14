@@ -160,7 +160,10 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
               ai_verdict: r.verdict,
               verdict_reason: r.reason,
               verdict_at: new Date().toISOString(),
-              approved: r.verdict === "good_fit",
+              // Lean inclusive: approve clear fits AND uncertain "maybe" leads,
+              // exclude only clear bad fits. The user still reviews every draft
+              // before anything sends, so a "maybe" shouldn't dead-end the flow.
+              approved: r.verdict === "good_fit" || r.verdict === "maybe",
               excluded: r.verdict === "bad_fit",
             })
             .eq("id", lead.id)
