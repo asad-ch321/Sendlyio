@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { ArrowLeft, Sparkles, Send, Loader2, CheckCircle2, Clock } from "lucide-react";
+import markUrl from "@/assets/sendlyio-mark.png";
 
 export const Route = createFileRoute("/_authenticated/campaigns/new")({
   component: AgentWizard,
@@ -25,7 +26,7 @@ function AgentWizard() {
     {
       role: "assistant",
       content:
-        "Hi! I'm your AI campaign strategist ✨ I'll help you build the perfect cold-email campaign.\n\nLet's start — what's the website for your product or company?",
+        "Hey 👋 I'm Sendly, your strategist here at Sendlyio. Give me a few details about your business and I'll build a complete cold-email campaign for you — researched leads, AI-written emails, schedule and all.\n\nTo kick things off — what's your product or company website?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -95,8 +96,8 @@ function AgentWizard() {
             <ArrowLeft className="mr-1 size-4" /> Back
           </Link>
           <div className="flex items-center gap-2">
-            <div className="grid size-7 place-items-center rounded-lg gradient-primary"><Sparkles className="size-3.5 text-white" /></div>
-            <span className="text-sm font-semibold">Campaign Agent</span>
+            <div className="grid size-7 place-items-center overflow-hidden rounded-lg bg-white ring-1 ring-border"><img src={markUrl} alt="Sendlyio" className="size-5 object-contain" /></div>
+            <span className="text-sm font-semibold">Sendlyio Strategist</span>
             <Badge variant="secondary" className="ml-1 capitalize">{status}</Badge>
           </div>
         </div>
@@ -106,8 +107,8 @@ function AgentWizard() {
             {messages.map((m, i) => (
               <div key={i} className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 {m.role === "assistant" && (
-                  <div className="grid size-8 shrink-0 place-items-center rounded-full gradient-primary">
-                    <Sparkles className="size-4 text-white" />
+                  <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-border">
+                    <img src={markUrl} alt="Sendlyio" className="size-5 object-contain" />
                   </div>
                 )}
                 <div
@@ -123,8 +124,8 @@ function AgentWizard() {
             ))}
             {sending && (
               <div className="flex gap-3">
-                <div className="grid size-8 shrink-0 place-items-center rounded-full gradient-primary">
-                  <Sparkles className="size-4 text-white" />
+                <div className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-border">
+                  <img src={markUrl} alt="Sendlyio" className="size-5 object-contain" />
                 </div>
                 <div className="glass flex items-center gap-1.5 rounded-2xl border border-border px-4 py-3">
                   <span className="size-1.5 animate-pulse rounded-full bg-foreground/60" style={{ animationDelay: "0ms" }} />
