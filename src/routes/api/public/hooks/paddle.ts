@@ -71,12 +71,20 @@ export const Route = createFileRoute("/api/public/hooks/paddle")({
             headers: { Authorization: `Bearer ${apiKey}` },
           });
           if (!verifyRes.ok) {
+            const errBody = await verifyRes.text().catch(() => "");
             console.warn(
               "[paddle-webhook] entity verification failed",
+              `apiBase=${apiBase}`,
               verifyPath,
-              verifyRes.status,
+              `status=${verifyRes.status}`,
+              errBody.slice(0, 200),
             );
-            return new Response("Unverified", { status: 401 });
+            // Temporary diagnostic: surface the Paddle API status + base in the
+            // response body so it's readable in Paddle's notification delivery log.
+            return new Response(
+              `Unverified: paddle status=${verifyRes.status} apiBase=${apiBase} :: ${errBody.slice(0, 160)}`,
+              { status: 401 },
+            );
           }
           const verified = (await verifyRes.json()) as { data?: PaddleEvent["data"] };
           if (verified.data) {
