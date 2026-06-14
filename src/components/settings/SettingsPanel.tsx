@@ -19,21 +19,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Plug } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme, type Theme } from "@/components/theme-provider";
-import { IntegrationsSection } from "@/components/settings/IntegrationsSection";
 
 const TIMEZONES: string[] =
   typeof Intl.supportedValuesOf === "function"
     ? Intl.supportedValuesOf("timeZone")
     : ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Asia/Karachi", "Asia/Dubai", "Asia/Kolkata", "Asia/Tokyo"];
 
-type TabKey = "profile" | "integrations" | "security" | "appearance" | "notifications";
+type TabKey = "profile" | "security" | "appearance" | "notifications";
 
 const TABS: { value: TabKey; label: string; icon: typeof User }[] = [
   { value: "profile", label: "Profile", icon: User },
-  { value: "integrations", label: "Integrations", icon: Plug },
   { value: "security", label: "Security", icon: Lock },
   { value: "appearance", label: "Appearance", icon: Palette },
   { value: "notifications", label: "Notifications", icon: Bell },
@@ -243,10 +241,6 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
               </Button>
             </div>
           </div>
-        </TabsContent>
-
-        <TabsContent value="integrations" className="mt-0">
-          <IntegrationsSection />
         </TabsContent>
 
         <TabsContent value="security" className="mt-0 space-y-4">
