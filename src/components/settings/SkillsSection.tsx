@@ -1,10 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Loader2, Sparkles, Puzzle, Wand2 } from "lucide-react";
+import { Loader2, Sparkles, Puzzle } from "lucide-react";
 
 type Skill = {
   id: string;
@@ -17,14 +16,10 @@ type Skill = {
   sort_order: number;
 };
 
-export const Route = createFileRoute("/_authenticated/skills")({
-  component: SkillsPage,
-});
-
-// Skills/user_skills aren't in the generated Database types yet — query untyped.
+// skills/user_skills aren't in the generated Database types yet — query untyped.
 const db = supabase as any;
 
-function SkillsPage() {
+export function SkillsSection() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
@@ -76,51 +71,43 @@ function SkillsPage() {
   }, [skills]);
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <div className="flex items-center gap-3">
-        <div className="grid size-10 place-items-center rounded-xl gradient-primary">
-          <Wand2 className="size-5 text-white" />
-        </div>
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Skills</h1>
-          <p className="mt-1 text-muted-foreground">Turn extra AI abilities and features on or off for your account.</p>
-        </div>
+    <div className="glass rounded-2xl p-6">
+      <div>
+        <h2 className="text-lg font-semibold">Skills</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Turn extra AI abilities and features on or off for your account.</p>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-5">
         {loading ? (
-          <div className="glass rounded-2xl p-12 text-center"><Loader2 className="mx-auto size-6 animate-spin text-primary" /></div>
+          <div className="py-8 text-center"><Loader2 className="mx-auto size-5 animate-spin text-primary" /></div>
         ) : skills.length === 0 ? (
-          <div className="glass rounded-2xl p-12 text-center">
-            <Puzzle className="mx-auto size-10 text-primary" />
-            <h3 className="mt-4 text-lg font-semibold">No skills yet</h3>
-            <p className="mt-1 text-sm text-muted-foreground">New skills will appear here as they're added.</p>
+          <div className="rounded-xl border border-dashed p-8 text-center">
+            <Puzzle className="mx-auto size-8 text-primary" />
+            <p className="mt-2 text-sm text-muted-foreground">New skills will appear here as they're added.</p>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {grouped.map(([category, items]) => (
               <div key={category}>
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{category}</h2>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{category}</h3>
                 <div className="space-y-3">
                   {items.map((s) => (
-                    <div key={s.id} className="glass flex items-start gap-4 rounded-2xl p-5">
-                      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10">
+                    <div key={s.id} className="flex items-start gap-3 rounded-xl border bg-card/40 p-4">
+                      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10">
                         {s.type === "ai_prompt"
-                          ? <Sparkles className="size-5 text-primary" />
-                          : <Puzzle className="size-5 text-primary" />}
+                          ? <Sparkles className="size-4 text-primary" />
+                          : <Puzzle className="size-4 text-primary" />}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-semibold">{s.name}</h3>
+                          <span className="text-sm font-semibold">{s.name}</span>
                           <Badge variant="secondary" className="text-[10px]">
                             {s.type === "ai_prompt" ? "AI" : "Feature"}
                           </Badge>
                         </div>
-                        {s.description && (
-                          <p className="mt-1 text-sm text-muted-foreground">{s.description}</p>
-                        )}
+                        {s.description && <p className="mt-0.5 text-xs text-muted-foreground">{s.description}</p>}
                       </div>
-                      <div className="flex shrink-0 items-center gap-2 pt-1">
+                      <div className="flex shrink-0 items-center gap-2 pt-0.5">
                         {savingId === s.id && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
                         <Switch
                           checked={!!enabled[s.id]}
