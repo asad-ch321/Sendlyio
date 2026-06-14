@@ -33,6 +33,7 @@ import { Route as VsLemlistRouteImport } from './routes/vs.lemlist'
 import { Route as VsInstantlyRouteImport } from './routes/vs.instantly'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthenticatedSuppressionsRouteImport } from './routes/_authenticated/suppressions'
+import { Route as AuthenticatedSkillsRouteImport } from './routes/_authenticated/skills'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticated/roadmap'
 import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
@@ -188,6 +189,11 @@ const AuthenticatedSuppressionsRoute =
     path: '/suppressions',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedSkillsRoute = AuthenticatedSkillsRouteImport.update({
+  id: '/skills',
+  path: '/skills',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/skills': typeof AuthenticatedSkillsRoute
   '/suppressions': typeof AuthenticatedSuppressionsRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/vs/instantly': typeof VsInstantlyRoute
@@ -461,6 +468,7 @@ export interface FileRoutesByTo {
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/skills': typeof AuthenticatedSkillsRoute
   '/suppressions': typeof AuthenticatedSuppressionsRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/vs/instantly': typeof VsInstantlyRoute
@@ -521,6 +529,7 @@ export interface FileRoutesById {
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
   '/_authenticated/roadmap': typeof AuthenticatedRoadmapRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/skills': typeof AuthenticatedSkillsRoute
   '/_authenticated/suppressions': typeof AuthenticatedSuppressionsRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/vs/instantly': typeof VsInstantlyRoute
@@ -582,6 +591,7 @@ export interface FileRouteTypes {
     | '/replies'
     | '/roadmap'
     | '/settings'
+    | '/skills'
     | '/suppressions'
     | '/blog/$slug'
     | '/vs/instantly'
@@ -640,6 +650,7 @@ export interface FileRouteTypes {
     | '/replies'
     | '/roadmap'
     | '/settings'
+    | '/skills'
     | '/suppressions'
     | '/blog/$slug'
     | '/vs/instantly'
@@ -699,6 +710,7 @@ export interface FileRouteTypes {
     | '/_authenticated/replies'
     | '/_authenticated/roadmap'
     | '/_authenticated/settings'
+    | '/_authenticated/skills'
     | '/_authenticated/suppressions'
     | '/blog/$slug'
     | '/vs/instantly'
@@ -935,6 +947,13 @@ declare module '@tanstack/react-router' {
       path: '/suppressions'
       fullPath: '/suppressions'
       preLoaderRoute: typeof AuthenticatedSuppressionsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/skills': {
+      id: '/_authenticated/skills'
+      path: '/skills'
+      fullPath: '/skills'
+      preLoaderRoute: typeof AuthenticatedSkillsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/settings': {
@@ -1240,6 +1259,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
   AuthenticatedRoadmapRoute: typeof AuthenticatedRoadmapRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSkillsRoute: typeof AuthenticatedSkillsRoute
   AuthenticatedSuppressionsRoute: typeof AuthenticatedSuppressionsRoute
   AuthenticatedCampaignsIdRoute: typeof AuthenticatedCampaignsIdRoute
   AuthenticatedCampaignsNewRoute: typeof AuthenticatedCampaignsNewRoute
@@ -1256,6 +1276,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
   AuthenticatedRoadmapRoute: AuthenticatedRoadmapRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSkillsRoute: AuthenticatedSkillsRoute,
   AuthenticatedSuppressionsRoute: AuthenticatedSuppressionsRoute,
   AuthenticatedCampaignsIdRoute: AuthenticatedCampaignsIdRoute,
   AuthenticatedCampaignsNewRoute: AuthenticatedCampaignsNewRoute,
