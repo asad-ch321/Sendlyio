@@ -90,31 +90,35 @@ export function SkillsSection() {
             {grouped.map(([category, items]) => (
               <div key={category}>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{category}</h3>
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {items.map((s) => (
-                    <div key={s.id} className="flex items-start gap-3 rounded-xl border bg-card/40 p-4">
-                      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10">
-                        {s.type === "ai_prompt"
-                          ? <Sparkles className="size-4 text-primary" />
-                          : <Puzzle className="size-4 text-primary" />}
+                    <div key={s.id} className="flex flex-col rounded-xl border bg-card/40 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10">
+                          {s.type === "ai_prompt"
+                            ? <Sparkles className="size-4 text-primary" />
+                            : <Puzzle className="size-4 text-primary" />}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {savingId === s.id && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                          <Switch
+                            checked={!!enabled[s.id]}
+                            onCheckedChange={(v) => toggle(s, v)}
+                            disabled={savingId === s.id}
+                            aria-label={`Toggle ${s.name}`}
+                          />
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold">{s.name}</span>
+                      <div className="mt-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-semibold leading-tight">{s.name}</span>
                           <Badge variant="secondary" className="text-[10px]">
                             {s.type === "ai_prompt" ? "AI" : "Feature"}
                           </Badge>
                         </div>
-                        {s.description && <p className="mt-0.5 text-xs text-muted-foreground">{s.description}</p>}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                        {savingId === s.id && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-                        <Switch
-                          checked={!!enabled[s.id]}
-                          onCheckedChange={(v) => toggle(s, v)}
-                          disabled={savingId === s.id}
-                          aria-label={`Toggle ${s.name}`}
-                        />
+                        {s.description && (
+                          <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{s.description}</p>
+                        )}
                       </div>
                     </div>
                   ))}
