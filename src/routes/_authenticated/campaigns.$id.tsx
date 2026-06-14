@@ -26,6 +26,7 @@ import { InboxReadinessPanel } from "@/components/campaigns/InboxReadinessPanel"
 import { CampaignReportsPanel } from "@/components/campaigns/CampaignReportsPanel";
 import { AddLeadDialog, ImportCsvDialog } from "@/components/leads/LeadDialogs";
 import { AutopilotPanel } from "@/components/campaigns/AutopilotPanel";
+import { ReviewLeadsPanel } from "@/components/campaigns/ReviewLeadsPanel";
 
 type Campaign = {
   id: string; name: string; status: string;
@@ -313,6 +314,7 @@ function CampaignDetail() {
             status={campaign.status}
             onLaunched={load}
           />
+          <ReviewLeadsPanel campaignId={id} onChange={refreshLeads} />
           <div className="flex justify-center">
             <Button variant="ghost" size="sm" onClick={() => setShowAdvanced(true)}>Advanced controls →</Button>
           </div>
@@ -358,7 +360,12 @@ function CampaignDetail() {
 
         {wizardStep === 2 && <EnrichLeadsPanel key={`enrich-${leadsVersion}`} campaignId={id} />}
 
-        {wizardStep === 3 && <VerdictPanel campaignId={id} />}
+        {wizardStep === 3 && (
+          <>
+            <VerdictPanel campaignId={id} />
+            <ReviewLeadsPanel campaignId={id} onChange={refreshLeads} />
+          </>
+        )}
 
         {wizardStep === 4 && (
           <>

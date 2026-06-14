@@ -203,6 +203,7 @@ export type Database = {
         Row: {
           agent_brief: Json | null
           agent_managed: boolean
+          auto_mode: boolean
           auto_verify_on_import: boolean
           block_risky_sends: boolean
           created_at: string
@@ -225,6 +226,7 @@ export type Database = {
         Insert: {
           agent_brief?: Json | null
           agent_managed?: boolean
+          auto_mode?: boolean
           auto_verify_on_import?: boolean
           block_risky_sends?: boolean
           created_at?: string
@@ -247,6 +249,7 @@ export type Database = {
         Update: {
           agent_brief?: Json | null
           agent_managed?: boolean
+          auto_mode?: boolean
           auto_verify_on_import?: boolean
           block_risky_sends?: boolean
           created_at?: string
@@ -741,6 +744,7 @@ export type Database = {
           last_bounce_reason: string | null
           last_name: string | null
           linkedin: string | null
+          quality_score: number | null
           reoon_status: string | null
           status: string
           title: string | null
@@ -771,6 +775,7 @@ export type Database = {
           last_bounce_reason?: string | null
           last_name?: string | null
           linkedin?: string | null
+          quality_score?: number | null
           reoon_status?: string | null
           status?: string
           title?: string | null
@@ -801,6 +806,7 @@ export type Database = {
           last_bounce_reason?: string | null
           last_name?: string | null
           linkedin?: string | null
+          quality_score?: number | null
           reoon_status?: string | null
           status?: string
           title?: string | null
@@ -1434,6 +1440,54 @@ export type Database = {
           },
         ]
       }
+      skills: {
+        Row: {
+          category: string | null
+          content: string | null
+          created_at: string
+          default_enabled: boolean
+          description: string | null
+          feature_key: string | null
+          icon: string | null
+          id: string
+          is_published: boolean
+          name: string
+          owner_user_id: string | null
+          sort_order: number
+          type: string
+        }
+        Insert: {
+          category?: string | null
+          content?: string | null
+          created_at?: string
+          default_enabled?: boolean
+          description?: string | null
+          feature_key?: string | null
+          icon?: string | null
+          id: string
+          is_published?: boolean
+          name: string
+          owner_user_id?: string | null
+          sort_order?: number
+          type?: string
+        }
+        Update: {
+          category?: string | null
+          content?: string | null
+          created_at?: string
+          default_enabled?: boolean
+          description?: string | null
+          feature_key?: string | null
+          icon?: string | null
+          id?: string
+          is_published?: boolean
+          name?: string
+          owner_user_id?: string | null
+          sort_order?: number
+          type?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           billing_cycle: string
@@ -1657,6 +1711,35 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_skills: {
+        Row: {
+          enabled: boolean
+          skill_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          enabled?: boolean
+          skill_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          skill_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_skills_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "skills"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       warmup_messages: {
         Row: {

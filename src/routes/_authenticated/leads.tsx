@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin } from "lucide-react";
+import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle } from "lucide-react";
 import { AddLeadDialog, ImportCsvDialog, type Campaign } from "@/components/leads/LeadDialogs";
 
 type Lead = {
@@ -25,7 +25,45 @@ type Lead = {
   campaign_id: string | null;
   created_at: string;
   last_bounce_reason: string | null;
+  reoon_status: string | null;
+  ai_verdict: string | null;
+  verdict_reason: string | null;
+  quality_score: number | null;
 };
+
+function VerifPill({ status }: { status: string | null }) {
+  const s = (status ?? "").toLowerCase();
+  const map: Record<string, { label: string; cls: string; warn?: boolean; tip: string }> = {
+    valid: { label: "Valid", cls: "border-success/40 bg-success/10 text-success", tip: "Email verified as deliverable." },
+    risky: { label: "Risky", cls: "border-warning/40 bg-warning/10 text-warning", warn: true, tip: "Risky email (catch-all / uncertain) — it may bounce. Re-verify or exclude before sending." },
+    invalid: { label: "Invalid", cls: "border-destructive/40 bg-destructive/10 text-destructive", warn: true, tip: "Invalid email — it will bounce and is blocked from sending." },
+    disposable: { label: "Disposable", cls: "border-destructive/40 bg-destructive/10 text-destructive", warn: true, tip: "Disposable / temporary email — blocked from sending." },
+    role: { label: "Role", cls: "border-border bg-muted text-muted-foreground", tip: "Role address (e.g. info@, support@) — lower reply odds." },
+  };
+  const m = map[s];
+  if (!m) return null;
+  return (
+    <span title={m.tip} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>
+      {m.warn && <AlertTriangle className="size-3" />}{m.label}
+    </span>
+  );
+}
+
+function FitPill({ verdict, reason }: { verdict: string | null; reason: string | null }) {
+  const s = (verdict ?? "").toLowerCase();
+  const map: Record<string, { label: string; cls: string }> = {
+    good_fit: { label: "Good fit", cls: "border-success/40 bg-success/10 text-success" },
+    maybe: { label: "Maybe", cls: "border-warning/40 bg-warning/10 text-warning" },
+    bad_fit: { label: "Bad fit", cls: "border-destructive/40 bg-destructive/10 text-destructive" },
+  };
+  const m = map[s];
+  if (!m) return null;
+  return (
+    <span title={reason ?? undefined} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>
+      {m.label}
+    </span>
+  );
+}
 
 export const Route = createFileRoute("/_authenticated/leads")({
   component: LeadsPage,
@@ -187,6 +225,7 @@ function LeadsPage() {
                     <th className="px-4 py-3 font-medium">Links</th>
                     <th className="px-4 py-3 font-medium">Custom</th>
                     <th className="px-4 py-3 font-medium">Campaign</th>
+                    <th className="px-4 py-3 font-medium">Quality</th>
                     <th className="px-4 py-3 font-medium">Status</th>
                     <th className="px-4 py-3" />
                   </tr>
@@ -234,6 +273,18 @@ function LeadsPage() {
                               ))}
                             </SelectContent>
                           </Select>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col items-start gap-1">
+                            {l.quality_score != null && (
+                              <span className={`text-xs font-bold ${l.quality_score >= 80 ? "text-success" : l.quality_score >= 40 ? "text-warning" : "text-destructive"}`}>
+                                {l.quality_score}<span className="font-normal text-muted-foreground">/100</span>
+                              </span>
+                            )}
+                            <VerifPill status={l.reoon_status} />
+                            <FitPill verdict={l.ai_verdict} reason={l.verdict_reason} />
+                            {l.quality_score == null && !l.reoon_status && !l.ai_verdict && <span className="text-muted-foreground">—</span>}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <Badge

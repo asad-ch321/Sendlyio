@@ -262,8 +262,8 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
         <div className="space-y-4 border-t pt-5">
           {reviewCount === 0 ? (
             <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-              The AI judged none of your leads as a good fit for this ICP, so no emails were written.
-              Adjust your leads or ICP (Advanced → Qualify) and retry.
+              No leads scored high enough to auto-qualify (80+). Check <span className="font-medium text-foreground">Leads to review</span> below —
+              add the ones you want, then they'll get emails written. (Or adjust your ICP in Advanced → Qualify.)
             </div>
           ) : (
             <>
