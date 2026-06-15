@@ -420,12 +420,6 @@ function InboxesPage() {
                 )}
               </div>
               {ibx.status === "paused" && <ResumeButton inboxId={ibx.id} />}
-              <RampToggle inbox={ibx} />
-              <Button asChild size="sm" variant="outline">
-                <Link to="/inboxes/$id/warmup" params={{ id: ibx.id }}>
-                  <Flame className="mr-2 size-4 text-primary" />Warmup
-                </Link>
-              </Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate(ibx.id)}>
                 <Trash2 className="size-4" />
               </Button>
