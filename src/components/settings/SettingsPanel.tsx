@@ -18,6 +18,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Wand2 } from "lucide-react";
 import { SkillsSection } from "@/components/settings/SkillsSection";
@@ -56,6 +57,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     company_description: "",
   });
   const [tzOpen, setTzOpen] = useState(false);
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [emailNotifSaving, setEmailNotifSaving] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -69,16 +72,19 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     (async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("sender_name, timezone, company_website, company_description")
+        .select("sender_name, timezone, company_website, company_description, email_notifications")
         .eq("id", user.id)
         .maybeSingle();
       if (error) toast.error(error.message);
-      if (data) setProfile({
-        sender_name: data.sender_name ?? "",
-        timezone: data.timezone ?? "UTC",
-        company_website: data.company_website ?? "",
-        company_description: data.company_description ?? "",
-      });
+      if (data) {
+        setProfile({
+          sender_name: data.sender_name ?? "",
+          timezone: data.timezone ?? "UTC",
+          company_website: data.company_website ?? "",
+          company_description: data.company_description ?? "",
+        });
+        setEmailNotifications((data as any).email_notifications ?? true);
+      }
       setLoading(false);
     })();
   }, [user]);
@@ -98,6 +104,22 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Profile saved");
+  };
+
+  const toggleEmailNotifications = async (next: boolean) => {
+    if (!user) return;
+    setEmailNotifications(next); // optimistic
+    setEmailNotifSaving(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ email_notifications: next } as any)
+      .eq("id", user.id);
+    setEmailNotifSaving(false);
+    if (error) {
+      setEmailNotifications(!next); // revert
+      return toast.error(error.message);
+    }
+    toast.success(next ? "Email notifications on" : "Email notifications off");
   };
 
   const updatePassword = async () => {
@@ -353,10 +375,21 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
         <TabsContent value="notifications" className="mt-0">
           <div className="glass rounded-2xl p-6">
-            <h3 className="font-semibold">Email notifications</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Reply alerts, daily digest, and bounce warnings will arrive once you connect a real Gmail inbox in Phase 2.
-            </p>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="font-semibold">Email notifications</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Get an email for high-value alerts — new replies, inbox health warnings, and billing.
+                  Other updates stay in the in-app bell only. You'll always see everything in-app.
+                </p>
+              </div>
+              <Switch
+                checked={emailNotifications}
+                disabled={emailNotifSaving}
+                onCheckedChange={toggleEmailNotifications}
+                aria-label="Toggle email notifications"
+              />
+            </div>
           </div>
         </TabsContent>
       </div>

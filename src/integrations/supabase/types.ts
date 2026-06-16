@@ -1014,6 +1014,7 @@ export type Database = {
           company_website: string | null
           created_at: string
           email: string | null
+          email_notifications: boolean
           icp: Json
           id: string
           onboarded: boolean
@@ -1034,6 +1035,7 @@ export type Database = {
           company_website?: string | null
           created_at?: string
           email?: string | null
+          email_notifications?: boolean
           icp?: Json
           id: string
           onboarded?: boolean
@@ -1054,6 +1056,7 @@ export type Database = {
           company_website?: string | null
           created_at?: string
           email?: string | null
+          email_notifications?: boolean
           icp?: Json
           id?: string
           onboarded?: boolean
