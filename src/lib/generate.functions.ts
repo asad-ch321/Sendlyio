@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { callGemini, isGeminiAvailable, looseJsonParse } from "@/lib/ai/gemini.server";
+import { callGateway, isGatewayConfigured, looseJsonParse, MODELS } from "@/lib/ai/gateway.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RunInput = z.object({ campaignId: z.string().uuid() });
@@ -161,7 +161,8 @@ ${summarizeLead(lead)}
 
 Write 3 emails for this specific prospect.`;
 
-  const r = await callGemini({
+  const r = await callGateway({
+    model: MODELS.batch,
     system,
     messages: [{ role: "user", content: user }],
     response_format: { type: "json_object" },
@@ -190,7 +191,7 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
   .inputValidator((d) => RunInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!isGeminiAvailable()) throw new Error("GEMINI_API_KEY not configured");
+    if (!isGatewayConfigured()) throw new Error("AI_GATEWAY_API_KEY not configured");
 
     const [{ data: camp, error: campErr }, { data: prof }] = await Promise.all([
       supabase
@@ -358,7 +359,7 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
   .inputValidator((d) => RegenInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!isGeminiAvailable()) throw new Error("GEMINI_API_KEY not configured");
+    if (!isGatewayConfigured()) throw new Error("AI_GATEWAY_API_KEY not configured");
 
     const { data: lead, error } = await supabase
       .from("leads")

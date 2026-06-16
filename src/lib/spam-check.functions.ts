@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { callGeminiJson } from "@/lib/ai/gemini.server";
+import { callGatewayJson, MODELS } from "@/lib/ai/gateway.server";
 
 const Input = z.object({
   subject: z.string().max(500),
@@ -35,7 +35,7 @@ Be concise. Max 4 items each in issues/suggestions.`;
 BODY:
 ${data.body}`;
 
-    const parsed = await callGeminiJson<any>({ system, user, max_tokens: 800 });
+    const parsed = await callGatewayJson<any>({ model: MODELS.batch, system, user, max_tokens: 800 });
     const score = Math.max(0, Math.min(100, Number(parsed.score) || 50));
     const rating: SpamCheckResult["rating"] =
       score < 20 ? "great" : score < 40 ? "good" : score < 65 ? "warning" : "risky";

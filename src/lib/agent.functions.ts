@@ -6,7 +6,7 @@ import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { secureToken } from "@/lib/secure-token";
 
-import { callGemini, callGeminiTool, type GeminiTool, type GeminiMessage } from "@/lib/ai/gemini.server";
+import { callGateway, callGatewayTool, MODELS, type GatewayTool, type GatewayMessage } from "@/lib/ai/gateway.server";
 
 type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
 
@@ -53,7 +53,7 @@ WHEN WRITING SEQUENCE STEPS:
 - Use {{first_name}} and {{company}} merge tags naturally
 - Match the agreed tone and value prop`;
 
-const PROPOSE_TOOL: GeminiTool = {
+const PROPOSE_TOOL: GatewayTool = {
   type: "function",
   function: {
     name: "propose_campaign",
@@ -100,8 +100,8 @@ const PROPOSE_TOOL: GeminiTool = {
 
 /** Convert stored OpenAI-style history to Gemini messages.
  * Drops tool_call-only assistant turns, keeps text content, ensures alternation. */
-function toGeminiMessages(history: ChatMsg[]): GeminiMessage[] {
-  const out: GeminiMessage[] = [];
+function toGatewayMessages(history: ChatMsg[]): GatewayMessage[] {
+  const out: GatewayMessage[] = [];
   for (const m of history) {
     if (m.role !== "user" && m.role !== "assistant") continue;
     const text = typeof m.content === "string" ? m.content.trim() : "";
@@ -147,10 +147,10 @@ export const agentChat = createServerFn({ method: "POST" })
     const history: ChatMsg[] = (session.messages as ChatMsg[]) ?? [];
     history.push({ role: "user", content: data.userMessage });
 
-    const geminiMessages = toGeminiMessages(history);
-    const ai = await callGemini({
+    const gatewayMessages = toGatewayMessages(history);
+    const ai = await callGateway({ model: MODELS.chat,
       system: SYSTEM_PROMPT,
-      messages: geminiMessages,
+      messages: gatewayMessages,
       tools: [PROPOSE_TOOL],
       max_tokens: 2500,
     });
@@ -170,9 +170,9 @@ export const agentChat = createServerFn({ method: "POST" })
       // of a real function call. Force a proper structured proposal and hide the
       // raw code from the chat.
       try {
-        const forced = await callGemini({
+        const forced = await callGateway({ model: MODELS.chat,
           system: SYSTEM_PROMPT,
-          messages: geminiMessages,
+          messages: gatewayMessages,
           tools: [PROPOSE_TOOL],
           tool_choice: { type: "function", function: { name: "propose_campaign" } },
           max_tokens: 2500,
@@ -221,9 +221,9 @@ export const agentChat = createServerFn({ method: "POST" })
       const userTurns = history.filter((m: any) => m.role === "user").length;
       if (userTurns >= 3) {
         try {
-          const forced = await callGemini({
+          const forced = await callGateway({ model: MODELS.chat,
             system: SYSTEM_PROMPT,
-            messages: geminiMessages,
+            messages: gatewayMessages,
             tools: [PROPOSE_TOOL],
             tool_choice: { type: "function", function: { name: "propose_campaign" } },
             max_tokens: 2500,
@@ -349,7 +349,7 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOL: GeminiTool = {
+const REPLY_TOOL: GatewayTool = {
   type: "function",
   function: {
     name: "classify_and_draft",
@@ -391,7 +391,7 @@ ${data.inboundBody}
 
 Tone to match: ${data.campaignTone}`;
 
-    const args = await callGeminiTool<any>({
+    const args = await callGatewayTool<any>({
       system: REPLY_SYSTEM,
       user: userMsg,
       tool: REPLY_TOOL,

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { callGeminiJson } from "@/lib/ai/gemini.server";
+import { callGatewayJson, MODELS } from "@/lib/ai/gateway.server";
 
 const BusinessInfo = z.object({
   company_name: z.string().min(1).max(200),
@@ -99,7 +99,7 @@ type SequenceStep = { step: number; delay_days: number; subject: string; body: s
 export const generateStrategyPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ sequence: SequenceStep[] }> => {
-    if (!process.env.GEMINI_API_KEY) throw new Error("AI not configured");
+    if (!process.env.AI_GATEWAY_API_KEY) throw new Error("AI not configured");
     const { supabase, userId } = context;
     const { data: profile } = await supabase
       .from("profiles")
@@ -135,7 +135,8 @@ Tone: ${tone.tone || "professional"}
 Length preference: ${tone.length || "short"}
 Language: ${tone.language || "English"}`;
 
-    const parsed = await callGeminiJson<{ sequence?: SequenceStep[] }>({
+    const parsed = await callGatewayJson<{ sequence?: SequenceStep[] }>({
+      model: MODELS.batch,
       system,
       user,
       max_tokens: 2000,

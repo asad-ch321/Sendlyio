@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { callGeminiJson } from "@/lib/ai/gemini.server";
+import { callGatewayJson, MODELS } from "@/lib/ai/gateway.server";
 
 const VerdictInput = z.object({
   campaignId: z.string().uuid(),
@@ -106,7 +106,8 @@ ${summarizeLead(lead)}`;
 
   let parsed: { verdict?: string; reason?: string } = {};
   try {
-    parsed = await callGeminiJson<{ verdict?: string; reason?: string }>({
+    parsed = await callGatewayJson<{ verdict?: string; reason?: string }>({
+      model: MODELS.batch,
       system,
       user,
       max_tokens: 400,
@@ -137,7 +138,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
   .inputValidator((d) => VerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured");
+    if (!process.env.AI_GATEWAY_API_KEY) throw new Error("AI_GATEWAY_API_KEY not configured");
 
     const { data: camp, error: campErr } = await supabase
       .from("campaigns")
@@ -283,7 +284,7 @@ export const reverdictLead = createServerFn({ method: "POST" })
   .inputValidator((d) => LeadVerdictInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured");
+    if (!process.env.AI_GATEWAY_API_KEY) throw new Error("AI_GATEWAY_API_KEY not configured");
 
     const { data: lead, error } = await supabase
       .from("leads")

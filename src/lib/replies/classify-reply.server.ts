@@ -1,7 +1,7 @@
 // Server-side classifier + drafter for inbound replies. Used by the cron path
 // (check-replies) where we don't have a user session — runs with supabaseAdmin.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { callGeminiTool, type GeminiTool } from "@/lib/ai/gemini.server";
+import { callGatewayTool, MODELS, type GatewayTool } from "@/lib/ai/gateway.server";
 
 const REPLY_SYSTEM = `You are an expert sales reply analyst. You will receive an inbound reply to a cold outreach email.
 Your job: classify the reply AND draft a high-quality, context-aware response.
@@ -27,7 +27,7 @@ DRAFT RULES:
 
 Call the classify_and_draft tool with your output.`;
 
-const REPLY_TOOL: GeminiTool = {
+const REPLY_TOOL: GatewayTool = {
   type: "function",
   function: {
     name: "classify_and_draft",
@@ -66,8 +66,8 @@ export async function classifyAndDraftInbound(
   supabase: SupabaseClient,
   args: ClassifyArgs,
 ): Promise<{ category: string; confidence: number } | null> {
-  if (!process.env.GEMINI_API_KEY) {
-    console.error("classifyAndDraftInbound: GEMINI_API_KEY missing");
+  if (!process.env.AI_GATEWAY_API_KEY) {
+    console.error("classifyAndDraftInbound: AI_GATEWAY_API_KEY missing");
     return null;
   }
 
@@ -83,14 +83,15 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
 
   let parsed: any;
   try {
-    parsed = await callGeminiTool({
+    parsed = await callGatewayTool({
+      model: MODELS.batch,
       system: REPLY_SYSTEM,
       user: userMsg,
       tool: REPLY_TOOL,
       max_tokens: 1500,
     });
   } catch (e: any) {
-    console.error("classifyAndDraftInbound: Gemini failed", e?.message ?? e);
+    console.error("classifyAndDraftInbound: AI gateway failed", e?.message ?? e);
     return null;
   }
 

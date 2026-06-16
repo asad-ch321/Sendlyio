@@ -9,7 +9,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export type IntegrationStatus = {
   reoon: boolean;
   jina: boolean;
-  gemini: boolean;
+  gateway: boolean;
 };
 
 export const getIntegrationStatus = createServerFn({ method: "GET" })
@@ -18,6 +18,6 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
     return {
       reoon: Boolean(process.env.REOON_API_KEY?.trim()),
       jina: Boolean(process.env.JINA_API_KEY?.trim()),
-      gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      gateway: Boolean(process.env.AI_GATEWAY_API_KEY?.trim()),
     };
   });

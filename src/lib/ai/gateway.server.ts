@@ -1,24 +1,34 @@
-// Direct Google Gemini wrapper — used for non-1st-email AI tasks.
-// Uses Gemini's OpenAI-compatible /chat/completions endpoint.
+// Vercel AI Gateway client — server only.
+// All Sendlyio AI calls route through here via the OpenAI-compatible
+// chat-completions endpoint. One key (AI_GATEWAY_API_KEY) reaches every model;
+// model ids use the gateway's "creator/model" form (e.g. "anthropic/claude-haiku-4.5").
+// Docs: https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions
 
-const GATEWAY_URL =
-  "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
+
+/**
+ * Model assignments by workload:
+ *  - chat:  interactive campaign strategist — fast + cheap, latency matters.
+ *  - batch: background generation/qualify/classify — quality matters, latency doesn't.
+ *  - email: the high-impact first cold email — premium copy.
+ */
+export const MODELS = {
+  chat: "deepseek/deepseek-v4-flash",
+  batch: "deepseek/deepseek-v4-pro",
+  email: "anthropic/claude-haiku-4.5",
+} as const;
+
+const DEFAULT_MODEL = MODELS.batch;
 
 function getKey(): string {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY not configured");
+  const key = process.env.AI_GATEWAY_API_KEY;
+  if (!key) throw new Error("AI_GATEWAY_API_KEY not configured");
   return key;
 }
 
-// Gemini's OpenAI-compatible endpoint expects bare model ids (no "google/" prefix).
-function normalizeModel(model?: string): string {
-  return (model ?? DEFAULT_MODEL).replace(/^google\//, "");
-}
+export type GatewayMessage = { role: "system" | "user" | "assistant"; content: string };
 
-export type GeminiMessage = { role: "system" | "user" | "assistant"; content: string };
-
-export type GeminiTool = {
+export type GatewayTool = {
   type: "function";
   function: {
     name: string;
@@ -27,11 +37,11 @@ export type GeminiTool = {
   };
 };
 
-export async function callGemini(opts: {
+export async function callGateway(opts: {
   model?: string;
   system?: string;
-  messages: GeminiMessage[];
-  tools?: GeminiTool[];
+  messages: GatewayMessage[];
+  tools?: GatewayTool[];
   tool_choice?: "auto" | "none" | { type: "function"; function: { name: string } };
   response_format?: { type: "json_object" };
   max_tokens?: number;
@@ -42,7 +52,7 @@ export async function callGemini(opts: {
     : opts.messages;
 
   const body: Record<string, unknown> = {
-    model: normalizeModel(opts.model),
+    model: opts.model ?? DEFAULT_MODEL,
     messages,
     max_tokens: opts.max_tokens ?? 1024,
     temperature: opts.temperature ?? 0.3,
@@ -62,7 +72,7 @@ export async function callGemini(opts: {
 
   if (res.status === 429) throw new Error("AI rate limit reached. Try again in a moment.");
   if (res.status === 401) throw new Error("AI API key invalid.");
-  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in workspace billing.");
+  if (res.status === 402) throw new Error("AI credits exhausted. Add credits in AI Gateway billing.");
   if (!res.ok) {
     const txt = await res.text().catch(() => "");
     throw new Error(`AI gateway error: ${res.status} ${txt.slice(0, 300)}`);
@@ -109,14 +119,16 @@ export function looseJsonParse<T = any>(text: string): T {
   }
 }
 
-/** Ask Gemini for a JSON object. Forces JSON mode + strips markdown fences. */
-export async function callGeminiJson<T = any>(opts: {
+/** Ask for a JSON object. Forces JSON mode + strips markdown fences. */
+export async function callGatewayJson<T = any>(opts: {
+  model?: string;
   system: string;
   user: string;
   max_tokens?: number;
   temperature?: number;
 }): Promise<T> {
-  const r = await callGemini({
+  const r = await callGateway({
+    model: opts.model,
     system: opts.system,
     messages: [{ role: "user", content: opts.user }],
     response_format: { type: "json_object" },
@@ -127,14 +139,16 @@ export async function callGeminiJson<T = any>(opts: {
 }
 
 /** Force a single tool call and return its parsed arguments. */
-export async function callGeminiTool<T = any>(opts: {
+export async function callGatewayTool<T = any>(opts: {
+  model?: string;
   system: string;
   user: string;
-  tool: GeminiTool;
+  tool: GatewayTool;
   max_tokens?: number;
   temperature?: number;
 }): Promise<T> {
-  const r = await callGemini({
+  const r = await callGateway({
+    model: opts.model,
     system: opts.system,
     messages: [{ role: "user", content: opts.user }],
     tools: [opts.tool],
@@ -150,6 +164,6 @@ export async function callGeminiTool<T = any>(opts: {
   }
 }
 
-export function isGeminiAvailable(): boolean {
-  return !!process.env.GEMINI_API_KEY;
+export function isGatewayConfigured(): boolean {
+  return !!process.env.AI_GATEWAY_API_KEY;
 }

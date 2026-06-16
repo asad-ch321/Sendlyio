@@ -151,12 +151,12 @@ export function IntegrationsSection() {
           notes="Free tier available — paid plans for higher throughput."
         />
         <IntegrationCard
-          name="Google Gemini"
-          description="Powers AI verdict, email generation, reply classification."
+          name="AI Gateway"
+          description="Powers the campaign strategist, AI verdict, email generation, reply classification."
           Icon={Sparkles}
-          connected={status.gemini}
-          secretName="GEMINI_API_KEY"
-          notes="Direct Google Gemini API. Set GEMINI_API_KEY in your environment."
+          connected={status.gateway}
+          secretName="AI_GATEWAY_API_KEY"
+          notes="Vercel AI Gateway — one key for all models (DeepSeek + Claude). Set AI_GATEWAY_API_KEY in your environment."
         />
       </div>
     </div>

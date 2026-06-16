@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { generateEmailWithClaude } from "@/lib/ai/claude.server";
-import { callGeminiJson } from "@/lib/ai/gemini.server";
+import { callGatewayJson, MODELS } from "@/lib/ai/gateway.server";
 
 const Input = z.object({
   goal: z.string().min(1),
@@ -40,14 +39,16 @@ Sender: ${data.senderName || "the sender"}
 Sender's company: ${data.companyDescription || "(unspecified)"}
 ${stepGuidance}`;
 
-    // 1st email → Claude Haiku (higher quality). Follow-ups → Gemini 2.5 Flash (cheaper).
-    if (data.stepNumber === 1) {
-      return await generateEmailWithClaude({ system, user });
-    }
-    return await callGeminiJson<{ subject: string; body: string }>({
+    // 1st email → Claude Haiku 4.5 (higher quality). Follow-ups → batch model (cheaper).
+    const result = await callGatewayJson<{ subject?: string; body?: string }>({
+      model: data.stepNumber === 1 ? MODELS.email : MODELS.batch,
       system,
       user,
       max_tokens: 600,
       temperature: 0.5,
     });
+    return {
+      subject: result.subject || "Quick question",
+      body: result.body || "",
+    };
   });
