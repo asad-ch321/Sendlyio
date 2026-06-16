@@ -166,6 +166,36 @@ export type Database = {
         }
         Relationships: []
       }
+      bug_reports: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          image_url: string | null
+          message: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          image_url?: string | null
+          message: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          image_url?: string | null
+          message?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       campaign_reports: {
         Row: {
           campaign_id: string

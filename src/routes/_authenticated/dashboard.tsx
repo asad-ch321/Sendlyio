@@ -6,6 +6,7 @@ import { Send, Inbox, Users, MailOpen, MessageSquare, Sparkles, ArrowUpRight } f
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ReportBugDialog } from "@/components/ReportBugDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
@@ -33,9 +34,12 @@ function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Outreach Intelligence</h1>
-        <p className="text-muted-foreground">Welcome back. Here's how your pipeline is performing.</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Outreach Intelligence</h1>
+          <p className="text-muted-foreground">Welcome back. Here's how your pipeline is performing.</p>
+        </div>
+        <ReportBugDialog />
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
