@@ -49,7 +49,6 @@ import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authent
 import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminSkillsRouteImport } from './routes/_authenticated/admin.skills'
-import { Route as AuthenticatedAdminSeoRouteImport } from './routes/_authenticated/admin.seo'
 import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
 import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin.notifications'
 import { Route as AuthenticatedAdminContactRouteImport } from './routes/_authenticated/admin.contact'
@@ -273,11 +272,6 @@ const AuthenticatedAdminSkillsRoute =
     path: '/skills',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminSeoRoute = AuthenticatedAdminSeoRouteImport.update({
-  id: '/seo',
-  path: '/seo',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
 const AuthenticatedAdminRoadmapRoute =
   AuthenticatedAdminRoadmapRouteImport.update({
     id: '/roadmap',
@@ -419,7 +413,6 @@ export interface FileRoutesByFullPath {
   '/admin/contact': typeof AuthenticatedAdminContactRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
-  '/admin/seo': typeof AuthenticatedAdminSeoRoute
   '/admin/skills': typeof AuthenticatedAdminSkillsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
@@ -477,7 +470,6 @@ export interface FileRoutesByTo {
   '/admin/contact': typeof AuthenticatedAdminContactRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
-  '/admin/seo': typeof AuthenticatedAdminSeoRoute
   '/admin/skills': typeof AuthenticatedAdminSkillsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
@@ -539,7 +531,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/contact': typeof AuthenticatedAdminContactRoute
   '/_authenticated/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
   '/_authenticated/admin/roadmap': typeof AuthenticatedAdminRoadmapRoute
-  '/_authenticated/admin/seo': typeof AuthenticatedAdminSeoRoute
   '/_authenticated/admin/skills': typeof AuthenticatedAdminSkillsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/campaigns/$id': typeof AuthenticatedCampaignsIdRoute
@@ -601,7 +592,6 @@ export interface FileRouteTypes {
     | '/admin/contact'
     | '/admin/notifications'
     | '/admin/roadmap'
-    | '/admin/seo'
     | '/admin/skills'
     | '/admin/users'
     | '/campaigns/$id'
@@ -659,7 +649,6 @@ export interface FileRouteTypes {
     | '/admin/contact'
     | '/admin/notifications'
     | '/admin/roadmap'
-    | '/admin/seo'
     | '/admin/skills'
     | '/admin/users'
     | '/campaigns/$id'
@@ -720,7 +709,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/contact'
     | '/_authenticated/admin/notifications'
     | '/_authenticated/admin/roadmap'
-    | '/_authenticated/admin/seo'
     | '/_authenticated/admin/skills'
     | '/_authenticated/admin/users'
     | '/_authenticated/campaigns/$id'
@@ -1062,13 +1050,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSkillsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/seo': {
-      id: '/_authenticated/admin/seo'
-      path: '/seo'
-      fullPath: '/admin/seo'
-      preLoaderRoute: typeof AuthenticatedAdminSeoRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/admin/roadmap': {
       id: '/_authenticated/admin/roadmap'
       path: '/roadmap'
@@ -1221,7 +1202,6 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminContactRoute: typeof AuthenticatedAdminContactRoute
   AuthenticatedAdminNotificationsRoute: typeof AuthenticatedAdminNotificationsRoute
   AuthenticatedAdminRoadmapRoute: typeof AuthenticatedAdminRoadmapRoute
-  AuthenticatedAdminSeoRoute: typeof AuthenticatedAdminSeoRoute
   AuthenticatedAdminSkillsRoute: typeof AuthenticatedAdminSkillsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
@@ -1232,7 +1212,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminContactRoute: AuthenticatedAdminContactRoute,
   AuthenticatedAdminNotificationsRoute: AuthenticatedAdminNotificationsRoute,
   AuthenticatedAdminRoadmapRoute: AuthenticatedAdminRoadmapRoute,
-  AuthenticatedAdminSeoRoute: AuthenticatedAdminSeoRoute,
   AuthenticatedAdminSkillsRoute: AuthenticatedAdminSkillsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,

@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { submitSitemapInternal } from "./seo.functions";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -99,9 +98,6 @@ export const createPost = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
-    if (data.published) {
-      submitSitemapInternal().catch((e) => console.error("[seo] sitemap submit failed:", e));
-    }
     return { id: post.id };
   });
 
@@ -130,9 +126,6 @@ export const updatePost = createServerFn({ method: "POST" })
     };
     const { error } = await supabaseAdmin.from("blog_posts").update(payload).eq("id", data.id);
     if (error) throw new Error(error.message);
-    if (data.published) {
-      submitSitemapInternal().catch((e) => console.error("[seo] sitemap submit failed:", e));
-    }
     return { ok: true };
   });
 
