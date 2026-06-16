@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { callGatewayJson, MODELS } from "@/lib/ai/gateway.server";
+import { getEnabledSkillPrompt } from "@/lib/skills.server";
 
 const Input = z.object({
   goal: z.string().min(1),
@@ -16,7 +17,7 @@ const Input = z.object({
 export const generateEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => Input.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const stepGuidance =
       data.stepNumber === 1
         ? "This is the FIRST cold outreach email. Hook with relevance, then a single clear ask."
@@ -39,10 +40,12 @@ Sender: ${data.senderName || "the sender"}
 Sender's company: ${data.companyDescription || "(unspecified)"}
 ${stepGuidance}`;
 
+    const skillPrompt = await getEnabledSkillPrompt(context.supabase, context.userId);
+
     // 1st email → Claude Haiku 4.5 (higher quality). Follow-ups → batch model (cheaper).
     const result = await callGatewayJson<{ subject?: string; body?: string }>({
       model: data.stepNumber === 1 ? MODELS.email : MODELS.batch,
-      system,
+      system: system + skillPrompt,
       user,
       max_tokens: 600,
       temperature: 0.5,

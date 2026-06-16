@@ -7,6 +7,7 @@ import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { secureToken } from "@/lib/secure-token";
 
 import { callGateway, callGatewayTool, MODELS, type GatewayTool, type GatewayMessage } from "@/lib/ai/gateway.server";
+import { getEnabledSkillPrompt } from "@/lib/skills.server";
 
 type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
 
@@ -148,8 +149,9 @@ export const agentChat = createServerFn({ method: "POST" })
     history.push({ role: "user", content: data.userMessage });
 
     const gatewayMessages = toGatewayMessages(history);
+    const systemPrompt = SYSTEM_PROMPT + (await getEnabledSkillPrompt(supabase, userId));
     const ai = await callGateway({ model: MODELS.chat,
-      system: SYSTEM_PROMPT,
+      system: systemPrompt,
       messages: gatewayMessages,
       tools: [PROPOSE_TOOL],
       max_tokens: 2500,
@@ -171,7 +173,7 @@ export const agentChat = createServerFn({ method: "POST" })
       // raw code from the chat.
       try {
         const forced = await callGateway({ model: MODELS.chat,
-          system: SYSTEM_PROMPT,
+          system: systemPrompt,
           messages: gatewayMessages,
           tools: [PROPOSE_TOOL],
           tool_choice: { type: "function", function: { name: "propose_campaign" } },
@@ -222,7 +224,7 @@ export const agentChat = createServerFn({ method: "POST" })
       if (userTurns >= 3) {
         try {
           const forced = await callGateway({ model: MODELS.chat,
-            system: SYSTEM_PROMPT,
+            system: systemPrompt,
             messages: gatewayMessages,
             tools: [PROPOSE_TOOL],
             tool_choice: { type: "function", function: { name: "propose_campaign" } },

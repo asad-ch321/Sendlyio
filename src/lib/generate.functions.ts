@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { callGateway, isGatewayConfigured, looseJsonParse, MODELS } from "@/lib/ai/gateway.server";
+import { getEnabledSkillPrompt } from "@/lib/skills.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const RunInput = z.object({ campaignId: z.string().uuid() });
@@ -121,6 +122,7 @@ async function generateEmailsForLead(
   icp: string,
   sender: SenderCtx,
   lead: LeadForGen,
+  skillPrompt = "",
 ): Promise<EmailTriple> {
   const system = `You are an expert B2B cold-email copywriter. Write SHORT, personalized outreach that sounds like a human, not a template.
 
@@ -163,7 +165,7 @@ Write 3 emails for this specific prospect.`;
 
   const r = await callGateway({
     model: MODELS.batch,
-    system,
+    system: system + skillPrompt,
     messages: [{ role: "user", content: user }],
     response_format: { type: "json_object" },
     max_tokens: 3500,
@@ -259,6 +261,8 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
       return { generated: 0, skipped, failed: 0 };
     }
 
+    const skillPrompt = await getEnabledSkillPrompt(supabase, userId);
+
     let generated = 0;
     let failed = 0;
     let index = 0;
@@ -271,7 +275,7 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
         if (i >= todo.length) return;
         const lead = todo[i];
         try {
-          const triple = await generateEmailsForLead(icp!, sender, lead);
+          const triple = await generateEmailsForLead(icp!, sender, lead, skillPrompt);
           const unsubToken = await ensureUnsubscribeToken(supabase, {
             userId,
             campaignId: data.campaignId,
@@ -385,6 +389,7 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .in("status", ["draft", "rejected"]);
 
+    const skillPrompt = await getEnabledSkillPrompt(supabase, userId);
     const triple = await generateEmailsForLead(
       icp,
       {
@@ -393,6 +398,7 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
         companyDescription: prof?.company_description ?? null,
       },
       lead as LeadForGen,
+      skillPrompt,
     );
 
     // Check suppression
