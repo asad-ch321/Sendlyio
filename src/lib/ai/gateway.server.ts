@@ -8,12 +8,14 @@ const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 
 /**
  * Model assignments by workload:
- *  - chat:  interactive campaign strategist — fast + cheap, latency matters.
+ *  - chat:  interactive campaign strategist. Needs reliable instruction-following
+ *           (the agent must emit OPTIONS:/PLAN: lines + tool calls); claude-haiku
+ *           follows the format well and is fast. (DeepSeek ignored the format.)
  *  - batch: background generation/qualify/classify — quality matters, latency doesn't.
  *  - email: the high-impact first cold email — premium copy.
  */
 export const MODELS = {
-  chat: "deepseek/deepseek-v4-flash",
+  chat: "anthropic/claude-haiku-4.5",
   batch: "deepseek/deepseek-v4-pro",
   email: "anthropic/claude-haiku-4.5",
 } as const;
