@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { notifyUser } from "@/lib/notifications.server";
 
 function appUrl(): string {
   return process.env.APP_URL ?? process.env.PUBLIC_APP_URL ?? "https://sendlyio.com";
@@ -104,10 +105,42 @@ export const updateBugReportStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+
+    const { data: existing } = await supabaseAdmin
+      .from("bug_reports")
+      .select("user_id, status, message")
+      .eq("id", data.id)
+      .maybeSingle();
+
     const { error } = await supabaseAdmin
       .from("bug_reports")
       .update({ status: data.status })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+
+    // Notify the reporter when their bug is freshly resolved (shows on their dashboard).
+    if (data.status === "resolved" && existing && existing.status !== "resolved" && existing.user_id) {
+      const snippet = (existing.message ?? "").slice(0, 80);
+      await notifyUser(existing.user_id, {
+        type: "product_update",
+        title: "Your bug report was resolved ✅",
+        body: snippet ? `"${snippet}${existing.message.length > 80 ? "…" : ""}"` : null,
+        link: "/dashboard",
+        severity: "success",
+      });
+    }
     return { ok: true };
+  });
+
+export const myBugReports = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("bug_reports")
+      .select("id, message, image_url, status, created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) throw new Error(error.message);
+    return data ?? [];
   });

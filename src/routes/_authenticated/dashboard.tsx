@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getDashboardStats } from "@/lib/dashboard.functions";
-import { Send, Inbox, Users, MailOpen, MessageSquare, Sparkles, ArrowUpRight } from "lucide-react";
+import { myBugReports } from "@/lib/bugs.functions";
+import { Send, Inbox, Users, MailOpen, MessageSquare, Sparkles, ArrowUpRight, Bug } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,13 @@ function Dashboard() {
   const { data, isLoading } = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: () => fetchStats(),
+    refetchInterval: 60_000,
+  });
+
+  const fetchMyBugs = useServerFn(myBugReports);
+  const { data: bugs } = useQuery({
+    queryKey: ["my-bug-reports"],
+    queryFn: () => fetchMyBugs(),
     refetchInterval: 60_000,
   });
 
@@ -135,6 +143,27 @@ function Dashboard() {
           )}
         </div>
       </div>
+
+      {(bugs?.length ?? 0) > 0 && (
+        <div className="glass rounded-2xl p-6">
+          <div className="flex items-center gap-2">
+            <Bug className="size-4 text-primary" />
+            <h2 className="font-semibold">Your bug reports</h2>
+          </div>
+          <ul className="mt-4 divide-y divide-border">
+            {(bugs ?? []).map((b: any) => (
+              <li key={b.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <span className="truncate">{b.message}</span>
+                {b.status === "resolved" ? (
+                  <Badge className="shrink-0 bg-green-500/15 text-green-600 hover:bg-green-500/15 border-transparent">Resolved ✅</Badge>
+                ) : (
+                  <Badge variant="outline" className="shrink-0">Open</Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
