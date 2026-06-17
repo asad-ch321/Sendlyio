@@ -10,7 +10,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Upload, Loader2, X } from "lucide-react";
+import { Plus, Upload, Loader2, X, Download } from "lucide-react";
 import { z } from "zod";
 import ExcelJS from "exceljs";
 
@@ -294,6 +294,48 @@ async function parseXlsx(buffer: ArrayBuffer): Promise<Record<string, string>[]>
   return out;
 }
 
+// Map common header variants (incl. prospect_/contact_/lead_ prefixed exports)
+// onto our canonical field names. Anything unmapped stays as-is (custom field).
+const FIELD_ALIASES: Record<string, string> = {
+  email: "email", email_address: "email", "e-mail": "email", e_mail: "email",
+  emailaddress: "email", work_email: "email", business_email: "email", personal_email: "email",
+  first_name: "first_name", firstname: "first_name", fname: "first_name", given_name: "first_name",
+  last_name: "last_name", lastname: "last_name", lname: "last_name", surname: "last_name", family_name: "last_name",
+  full_name: "full_name", fullname: "full_name", name: "full_name",
+  company: "company", company_name: "company", organization: "company", organisation: "company",
+  org: "company", account: "company", account_name: "company", employer: "company",
+  title: "title", job_title: "title", jobtitle: "title", position: "title", role: "title",
+  website: "website", url: "website", company_website: "website", domain: "website", site: "website", web: "website",
+  linkedin: "linkedin", linkedin_url: "linkedin", linkedin_profile: "linkedin", li: "linkedin",
+};
+
+function canonicalField(raw: string): string {
+  let h = raw.toLowerCase().trim().replace(/\s+/g, "_");
+  h = h.replace(/^(prospect|contact|lead|person|people)_/, "");
+  if (FIELD_ALIASES[h]) return FIELD_ALIASES[h];
+  if (h.includes("email")) return "email";
+  return h;
+}
+
+// Remap each row's keys to canonical field names + split full_name -> first/last.
+function normalizeRows(rows: Record<string, string>[]): Record<string, string>[] {
+  return rows.map((r) => {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(r)) {
+      const ck = canonicalField(k);
+      // don't let an empty aliased column clobber an already-populated canonical one
+      if (out[ck] == null || out[ck] === "") out[ck] = v;
+    }
+    if (out.full_name && !out.first_name) {
+      const parts = out.full_name.trim().split(/\s+/);
+      out.first_name = parts.shift() ?? "";
+      if (parts.length && !out.last_name) out.last_name = parts.join(" ");
+    }
+    delete out.full_name;
+    return out;
+  });
+}
+
 export function ImportCsvDialog({
   campaigns, onDone, lockedCampaignId,
 }: {
@@ -305,6 +347,19 @@ export function ImportCsvDialog({
   const [preview, setPreview] = useState<Record<string, string>[]>([]);
   const [extraColumns, setExtraColumns] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const downloadTemplate = () => {
+    const csv =
+      "email,first_name,last_name,company,title,website,linkedin\n" +
+      "jane@acme.com,Jane,Doe,Acme Inc,Head of Sales,https://acme.com,https://linkedin.com/in/janedoe\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sendlyio-leads-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const onFile = async (file: File) => {
     if (file.size > 5 * 1024 * 1024) return toast.error("Max file size 5MB");
@@ -320,15 +375,11 @@ export function ImportCsvDialog({
       return toast.error(`Could not read file: ${(e as Error).message}`);
     }
     if (rows.length === 0) return toast.error("File is empty");
-    const headerKeys = Object.keys(rows[0]);
-    // accept common header variants for email
-    const emailKey = headerKeys.find((k) => ["email", "email_address", "e-mail", "emailaddress"].includes(k));
-    if (!emailKey) {
-      return toast.error(`No 'email' column found. Headers: ${headerKeys.slice(0, 6).join(", ")}`);
-    }
-    // normalize: always expose as 'email'
-    if (emailKey !== "email") {
-      rows = rows.map((r) => ({ ...r, email: r[emailKey] }));
+    const rawHeaders = Object.keys(rows[0]);
+    // map common header variants (prospect_email, full_name, job_title, …) onto our fields
+    rows = normalizeRows(rows);
+    if (!Object.prototype.hasOwnProperty.call(rows[0], "email")) {
+      return toast.error(`No 'email' column found. Columns in your file: ${rawHeaders.join(", ")}`);
     }
     setPreview(rows.slice(0, 1000));
     const extras = Object.keys(rows[0]).filter((k) => !RESERVED.has(k));
@@ -408,10 +459,46 @@ export function ImportCsvDialog({
         <DialogHeader>
           <DialogTitle>Import leads</DialogTitle>
           <DialogDescription>
-            Upload a <code className="rounded bg-muted px-1">.csv</code> or <code className="rounded bg-muted px-1">.xlsx</code> file. Required column: <code className="rounded bg-muted px-1">email</code>. Recognized: first_name, last_name, company, title, website, linkedin. Other columns become custom fields.
+            Upload a <code className="rounded bg-muted px-1">.csv</code> or <code className="rounded bg-muted px-1">.xlsx</code> file. Required: an <code className="rounded bg-muted px-1">email</code> column. Common names are auto-detected (e.g. <code className="rounded bg-muted px-1">prospect_email</code>, <code className="rounded bg-muted px-1">full_name</code>, <code className="rounded bg-muted px-1">job_title</code>, <code className="rounded bg-muted px-1">company_website</code>). Other columns become custom fields.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          {/* Expected format guide */}
+          <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium">Expected format — first row = column headers</p>
+              <Button type="button" size="sm" variant="outline" onClick={downloadTemplate}>
+                <Download className="mr-1 size-3" />Download template
+              </Button>
+            </div>
+            <div className="overflow-x-auto rounded-md border border-border/50">
+              <table className="w-full border-collapse text-[11px]">
+                <thead>
+                  <tr className="bg-muted/50 text-left">
+                    <th className="border-b border-r border-border/50 px-2 py-1 font-semibold">email <span className="text-destructive">*</span></th>
+                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">first_name</th>
+                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">last_name</th>
+                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">company</th>
+                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">title</th>
+                    <th className="border-b border-border/50 px-2 py-1 font-medium text-muted-foreground">website</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="text-muted-foreground">
+                    <td className="border-r border-border/50 px-2 py-1">jane@acme.com</td>
+                    <td className="border-r border-border/50 px-2 py-1">Jane</td>
+                    <td className="border-r border-border/50 px-2 py-1">Doe</td>
+                    <td className="border-r border-border/50 px-2 py-1">Acme Inc</td>
+                    <td className="border-r border-border/50 px-2 py-1">Head of Sales</td>
+                    <td className="px-2 py-1">https://acme.com</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Only <code className="rounded bg-muted px-1">email</code> is required (must be a real email address). Common variants are auto-mapped (e.g. <code className="rounded bg-muted px-1">prospect_email</code>, <code className="rounded bg-muted px-1">full_name</code>, <code className="rounded bg-muted px-1">job_title</code>, <code className="rounded bg-muted px-1">company_website</code>). Any other column becomes a custom field.
+            </p>
+          </div>
           <div className="space-y-2">
             <Label>File (CSV or Excel)</Label>
             <Input
