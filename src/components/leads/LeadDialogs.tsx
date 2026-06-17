@@ -317,23 +317,32 @@ function canonicalField(raw: string): string {
   return h;
 }
 
-// Remap each row's keys to canonical field names + split full_name -> first/last.
-function normalizeRows(rows: Record<string, string>[]): Record<string, string>[] {
-  return rows.map((r) => {
-    const out: Record<string, string> = {};
-    for (const [k, v] of Object.entries(r)) {
-      const ck = canonicalField(k);
-      // don't let an empty aliased column clobber an already-populated canonical one
-      if (out[ck] == null || out[ck] === "") out[ck] = v;
-    }
-    if (out.full_name && !out.first_name) {
-      const parts = out.full_name.trim().split(/\s+/);
-      out.first_name = parts.shift() ?? "";
-      if (parts.length && !out.last_name) out.last_name = parts.join(" ");
-    }
-    delete out.full_name;
-    return out;
-  });
+// The fields a column can be mapped to in the import wizard.
+const FIELD_TARGETS: { value: string; label: string }[] = [
+  { value: "email", label: "Email (required)" },
+  { value: "first_name", label: "First name" },
+  { value: "last_name", label: "Last name" },
+  { value: "full_name", label: "Full name (auto-split)" },
+  { value: "company", label: "Company" },
+  { value: "title", label: "Title" },
+  { value: "website", label: "Website" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "custom", label: "Custom field" },
+  { value: "ignore", label: "Don't import" },
+];
+// Targets that may be assigned to at most one column.
+const UNIQUE_TARGETS = new Set(["email", "first_name", "last_name", "full_name", "company", "title", "website", "linkedin"]);
+
+// Best-guess initial mapping: header -> target (user can override every row).
+function suggestMapping(headers: string[]): Record<string, string> {
+  const used = new Set<string>();
+  const m: Record<string, string> = {};
+  for (const h of headers) {
+    const c = canonicalField(h);
+    if (UNIQUE_TARGETS.has(c) && !used.has(c)) { m[h] = c; used.add(c); }
+    else m[h] = "custom";
+  }
+  return m;
 }
 
 export function ImportCsvDialog({
@@ -344,9 +353,18 @@ export function ImportCsvDialog({
   const [open, setOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [campaignId, setCampaignId] = useState<string>(lockedCampaignId ?? "none");
-  const [preview, setPreview] = useState<Record<string, string>[]>([]);
-  const [extraColumns, setExtraColumns] = useState<string[]>([]);
+  const [rows, setRows] = useState<Record<string, string>[]>([]);
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const reset = () => {
+    setRows([]);
+    setHeaders([]);
+    setMapping({});
+    setCampaignId(lockedCampaignId ?? "none");
+    if (fileRef.current) fileRef.current.value = "";
+  };
 
   const downloadTemplate = () => {
     const csv =
@@ -364,56 +382,80 @@ export function ImportCsvDialog({
   const onFile = async (file: File) => {
     if (file.size > 5 * 1024 * 1024) return toast.error("Max file size 5MB");
     const name = file.name.toLowerCase();
-    let rows: Record<string, string>[] = [];
+    let parsed: Record<string, string>[] = [];
     try {
       if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-        rows = await parseXlsx(await file.arrayBuffer());
+        parsed = await parseXlsx(await file.arrayBuffer());
       } else {
-        rows = parseCsv(await file.text());
+        parsed = parseCsv(await file.text());
       }
     } catch (e) {
       return toast.error(`Could not read file: ${(e as Error).message}`);
     }
-    if (rows.length === 0) return toast.error("File is empty");
-    const rawHeaders = Object.keys(rows[0]);
-    // map common header variants (prospect_email, full_name, job_title, …) onto our fields
-    rows = normalizeRows(rows);
-    if (!Object.prototype.hasOwnProperty.call(rows[0], "email")) {
-      return toast.error(`No 'email' column found. Columns in your file: ${rawHeaders.join(", ")}`);
-    }
-    setPreview(rows.slice(0, 1000));
-    const extras = Object.keys(rows[0]).filter((k) => !RESERVED.has(k));
-    setExtraColumns(extras);
-    toast.success(`${rows.length} rows parsed${extras.length ? ` · ${extras.length} custom column${extras.length > 1 ? "s" : ""}` : ""}`);
+    if (parsed.length === 0) return toast.error("File is empty");
+    const hdrs = Object.keys(parsed[0]);
+    setRows(parsed);
+    setHeaders(hdrs);
+    setMapping(suggestMapping(hdrs));
+    toast.success(`${parsed.length} rows loaded — set what each column is below`);
   };
 
+  // Assign a target to a column; keep unique targets unique by bumping any clash to "custom".
+  const setTarget = (header: string, target: string) => {
+    setMapping((prev) => {
+      const next = { ...prev, [header]: target };
+      if (UNIQUE_TARGETS.has(target)) {
+        for (const h of Object.keys(next)) {
+          if (h !== header && next[h] === target) next[h] = "custom";
+        }
+      }
+      return next;
+    });
+  };
+
+  const emailMapped = Object.values(mapping).includes("email");
+
   const doImport = async () => {
-    if (preview.length === 0) return;
+    if (rows.length === 0) return;
+    if (!emailMapped) return toast.error('Set one column to "Email" first');
     setImporting(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) { setImporting(false); return; }
     let skippedNoEmail = 0;
     let skippedBadEmail = 0;
-    const valid = preview
+    const valid = rows
       .map((r) => {
-        const email = (r.email ?? "").trim().toLowerCase();
+        const lead: Record<string, string> = {
+          email: "", first_name: "", last_name: "", company: "", title: "", website: "", linkedin: "",
+        };
+        const custom: Record<string, string> = {};
+        for (const h of headers) {
+          const t = mapping[h] ?? "custom";
+          const v = (r[h] ?? "").trim();
+          if (t === "ignore") continue;
+          if (t === "custom") { if (v) custom[h] = v; continue; }
+          if (t === "full_name") {
+            if (v && !lead.first_name) {
+              const parts = v.split(/\s+/);
+              lead.first_name = parts.shift() ?? "";
+              if (parts.length && !lead.last_name) lead.last_name = parts.join(" ");
+            }
+            continue;
+          }
+          lead[t] = v;
+        }
+        const email = lead.email.toLowerCase();
         if (!email) { skippedNoEmail++; return null; }
         if (!EMAIL_RE.test(email) || email.length > 255) { skippedBadEmail++; return null; }
-        const custom: Record<string, string> = {};
-        for (const k of extraColumns) {
-          if (r[k]) custom[k] = r[k];
-        }
-        const firstName = (r.first_name ?? r.firstname ?? "").trim().slice(0, 100);
-        const lastName = (r.last_name ?? r.lastname ?? "").trim().slice(0, 100);
         return {
           user_id: u.user!.id,
           email,
-          first_name: firstName || null,
-          last_name: lastName || null,
-          company: (r.company ?? "").trim().slice(0, 150) || null,
-          title: (r.title ?? "").trim().slice(0, 150) || null,
-          website: normalizeUrl(r.website ?? r.url ?? "") || null,
-          linkedin: normalizeUrl(r.linkedin ?? "") || null,
+          first_name: lead.first_name.slice(0, 100) || null,
+          last_name: lead.last_name.slice(0, 100) || null,
+          company: lead.company.slice(0, 150) || null,
+          title: lead.title.slice(0, 150) || null,
+          website: normalizeUrl(lead.website) || null,
+          linkedin: normalizeUrl(lead.linkedin) || null,
           custom_fields: custom,
           campaign_id: campaignId === "none" ? null : campaignId,
           status: "pending",
@@ -427,7 +469,7 @@ export function ImportCsvDialog({
       if (skippedNoEmail) parts.push(`${skippedNoEmail} rows had empty email`);
       if (skippedBadEmail) parts.push(`${skippedBadEmail} rows had invalid email`);
       return toast.error(
-        parts.length ? `No valid rows · ${parts.join(", ")}` : "No valid rows · check your 'email' column"
+        parts.length ? `No valid rows · ${parts.join(", ")}` : "No valid rows · check the Email column"
       );
     }
 
@@ -440,105 +482,102 @@ export function ImportCsvDialog({
       inserted += chunk.length;
     }
     setImporting(false);
-    const skipped = preview.length - valid.length;
+    const skipped = rows.length - valid.length;
     toast.success(`Imported ${inserted} leads${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
     setOpen(false);
-    setPreview([]);
-    setExtraColumns([]);
-    setCampaignId(lockedCampaignId ?? "none");
-    if (fileRef.current) fileRef.current.value = "";
+    reset();
     onDone();
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
         <Button variant="outline"><Upload className="mr-2 size-4" />Import</Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Import leads</DialogTitle>
           <DialogDescription>
-            Upload a <code className="rounded bg-muted px-1">.csv</code> or <code className="rounded bg-muted px-1">.xlsx</code> file. Required: an <code className="rounded bg-muted px-1">email</code> column. Common names are auto-detected (e.g. <code className="rounded bg-muted px-1">prospect_email</code>, <code className="rounded bg-muted px-1">full_name</code>, <code className="rounded bg-muted px-1">job_title</code>, <code className="rounded bg-muted px-1">company_website</code>). Other columns become custom fields.
+            Upload a <code className="rounded bg-muted px-1">.csv</code> or <code className="rounded bg-muted px-1">.xlsx</code> file, then choose what each column is. Only an <code className="rounded bg-muted px-1">email</code> column is required.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          {/* Expected format guide */}
-          <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium">Expected format — first row = column headers</p>
-              <Button type="button" size="sm" variant="outline" onClick={downloadTemplate}>
-                <Download className="mr-1 size-3" />Download template
-              </Button>
-            </div>
-            <div className="overflow-x-auto rounded-md border border-border/50">
-              <table className="w-full border-collapse text-[11px]">
-                <thead>
-                  <tr className="bg-muted/50 text-left">
-                    <th className="border-b border-r border-border/50 px-2 py-1 font-semibold">email <span className="text-destructive">*</span></th>
-                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">first_name</th>
-                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">last_name</th>
-                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">company</th>
-                    <th className="border-b border-r border-border/50 px-2 py-1 font-medium text-muted-foreground">title</th>
-                    <th className="border-b border-border/50 px-2 py-1 font-medium text-muted-foreground">website</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="text-muted-foreground">
-                    <td className="border-r border-border/50 px-2 py-1">jane@acme.com</td>
-                    <td className="border-r border-border/50 px-2 py-1">Jane</td>
-                    <td className="border-r border-border/50 px-2 py-1">Doe</td>
-                    <td className="border-r border-border/50 px-2 py-1">Acme Inc</td>
-                    <td className="border-r border-border/50 px-2 py-1">Head of Sales</td>
-                    <td className="px-2 py-1">https://acme.com</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Only <code className="rounded bg-muted px-1">email</code> is required (must be a real email address). Common variants are auto-mapped (e.g. <code className="rounded bg-muted px-1">prospect_email</code>, <code className="rounded bg-muted px-1">full_name</code>, <code className="rounded bg-muted px-1">job_title</code>, <code className="rounded bg-muted px-1">company_website</code>). Any other column becomes a custom field.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label>File (CSV or Excel)</Label>
-            <Input
-              ref={fileRef}
-              type="file"
-              accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
-            />
-          </div>
-          {!lockedCampaignId && (
-            <div className="space-y-2">
-              <Label>Assign to campaign</Label>
-              <Select value={campaignId} onValueChange={setCampaignId}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No campaign</SelectItem>
-                  {campaigns.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          {preview.length > 0 && (
-            <div className="rounded-lg border border-border/50 bg-muted/20 p-3 text-xs space-y-1">
-              <div className="font-mono text-muted-foreground">
-                Preview: {preview.length} rows · first email: {preview[0].email}
+          {rows.length === 0 ? (
+            <>
+              {/* Step 1 — pick a file */}
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium">Don’t have a file ready?</p>
+                  <Button type="button" size="sm" variant="outline" onClick={downloadTemplate}>
+                    <Download className="mr-1 size-3" />Download template
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Upload any CSV/Excel — the first row should be your column headers. On the next step you’ll set what each column means (Email, Name, Company…). Only <code className="rounded bg-muted px-1">email</code> is required.
+                </p>
               </div>
-              {extraColumns.length > 0 && (
-                <div className="font-mono text-muted-foreground">
-                  Custom fields: {extraColumns.join(", ")}
+              <div className="space-y-2">
+                <Label>File (CSV or Excel)</Label>
+                <Input
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Step 2 — map columns */}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">{rows.length} rows · set each column</p>
+                <Button type="button" size="sm" variant="ghost" onClick={reset}>Choose another file</Button>
+              </div>
+              <div className="max-h-72 divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/60">
+                {headers.map((h) => {
+                  const sample = rows.find((r) => (r[h] ?? "").trim())?.[h] ?? "";
+                  return (
+                    <div key={h} className="flex items-center gap-3 p-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">{h}</div>
+                        <div className="truncate text-xs text-muted-foreground">e.g. {sample || "—"}</div>
+                      </div>
+                      <Select value={mapping[h] ?? "custom"} onValueChange={(v) => setTarget(h, v)}>
+                        <SelectTrigger className="w-48 shrink-0"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {FIELD_TARGETS.map((t) => (
+                            <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  );
+                })}
+              </div>
+              {!emailMapped && (
+                <p className="text-xs text-destructive">Set one column to “Email” to continue.</p>
+              )}
+              {!lockedCampaignId && (
+                <div className="space-y-2">
+                  <Label>Assign to campaign</Label>
+                  <Select value={campaignId} onValueChange={setCampaignId}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No campaign</SelectItem>
+                      {campaigns.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button onClick={doImport} disabled={importing || preview.length === 0} className="gradient-primary text-white">
-            {importing && <Loader2 className="mr-2 size-4 animate-spin" />}Import {preview.length || ""}
+          <Button onClick={doImport} disabled={importing || rows.length === 0 || !emailMapped} className="gradient-primary text-white">
+            {importing && <Loader2 className="mr-2 size-4 animate-spin" />}Import {rows.length || ""}
           </Button>
         </DialogFooter>
       </DialogContent>
