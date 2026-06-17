@@ -147,7 +147,7 @@ function AuthLayout() {
           </SidebarFooter>
         </Sidebar>
 
-        <div className="flex flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex h-14 items-center gap-3 border-b border-border bg-card/40 px-4 backdrop-blur">
             <SidebarTrigger />
             <div className="ml-auto flex items-center gap-3">
