@@ -11,6 +11,7 @@ import {
 
 const CampaignIdInput = z.object({ campaignId: z.string().uuid() });
 const LeadIdInput = z.object({ leadId: z.string().uuid() });
+const LeadIdsInput = z.object({ leadIds: z.array(z.string().uuid()).min(1).max(1000) });
 
 export type VerificationProgress = {
   total: number;
@@ -186,4 +187,60 @@ export const reverifyLead = createServerFn({ method: "POST" })
       .eq("user_id", userId);
 
     return result;
+  });
+
+/**
+ * Verify a specific set of just-imported / just-added leads (any campaign, or none).
+ * Runs at import/add time so the Leads table shows valid/invalid right away.
+ * Merges Reoon metadata into custom_fields (does NOT clobber imported columns).
+ * If Reoon isn't configured it returns { configured: false } instead of throwing,
+ * so it never blocks an import.
+ */
+export const verifyLeadsByIds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => LeadIdsInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (!isReoonConfigured()) {
+      return { configured: false, total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    }
+
+    const { data: leads, error } = await supabase
+      .from("leads")
+      .select("id, email, custom_fields")
+      .in("id", data.leadIds)
+      .eq("user_id", userId)
+      .is("reoon_status", null);
+    if (error) throw new Error(error.message);
+    if (!leads || leads.length === 0) {
+      return { configured: true, total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    }
+
+    const results = await verifyEmailsBatch(leads.map((l) => l.email), 5);
+    const breakdown = { ...EMPTY_BREAKDOWN };
+    const nowIso = new Date().toISOString();
+
+    const CHUNK = 25;
+    for (let i = 0; i < leads.length; i += CHUNK) {
+      const chunk = leads.slice(i, i + CHUNK);
+      const chunkResults = results.slice(i, i + CHUNK);
+      await Promise.all(
+        chunk.map((lead, j) => {
+          const r = chunkResults[j];
+          breakdown[r.status] = (breakdown[r.status] ?? 0) + 1;
+          const existing = (lead.custom_fields ?? {}) as Record<string, unknown>;
+          return supabase
+            .from("leads")
+            .update({
+              reoon_status: r.status,
+              verified_at: nowIso,
+              custom_fields: { ...existing, reoon_raw: r.raw_status, reoon_error: r.error ?? null },
+            })
+            .eq("id", lead.id)
+            .eq("user_id", userId);
+        }),
+      );
+    }
+
+    return { configured: true, total: leads.length, verified: results.length, breakdown };
   });

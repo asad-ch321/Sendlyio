@@ -17,23 +17,24 @@ export type Verdict = "good_fit" | "maybe" | "bad_fit";
 
 /**
  * 0-100 lead quality score = email verification (Reoon) + ICP fit.
- * invalid/disposable → 0 (unsendable). valid+good_fit → 100, valid+maybe → 80,
- * risky+good_fit → 75. Score >= 80 is auto-included; 0 is auto-excluded;
- * anything in between is borderline → the user decides.
+ * Tuned LENIENT: an unverified email isn't punished hard, and a plausible fit
+ * scores high. invalid/disposable → 0 (unsendable). valid+good → 100,
+ * unverified+good → 95, valid+maybe → 90, unverified+maybe → 85.
+ * Score >= 80 is auto-included; 0 is auto-excluded; in between is borderline.
  */
 export function qualityScore(reoonStatus: string | null, verdict: Verdict | null): number {
   const v = (reoonStatus ?? "unknown").toLowerCase();
   if (v === "invalid" || v === "disposable") return 0;
   const verif =
     v === "valid" || v === "safe" || v === "deliverable" ? 50
-      : v === "risky" || v === "catch_all" || v === "catchall" || v === "accept_all" ? 25
-      : v === "role" ? 30
-      : 30; // unknown / not verified
+      : v === "risky" || v === "catch_all" || v === "catchall" || v === "accept_all" ? 40
+      : v === "role" ? 40
+      : 45; // unknown / not yet verified — don't penalize unverified leads
   const fit =
     verdict === "good_fit" ? 50
-      : verdict === "maybe" ? 30
-      : verdict === "bad_fit" ? 10
-      : 30;
+      : verdict === "maybe" ? 40
+      : verdict === "bad_fit" ? 20
+      : 40;
   return Math.min(100, verif + fit);
 }
 
@@ -93,10 +94,10 @@ async function judgeLead(
   const system = `You are a B2B sales qualification expert. Given an ICP (ideal customer profile) and a prospect's data, decide if they are a fit.
 Return ONLY valid JSON: {"verdict": "good_fit"|"maybe"|"bad_fit", "reason": "1-2 sentence justification, max 200 chars"}
 Rules:
-- "good_fit": clear match on role, company size/type, and signals from their content
-- "maybe": partial match or unclear from available data
-- "bad_fit": wrong role, wrong industry, competitor, or clearly not a target
-- Be honest. Reject more than you accept — reputation matters more than volume.`;
+- "good_fit": matches the ICP on role/seniority OR company type/industry — a reasonable, contactable prospect. When it's plausibly relevant, lean good_fit.
+- "maybe": only weak or partial signals, or genuinely too little data to tell.
+- "bad_fit": clearly wrong — wrong role entirely, wrong industry, a competitor, or obviously not a target.
+- Lean INCLUSIVE: the user took the time to collect these prospects, so most are worth contacting. Only mark bad_fit when it's a clear mismatch — don't reject for thin data.`;
 
   const user = `ICP (ideal customer):
 ${icp}

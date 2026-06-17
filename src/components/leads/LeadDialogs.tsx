@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Plus, Upload, Loader2, X, Download, ListPlus } from "lucide-react";
 import { z } from "zod";
 import ExcelJS from "exceljs";
+import { verifyLeadsByIds } from "@/lib/verify.functions";
 
 export type Campaign = { id: string; name: string };
 
@@ -125,7 +126,7 @@ export function AddLeadDialog({
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) { setSaving(false); return; }
-    const { error } = await supabase.from("leads").insert({
+    const { data: ins, error } = await supabase.from("leads").insert({
       user_id: u.user.id,
       email: parsed.data.email,
       first_name: parsed.data.first_name || null,
@@ -137,10 +138,14 @@ export function AddLeadDialog({
       custom_fields: customObj,
       campaign_id: campaignId === "none" ? null : campaignId,
       status: "pending",
-    });
-    setSaving(false);
-    if (error) return toast.error(error.message);
+    }).select("id").single();
+    if (error) { setSaving(false); return toast.error(error.message); }
     toast.success("Lead added");
+    // Verify the new lead's email right away (best-effort).
+    if (ins?.id) {
+      try { await verifyLeadsByIds({ data: { leadIds: [ins.id] } }); } catch { /* non-blocking */ }
+    }
+    setSaving(false);
     setOpen(false);
     reset();
     onDone();
@@ -494,15 +499,34 @@ export function ImportCsvDialog({
 
     const chunkSize = 200;
     let inserted = 0;
+    const insertedIds: string[] = [];
     for (let i = 0; i < valid.length; i += chunkSize) {
       const chunk = valid.slice(i, i + chunkSize);
-      const { error } = await (supabase as any).from("leads").insert(chunk);
+      const { data: ins, error } = await (supabase as any).from("leads").insert(chunk).select("id");
       if (error) { toast.error(error.message); break; }
       inserted += chunk.length;
+      for (const row of (ins ?? []) as { id: string }[]) insertedIds.push(row.id);
     }
-    setImporting(false);
     const skipped = rows.length - valid.length;
     toast.success(`Imported ${inserted} leads${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
+
+    // Verify emails right away so the list shows valid/invalid immediately.
+    if (insertedIds.length > 0) {
+      try {
+        const res: any = await verifyLeadsByIds({ data: { leadIds: insertedIds.slice(0, 1000) } });
+        if (res?.configured === false) {
+          toast.message("Imported unverified — email verification isn’t set up (no Reoon key).");
+        } else if (res?.total > 0) {
+          const b = res.breakdown ?? {};
+          const bad = (b.invalid ?? 0) + (b.disposable ?? 0);
+          toast.success(`Verified ${res.total} email${res.total === 1 ? "" : "s"} · ${b.valid ?? 0} valid${bad ? `, ${bad} bad` : ""}`);
+        }
+      } catch {
+        toast.message("Imported — but email verification couldn’t run just now. You can re-verify later.");
+      }
+    }
+
+    setImporting(false);
     setOpen(false);
     reset();
     onDone();
