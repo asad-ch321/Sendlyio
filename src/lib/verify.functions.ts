@@ -210,7 +210,7 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
       .select("id, email, custom_fields")
       .in("id", data.leadIds)
       .eq("user_id", userId)
-      .is("reoon_status", null);
+      .or("reoon_status.is.null,reoon_status.eq.unknown");
     if (error) throw new Error(error.message);
     if (!leads || leads.length === 0) {
       return { configured: true, total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };

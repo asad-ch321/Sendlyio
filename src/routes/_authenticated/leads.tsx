@@ -38,6 +38,13 @@ type LeadList = { id: string; name: string };
 
 function VerifPill({ status }: { status: string | null }) {
   const s = (status ?? "").toLowerCase();
+  if (!s || s === "unknown") {
+    return (
+      <span title="Email not verified yet — click “Verify now”." className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+        Unverified
+      </span>
+    );
+  }
   const map: Record<string, { label: string; cls: string; warn?: boolean; tip: string }> = {
     valid: { label: "Valid", cls: "border-success/40 bg-success/10 text-success", tip: "Email verified as deliverable." },
     risky: { label: "Risky", cls: "border-warning/40 bg-warning/10 text-warning", warn: true, tip: "Risky email (catch-all / uncertain) — it may bounce. Re-verify or exclude before sending." },
@@ -70,6 +77,9 @@ function FitPill({ verdict, reason }: { verdict: string | null; reason: string |
   );
 }
 
+// A lead counts as "unverified" if Reoon never ran (null) or returned no signal.
+const isUnverified = (l: Lead) => !l.reoon_status || l.reoon_status.toLowerCase() === "unknown";
+
 export const Route = createFileRoute("/_authenticated/leads")({
   component: LeadsPage,
 });
@@ -83,6 +93,7 @@ function LeadsPage() {
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterList, setFilterList] = useState<string>("all");
+  const [filterVerif, setFilterVerif] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [verifying, setVerifying] = useState(false);
 
@@ -106,6 +117,8 @@ function LeadsPage() {
     if (filterCampaign !== "all" && l.campaign_id !== filterCampaign) return false;
     if (filterStatus !== "all" && l.status !== filterStatus) return false;
     if (filterList !== "all" && l.list_id !== filterList) return false;
+    if (filterVerif === "verified" && isUnverified(l)) return false;
+    if (filterVerif === "unverified" && !isUnverified(l)) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -251,7 +264,7 @@ function LeadsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {(() => {
-            const unverifiedIds = filtered.filter((l) => !l.reoon_status).map((l) => l.id);
+            const unverifiedIds = filtered.filter(isUnverified).map((l) => l.id);
             return unverifiedIds.length > 0 ? (
               <Button variant="outline" disabled={verifying} onClick={() => verifyLeadsNow(unverifiedIds)}>
                 {verifying ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ShieldCheck className="mr-2 size-4" />}
@@ -299,6 +312,16 @@ function LeadsPage() {
               <SelectItem value="sent">Sent</SelectItem>
               <SelectItem value="replied">Replied</SelectItem>
               <SelectItem value="bounced">Bounced</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterVerif} onValueChange={setFilterVerif}>
+            <SelectTrigger className="w-[170px]">
+              <SelectValue placeholder="All verification" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All verification</SelectItem>
+              <SelectItem value="verified">Verified only</SelectItem>
+              <SelectItem value="unverified">Unverified only</SelectItem>
             </SelectContent>
           </Select>
           {lists.length > 0 && (
@@ -473,7 +496,6 @@ function LeadsPage() {
                             )}
                             <VerifPill status={l.reoon_status} />
                             <FitPill verdict={l.ai_verdict} reason={l.verdict_reason} />
-                            {l.quality_score == null && !l.reoon_status && !l.ai_verdict && <span className="text-muted-foreground">—</span>}
                           </div>
                         </td>
                         <td className="px-4 py-3">
