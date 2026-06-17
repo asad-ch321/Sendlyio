@@ -91,7 +91,6 @@ function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterList, setFilterList] = useState<string>("all");
   const [filterVerif, setFilterVerif] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -115,7 +114,6 @@ function LeadsPage() {
 
   const filtered = leads.filter((l) => {
     if (filterCampaign !== "all" && l.campaign_id !== filterCampaign) return false;
-    if (filterStatus !== "all" && l.status !== filterStatus) return false;
     if (filterList !== "all" && l.list_id !== filterList) return false;
     if (filterVerif === "verified" && isUnverified(l)) return false;
     if (filterVerif === "unverified" && !isUnverified(l)) return false;
@@ -255,133 +253,93 @@ function LeadsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const unverifiedIds = filtered.filter(isUnverified).map((l) => l.id);
+
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto w-full min-w-0 max-w-6xl">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Leads</h1>
-          <p className="mt-1 text-muted-foreground">Upload and manage your prospect lists.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Your prospects. Import a list, verify emails, then add them to a campaign.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {(() => {
-            const unverifiedIds = filtered.filter(isUnverified).map((l) => l.id);
-            return unverifiedIds.length > 0 ? (
-              <Button variant="outline" disabled={verifying} onClick={() => verifyLeadsNow(unverifiedIds)}>
-                {verifying ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ShieldCheck className="mr-2 size-4" />}
-                Verify now ({unverifiedIds.length})
-              </Button>
-            ) : null;
-          })()}
-          <Button variant="outline" onClick={exportCsv}>
-            <Download className="mr-2 size-4" />Export
-          </Button>
           <ImportCsvDialog campaigns={campaigns} onDone={load} />
           <AddLeadDialog campaigns={campaigns} onDone={load} />
         </div>
       </div>
 
-      <div className="glass mt-6 rounded-2xl p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by email, name, company..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <Select value={filterCampaign} onValueChange={setFilterCampaign}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="All campaigns" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All campaigns</SelectItem>
-              {campaigns.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="sent">Sent</SelectItem>
-              <SelectItem value="replied">Replied</SelectItem>
-              <SelectItem value="bounced">Bounced</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={filterVerif} onValueChange={setFilterVerif}>
-            <SelectTrigger className="w-[170px]">
-              <SelectValue placeholder="All verification" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All verification</SelectItem>
-              <SelectItem value="verified">Verified only</SelectItem>
-              <SelectItem value="unverified">Unverified only</SelectItem>
-            </SelectContent>
-          </Select>
-          {lists.length > 0 && (
-            <Select value={filterList} onValueChange={setFilterList}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="All lists" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All lists</SelectItem>
-                {lists.map((l) => (
-                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          <span className="text-sm text-muted-foreground font-mono">
-            {filtered.length} / {leads.length}
-          </span>
+      {/* Toolbar: search + a few filters */}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search name, email or company…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
         </div>
-
-        {filterList !== "all" && (
-          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
-            <span className="text-sm font-medium">
-              “{lists.find((l) => l.id === filterList)?.name ?? "List"}” · {filtered.length} lead{filtered.length === 1 ? "" : "s"}
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Add whole list to:</span>
-              <Select onValueChange={assignListToCampaign}>
-                <SelectTrigger className="h-9 w-[200px]">
-                  <SelectValue placeholder="Choose campaign…" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No campaign</SelectItem>
-                  {campaigns.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+        <Select value={filterVerif} onValueChange={setFilterVerif}>
+          <SelectTrigger className="w-[150px]"><SelectValue placeholder="Verification" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All emails</SelectItem>
+            <SelectItem value="verified">Verified</SelectItem>
+            <SelectItem value="unverified">Unverified</SelectItem>
+          </SelectContent>
+        </Select>
+        {lists.length > 0 && (
+          <Select value={filterList} onValueChange={setFilterList}>
+            <SelectTrigger className="w-[160px]"><SelectValue placeholder="All lists" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All lists</SelectItem>
+              {lists.map((l) => (<SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>))}
+            </SelectContent>
+          </Select>
         )}
+        <Select value={filterCampaign} onValueChange={setFilterCampaign}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="All campaigns" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All campaigns</SelectItem>
+            {campaigns.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
+          </SelectContent>
+        </Select>
+        {unverifiedIds.length > 0 && (
+          <Button variant="outline" disabled={verifying} onClick={() => verifyLeadsNow(unverifiedIds)}>
+            {verifying ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ShieldCheck className="mr-2 size-4" />}
+            Verify {unverifiedIds.length}
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" onClick={exportCsv} title="Export CSV">
+          <Download className="size-4" />
+        </Button>
       </div>
 
+      {/* List → campaign helper */}
+      {filterList !== "all" && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <span className="text-sm font-medium">Add this whole list ({filtered.length}) to a campaign:</span>
+          <Select onValueChange={assignListToCampaign}>
+            <SelectTrigger className="h-9 w-[220px]"><SelectValue placeholder="Choose campaign…" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No campaign</SelectItem>
+              {campaigns.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* Bulk actions */}
       {selected.size > 0 && (
-        <div className="glass mt-4 flex flex-wrap items-center gap-3 rounded-2xl p-3">
+        <div className="glass mt-3 flex flex-wrap items-center gap-3 rounded-xl p-3">
           <span className="text-sm font-medium">{selected.size} selected</span>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Add to campaign:</span>
-            <Select onValueChange={bulkAssign}>
-              <SelectTrigger className="h-9 w-[200px]">
-                <SelectValue placeholder="Choose campaign…" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">No campaign</SelectItem>
-                {campaigns.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <Select onValueChange={bulkAssign}>
+            <SelectTrigger className="h-9 w-[200px]"><SelectValue placeholder="Add to campaign…" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No campaign</SelectItem>
+              {campaigns.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
+            </SelectContent>
+          </Select>
           <Button variant="outline" size="sm" disabled={verifying} onClick={() => verifyLeadsNow(Array.from(selected))}>
             {verifying ? <Loader2 className="mr-1 size-4 animate-spin" /> : <ShieldCheck className="mr-1 size-4" />}Verify
           </Button>
@@ -392,7 +350,15 @@ function LeadsPage() {
         </div>
       )}
 
-      <div className="mt-6">
+      {/* Count */}
+      {!loading && leads.length > 0 && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          Showing {filtered.length} of {leads.length} leads
+        </p>
+      )}
+
+      {/* Table */}
+      <div className="mt-2">
         {loading ? (
           <div className="glass rounded-2xl p-12 text-center">
             <Loader2 className="mx-auto size-6 animate-spin text-primary" />
@@ -401,119 +367,95 @@ function LeadsPage() {
           <div className="glass rounded-2xl p-12 text-center">
             <Users className="mx-auto size-10 text-primary" />
             <h3 className="mt-4 text-lg font-semibold">No leads yet</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Import a CSV or add leads manually.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Import a CSV/Excel list or add a lead manually.</p>
           </div>
         ) : (
           <div className="glass overflow-hidden rounded-2xl">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="border-b border-border/50 bg-muted/30 text-left text-xs uppercase tracking-wider text-muted-foreground [&_th]:whitespace-nowrap">
+                <thead className="border-b border-border/50 bg-muted/30 text-left text-xs uppercase tracking-wider text-muted-foreground [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
                   <tr>
-                    <th className="px-4 py-3">
-                      <Checkbox
-                        checked={allFilteredSelected}
-                        onCheckedChange={toggleAllFiltered}
-                        aria-label="Select all"
-                      />
+                    <th className="w-10">
+                      <Checkbox checked={allFilteredSelected} onCheckedChange={toggleAllFiltered} aria-label="Select all" />
                     </th>
-                    <th className="px-4 py-3 font-medium">Email</th>
-                    <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-4 py-3 font-medium">Company</th>
-                    <th className="px-4 py-3 font-medium">Title</th>
-                    <th className="px-4 py-3 font-medium">Links</th>
-                    <th className="px-4 py-3 font-medium">Custom</th>
-                    <th className="px-4 py-3 font-medium">Campaign</th>
-                    <th className="px-4 py-3 font-medium">Quality</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3" />
+                    <th>Lead</th>
+                    <th>Email</th>
+                    <th>Score</th>
+                    <th>Campaign</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((l) => {
-                    const customCount = Object.keys(l.custom_fields ?? {}).length;
+                    const name = [l.first_name, l.last_name].filter(Boolean).join(" ");
+                    const sub = [l.company, l.title].filter(Boolean).join(" · ");
                     return (
                       <tr key={l.id} className={`border-b border-border/30 align-middle transition hover:bg-muted/20 ${selected.has(l.id) ? "bg-primary/5" : ""}`}>
                         <td className="px-4 py-3">
-                          <Checkbox
-                            checked={selected.has(l.id)}
-                            onCheckedChange={() => toggleOne(l.id)}
-                            aria-label="Select lead"
-                          />
+                          <Checkbox checked={selected.has(l.id)} onCheckedChange={() => toggleOne(l.id)} aria-label="Select lead" />
                         </td>
-                        <td className="px-4 py-3 font-medium">
-                          <div className="max-w-[220px] truncate" title={l.email}>{l.email}</div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          <div className="max-w-[140px] truncate" title={[l.first_name, l.last_name].filter(Boolean).join(" ") || undefined}>
-                            {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          <div className="max-w-[160px] truncate" title={l.company ?? undefined}>{l.company ?? "—"}</div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          <div className="max-w-[180px] truncate" title={l.title ?? undefined}>{l.title ?? "—"}</div>
-                        </td>
+
+                        {/* Lead: name + email + company·title + links */}
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            {l.website && (
-                              <a href={l.website} target="_blank" rel="noopener noreferrer" title={l.website}
-                                className="text-muted-foreground hover:text-primary">
-                                <ExternalLink className="size-4" />
-                              </a>
-                            )}
-                            {l.linkedin && (
-                              <a href={l.linkedin} target="_blank" rel="noopener noreferrer" title={l.linkedin}
-                                className="text-muted-foreground hover:text-primary">
-                                <Linkedin className="size-4" />
-                              </a>
-                            )}
-                            {!l.website && !l.linkedin && <span className="text-muted-foreground">—</span>}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="max-w-[230px] truncate font-medium" title={name || l.email}>{name || l.email}</span>
+                              {l.website && (
+                                <a href={l.website} target="_blank" rel="noopener noreferrer" title={l.website} className="shrink-0 text-muted-foreground hover:text-primary">
+                                  <ExternalLink className="size-3.5" />
+                                </a>
+                              )}
+                              {l.linkedin && (
+                                <a href={l.linkedin} target="_blank" rel="noopener noreferrer" title={l.linkedin} className="shrink-0 text-muted-foreground hover:text-primary">
+                                  <Linkedin className="size-3.5" />
+                                </a>
+                              )}
+                              {l.status !== "pending" && (
+                                <Badge
+                                  variant={l.status === "bounced" ? "destructive" : l.status === "sent" || l.status === "replied" ? "default" : "secondary"}
+                                  className="px-1.5 py-0 text-[10px]"
+                                  title={l.status === "bounced" && l.last_bounce_reason ? l.last_bounce_reason : undefined}
+                                >
+                                  {l.status}
+                                </Badge>
+                              )}
+                            </div>
+                            {name && <div className="max-w-[260px] truncate text-xs text-muted-foreground" title={l.email}>{l.email}</div>}
+                            {sub && <div className="max-w-[260px] truncate text-xs text-muted-foreground" title={sub}>{sub}</div>}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground font-mono text-xs">
-                          {customCount > 0 ? `${customCount} field${customCount > 1 ? "s" : ""}` : "—"}
+
+                        {/* Email verification */}
+                        <td className="px-4 py-3"><VerifPill status={l.reoon_status} /></td>
+
+                        {/* Score + fit */}
+                        <td className="px-4 py-3">
+                          {l.quality_score != null ? (
+                            <div className="flex flex-col items-start gap-1">
+                              <span className={`text-sm font-bold ${l.quality_score >= 80 ? "text-success" : l.quality_score >= 40 ? "text-warning" : "text-destructive"}`}>
+                                {l.quality_score}<span className="text-[10px] font-normal text-muted-foreground">/100</span>
+                              </span>
+                              <FitPill verdict={l.ai_verdict} reason={l.verdict_reason} />
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </td>
+
+                        {/* Campaign */}
                         <td className="px-4 py-3">
                           <Select value={l.campaign_id ?? "none"} onValueChange={(v) => assignCampaign(l.id, v)}>
-                            <SelectTrigger className="h-8 w-[150px] text-xs">
-                              <SelectValue placeholder="No campaign" />
-                            </SelectTrigger>
+                            <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="No campaign" /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">No campaign</SelectItem>
-                              {campaigns.map((c) => (
-                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                              ))}
+                              {campaigns.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
                             </SelectContent>
                           </Select>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col items-start gap-1">
-                            {l.quality_score != null && (
-                              <span className={`text-xs font-bold ${l.quality_score >= 80 ? "text-success" : l.quality_score >= 40 ? "text-warning" : "text-destructive"}`}>
-                                {l.quality_score}<span className="font-normal text-muted-foreground">/100</span>
-                              </span>
-                            )}
-                            <VerifPill status={l.reoon_status} />
-                            <FitPill verdict={l.ai_verdict} reason={l.verdict_reason} />
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge
-                            variant={
-                              l.status === "sent"
-                                ? "default"
-                                : l.status === "bounced"
-                                  ? "destructive"
-                                  : "secondary"
-                            }
-                            title={l.status === "bounced" && l.last_bounce_reason ? l.last_bounce_reason : undefined}
-                          >
-                            {l.status}
-                          </Badge>
-                        </td>
+
+                        {/* Delete */}
                         <td className="px-4 py-3 text-right">
-                          <Button size="icon" variant="ghost" onClick={() => deleteLead(l.id)}>
+                          <Button size="icon" variant="ghost" onClick={() => deleteLead(l.id)} title="Delete lead">
                             <Trash2 className="size-4 text-destructive" />
                           </Button>
                         </td>
