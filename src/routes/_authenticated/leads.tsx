@@ -146,7 +146,7 @@ function LeadsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto w-full min-w-0 max-w-7xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Leads</h1>
@@ -216,7 +216,7 @@ function LeadsPage() {
           <div className="glass overflow-hidden rounded-2xl">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="border-b border-border/50 bg-muted/30 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                <thead className="border-b border-border/50 bg-muted/30 text-left text-xs uppercase tracking-wider text-muted-foreground [&_th]:whitespace-nowrap">
                   <tr>
                     <th className="px-4 py-3 font-medium">Email</th>
                     <th className="px-4 py-3 font-medium">Name</th>
@@ -234,13 +234,21 @@ function LeadsPage() {
                   {filtered.map((l) => {
                     const customCount = Object.keys(l.custom_fields ?? {}).length;
                     return (
-                      <tr key={l.id} className="border-b border-border/30 transition hover:bg-muted/20">
-                        <td className="px-4 py-3 font-medium">{l.email}</td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                      <tr key={l.id} className="border-b border-border/30 align-middle transition hover:bg-muted/20">
+                        <td className="px-4 py-3 font-medium">
+                          <div className="max-w-[220px] truncate" title={l.email}>{l.email}</div>
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground">{l.company ?? "—"}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{l.title ?? "—"}</td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          <div className="max-w-[140px] truncate" title={[l.first_name, l.last_name].filter(Boolean).join(" ") || undefined}>
+                            {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          <div className="max-w-[160px] truncate" title={l.company ?? undefined}>{l.company ?? "—"}</div>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          <div className="max-w-[180px] truncate" title={l.title ?? undefined}>{l.title ?? "—"}</div>
+                        </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             {l.website && (
