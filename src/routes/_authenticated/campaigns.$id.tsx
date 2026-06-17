@@ -24,7 +24,7 @@ import { GenerateEmailsPanel } from "@/components/campaigns/GenerateEmailsPanel"
 import { ApprovalGatePanel } from "@/components/campaigns/ApprovalGatePanel";
 import { InboxReadinessPanel } from "@/components/campaigns/InboxReadinessPanel";
 import { CampaignReportsPanel } from "@/components/campaigns/CampaignReportsPanel";
-import { AddLeadDialog, ImportCsvDialog } from "@/components/leads/LeadDialogs";
+import { AddLeadDialog, ImportCsvDialog, AddFromListDialog } from "@/components/leads/LeadDialogs";
 import { AutopilotPanel } from "@/components/campaigns/AutopilotPanel";
 import { ReviewLeadsPanel } from "@/components/campaigns/ReviewLeadsPanel";
 
@@ -198,6 +198,7 @@ function CampaignDetail() {
           </div>
           {campaign && (
             <div className="flex flex-wrap gap-2">
+              <AddFromListDialog campaignId={campaign.id} onDone={refreshLeads} />
               <ImportCsvDialog
                 campaigns={[{ id: campaign.id, name: campaign.name }]}
                 lockedCampaignId={campaign.id}

@@ -10,7 +10,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Upload, Loader2, X, Download } from "lucide-react";
+import { Plus, Upload, Loader2, X, Download, ListPlus } from "lucide-react";
 import { z } from "zod";
 import ExcelJS from "exceljs";
 
@@ -610,6 +610,76 @@ export function ImportCsvDialog({
             {importing && <Loader2 className="mr-2 size-4 animate-spin" />}Import {rows.length || ""}
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Pick a previously-imported named list and drop the whole list into a campaign in one click.
+export function AddFromListDialog({ campaignId, onDone }: { campaignId: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [lists, setLists] = useState<{ id: string; name: string; count: number }[]>([]);
+
+  const loadLists = async () => {
+    setLoading(true);
+    const db = supabase as any;
+    const [{ data: ll }, { data: leadRows }] = await Promise.all([
+      db.from("lead_lists").select("id, name").order("created_at", { ascending: false }),
+      db.from("leads").select("list_id").not("list_id", "is", null),
+    ]);
+    const counts: Record<string, number> = {};
+    for (const r of (leadRows ?? []) as { list_id: string | null }[]) {
+      if (r.list_id) counts[r.list_id] = (counts[r.list_id] ?? 0) + 1;
+    }
+    setLists(((ll ?? []) as { id: string; name: string }[]).map((l) => ({ ...l, count: counts[l.id] ?? 0 })));
+    setLoading(false);
+  };
+
+  const addList = async (listId: string) => {
+    setAdding(listId);
+    const { error } = await (supabase as any).from("leads").update({ campaign_id: campaignId }).eq("list_id", listId);
+    setAdding(null);
+    if (error) return toast.error(error.message);
+    toast.success("List added to this campaign");
+    setOpen(false);
+    onDone();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) loadLists(); }}>
+      <DialogTrigger asChild>
+        <Button variant="outline"><ListPlus className="mr-2 size-4" />Add from list</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Add a saved list</DialogTitle>
+          <DialogDescription>
+            Pick a list you imported earlier — every lead in it joins this campaign in one click.
+          </DialogDescription>
+        </DialogHeader>
+        {loading ? (
+          <div className="py-8 text-center"><Loader2 className="mx-auto size-5 animate-spin text-primary" /></div>
+        ) : lists.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No saved lists yet. Import a CSV/Excel and give it a list name first.
+          </p>
+        ) : (
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {lists.map((l) => (
+              <div key={l.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/60 p-3">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium">{l.name}</div>
+                  <div className="text-xs text-muted-foreground">{l.count} lead{l.count === 1 ? "" : "s"}</div>
+                </div>
+                <Button size="sm" disabled={adding !== null} onClick={() => addList(l.id)} className="gradient-primary text-white">
+                  {adding === l.id && <Loader2 className="mr-1 size-3 animate-spin" />}Add
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
