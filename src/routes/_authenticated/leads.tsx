@@ -7,6 +7,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle } from "lucide-react";
 import { AddLeadDialog, ImportCsvDialog, type Campaign } from "@/components/leads/LeadDialogs";
@@ -81,6 +82,7 @@ function LeadsPage() {
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterList, setFilterList] = useState<string>("all");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const load = async () => {
     setLoading(true);
@@ -112,12 +114,52 @@ function LeadsPage() {
     );
   });
 
+  const allFilteredSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id));
+  const toggleOne = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  const toggleAllFiltered = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) filtered.forEach((l) => next.delete(l.id));
+      else filtered.forEach((l) => next.add(l.id));
+      return next;
+    });
+  const clearSelection = () => setSelected(new Set());
+
   const deleteLead = async (id: string) => {
     if (!confirm("Delete this lead?")) return;
     const { error } = await supabase.from("leads").delete().eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("Lead deleted");
     setLeads((prev) => prev.filter((l) => l.id !== id));
+    setSelected((prev) => { const n = new Set(prev); n.delete(id); return n; });
+  };
+
+  const bulkAssign = async (value: string) => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    const campaign_id = value === "none" ? null : value;
+    const { error } = await supabase.from("leads").update({ campaign_id }).in("id", ids);
+    if (error) return toast.error(error.message);
+    setLeads((prev) => prev.map((l) => (selected.has(l.id) ? { ...l, campaign_id } : l)));
+    const cName = campaigns.find((c) => c.id === value)?.name;
+    toast.success(campaign_id ? `${ids.length} lead${ids.length === 1 ? "" : "s"} added to ${cName ?? "campaign"}` : `${ids.length} removed from campaign`);
+    clearSelection();
+  };
+
+  const bulkDelete = async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!confirm(`Delete ${ids.length} selected lead${ids.length === 1 ? "" : "s"}?`)) return;
+    const { error } = await supabase.from("leads").delete().in("id", ids);
+    if (error) return toast.error(error.message);
+    setLeads((prev) => prev.filter((l) => !selected.has(l.id)));
+    toast.success(`Deleted ${ids.length} lead${ids.length === 1 ? "" : "s"}`);
+    clearSelection();
   };
 
   const assignCampaign = async (id: string, value: string) => {
@@ -255,6 +297,30 @@ function LeadsPage() {
         )}
       </div>
 
+      {selected.size > 0 && (
+        <div className="glass mt-4 flex flex-wrap items-center gap-3 rounded-2xl p-3">
+          <span className="text-sm font-medium">{selected.size} selected</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Add to campaign:</span>
+            <Select onValueChange={bulkAssign}>
+              <SelectTrigger className="h-9 w-[200px]">
+                <SelectValue placeholder="Choose campaign…" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No campaign</SelectItem>
+                {campaigns.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button variant="outline" size="sm" onClick={bulkDelete} className="text-destructive">
+            <Trash2 className="mr-1 size-4" />Delete
+          </Button>
+          <Button variant="ghost" size="sm" onClick={clearSelection} className="ml-auto">Clear</Button>
+        </div>
+      )}
+
       <div className="mt-6">
         {loading ? (
           <div className="glass rounded-2xl p-12 text-center">
@@ -272,6 +338,13 @@ function LeadsPage() {
               <table className="w-full text-sm">
                 <thead className="border-b border-border/50 bg-muted/30 text-left text-xs uppercase tracking-wider text-muted-foreground [&_th]:whitespace-nowrap">
                   <tr>
+                    <th className="px-4 py-3">
+                      <Checkbox
+                        checked={allFilteredSelected}
+                        onCheckedChange={toggleAllFiltered}
+                        aria-label="Select all"
+                      />
+                    </th>
                     <th className="px-4 py-3 font-medium">Email</th>
                     <th className="px-4 py-3 font-medium">Name</th>
                     <th className="px-4 py-3 font-medium">Company</th>
@@ -288,7 +361,14 @@ function LeadsPage() {
                   {filtered.map((l) => {
                     const customCount = Object.keys(l.custom_fields ?? {}).length;
                     return (
-                      <tr key={l.id} className="border-b border-border/30 align-middle transition hover:bg-muted/20">
+                      <tr key={l.id} className={`border-b border-border/30 align-middle transition hover:bg-muted/20 ${selected.has(l.id) ? "bg-primary/5" : ""}`}>
+                        <td className="px-4 py-3">
+                          <Checkbox
+                            checked={selected.has(l.id)}
+                            onCheckedChange={() => toggleOne(l.id)}
+                            aria-label="Select lead"
+                          />
+                        </td>
                         <td className="px-4 py-3 font-medium">
                           <div className="max-w-[220px] truncate" title={l.email}>{l.email}</div>
                         </td>
