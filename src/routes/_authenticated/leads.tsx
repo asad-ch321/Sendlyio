@@ -29,7 +29,10 @@ type Lead = {
   ai_verdict: string | null;
   verdict_reason: string | null;
   quality_score: number | null;
+  list_id: string | null;
 };
+
+type LeadList = { id: string; name: string };
 
 function VerifPill({ status }: { status: string | null }) {
   const s = (status ?? "").toLowerCase();
@@ -72,20 +75,24 @@ export const Route = createFileRoute("/_authenticated/leads")({
 function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [lists, setLists] = useState<LeadList[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterList, setFilterList] = useState<string>("all");
 
   const load = async () => {
     setLoading(true);
-    const [{ data: ld, error }, { data: cp }] = await Promise.all([
+    const [{ data: ld, error }, { data: cp }, { data: ll }] = await Promise.all([
       supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(1000),
       supabase.from("campaigns").select("id, name").order("created_at", { ascending: false }),
+      (supabase as any).from("lead_lists").select("id, name").order("created_at", { ascending: false }),
     ]);
     if (error) toast.error(error.message);
     setLeads((ld as unknown as Lead[]) ?? []);
     setCampaigns((cp as Campaign[]) ?? []);
+    setLists((ll as LeadList[]) ?? []);
     setLoading(false);
   };
 
@@ -94,6 +101,7 @@ function LeadsPage() {
   const filtered = leads.filter((l) => {
     if (filterCampaign !== "all" && l.campaign_id !== filterCampaign) return false;
     if (filterStatus !== "all" && l.status !== filterStatus) return false;
+    if (filterList !== "all" && l.list_id !== filterList) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -118,6 +126,17 @@ function LeadsPage() {
     if (error) return toast.error(error.message);
     setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, campaign_id } : l)));
     toast.success(campaign_id ? "Added to campaign" : "Removed from campaign");
+  };
+
+  // Assign every lead in the currently-filtered list to a campaign in one go.
+  const assignListToCampaign = async (value: string) => {
+    if (filterList === "all") return;
+    const campaign_id = value === "none" ? null : value;
+    const { error } = await (supabase as any).from("leads").update({ campaign_id }).eq("list_id", filterList);
+    if (error) return toast.error(error.message);
+    setLeads((prev) => prev.map((l) => (l.list_id === filterList ? { ...l, campaign_id } : l)));
+    const cName = campaigns.find((c) => c.id === value)?.name;
+    toast.success(campaign_id ? `Whole list added to ${cName ?? "campaign"}` : "List removed from campaign");
   };
 
   const exportCsv = () => {
@@ -195,10 +214,45 @@ function LeadsPage() {
               <SelectItem value="bounced">Bounced</SelectItem>
             </SelectContent>
           </Select>
+          {lists.length > 0 && (
+            <Select value={filterList} onValueChange={setFilterList}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="All lists" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All lists</SelectItem>
+                {lists.map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <span className="text-sm text-muted-foreground font-mono">
             {filtered.length} / {leads.length}
           </span>
         </div>
+
+        {filterList !== "all" && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <span className="text-sm font-medium">
+              “{lists.find((l) => l.id === filterList)?.name ?? "List"}” · {filtered.length} lead{filtered.length === 1 ? "" : "s"}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Add whole list to:</span>
+              <Select onValueChange={assignListToCampaign}>
+                <SelectTrigger className="h-9 w-[200px]">
+                  <SelectValue placeholder="Choose campaign…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No campaign</SelectItem>
+                  {campaigns.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="mt-6">

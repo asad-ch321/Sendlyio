@@ -356,12 +356,14 @@ export function ImportCsvDialog({
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [listName, setListName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
     setRows([]);
     setHeaders([]);
     setMapping({});
+    setListName("");
     setCampaignId(lockedCampaignId ?? "none");
     if (fileRef.current) fileRef.current.value = "";
   };
@@ -397,6 +399,8 @@ export function ImportCsvDialog({
     setRows(parsed);
     setHeaders(hdrs);
     setMapping(suggestMapping(hdrs));
+    // default the list name to the file name (without extension)
+    setListName(file.name.replace(/\.[^.]+$/, "").trim().slice(0, 100));
     toast.success(`${parsed.length} rows loaded — set what each column is below`);
   };
 
@@ -421,6 +425,20 @@ export function ImportCsvDialog({
     setImporting(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) { setImporting(false); return; }
+
+    // Save the upload as a named list so the whole batch can be managed together.
+    let listId: string | null = null;
+    const trimmedListName = listName.trim();
+    if (trimmedListName) {
+      const { data: list, error: listErr } = await (supabase as any)
+        .from("lead_lists")
+        .insert({ user_id: u.user.id, name: trimmedListName.slice(0, 100) })
+        .select("id")
+        .single();
+      if (listErr) { setImporting(false); return toast.error(listErr.message); }
+      listId = list?.id ?? null;
+    }
+
     let skippedNoEmail = 0;
     let skippedBadEmail = 0;
     const valid = rows
@@ -458,6 +476,7 @@ export function ImportCsvDialog({
           linkedin: normalizeUrl(lead.linkedin) || null,
           custom_fields: custom,
           campaign_id: campaignId === "none" ? null : campaignId,
+          list_id: listId,
           status: "pending",
         };
       })
@@ -477,7 +496,7 @@ export function ImportCsvDialog({
     let inserted = 0;
     for (let i = 0; i < valid.length; i += chunkSize) {
       const chunk = valid.slice(i, i + chunkSize);
-      const { error } = await supabase.from("leads").insert(chunk);
+      const { error } = await (supabase as any).from("leads").insert(chunk);
       if (error) { toast.error(error.message); break; }
       inserted += chunk.length;
     }
@@ -557,6 +576,17 @@ export function ImportCsvDialog({
               {!emailMapped && (
                 <p className="text-xs text-destructive">Set one column to “Email” to continue.</p>
               )}
+              <div className="space-y-2">
+                <Label>List name</Label>
+                <Input
+                  value={listName}
+                  onChange={(e) => setListName(e.target.value)}
+                  placeholder="e.g. Agency owners — June"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Saves this upload as a named list so you can add the whole batch to a campaign in one click later. Leave blank to skip.
+                </p>
+              </div>
               {!lockedCampaignId && (
                 <div className="space-y-2">
                   <Label>Assign to campaign</Label>
