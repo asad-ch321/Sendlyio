@@ -9,8 +9,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle } from "lucide-react";
+import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle, ShieldCheck } from "lucide-react";
 import { AddLeadDialog, ImportCsvDialog, type Campaign } from "@/components/leads/LeadDialogs";
+import { verifyLeadsByIds } from "@/lib/verify.functions";
 
 type Lead = {
   id: string;
@@ -83,6 +84,7 @@ function LeadsPage() {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterList, setFilterList] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [verifying, setVerifying] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -162,6 +164,40 @@ function LeadsPage() {
     clearSelection();
   };
 
+  // Verify a set of leads' emails with Reoon, chunked so big lists don't time out.
+  const verifyLeadsNow = async (ids: string[]) => {
+    if (ids.length === 0 || verifying) return;
+    setVerifying(true);
+    const toastId = toast.loading(`Verifying ${ids.length} email${ids.length === 1 ? "" : "s"}…`);
+    let done = 0, valid = 0, bad = 0, notConfigured = false;
+    const CHUNK = 100;
+    try {
+      for (let i = 0; i < ids.length; i += CHUNK) {
+        const slice = ids.slice(i, i + CHUNK);
+        const res: any = await verifyLeadsByIds({ data: { leadIds: slice } });
+        if (res?.configured === false) { notConfigured = true; break; }
+        const b = res?.breakdown ?? {};
+        valid += b.valid ?? 0;
+        bad += (b.invalid ?? 0) + (b.disposable ?? 0);
+        done += res?.total ?? 0;
+        toast.loading(`Verifying… ${Math.min(i + CHUNK, ids.length)}/${ids.length}`, { id: toastId });
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Verification failed", { id: toastId });
+      setVerifying(false);
+      await load();
+      return;
+    }
+    if (notConfigured) {
+      toast.error("Email verification isn’t set up (no Reoon key).", { id: toastId });
+    } else {
+      toast.success(`Verified ${done} · ${valid} valid${bad ? `, ${bad} bad` : ""}`, { id: toastId });
+    }
+    setVerifying(false);
+    clearSelection();
+    await load();
+  };
+
   const assignCampaign = async (id: string, value: string) => {
     const campaign_id = value === "none" ? null : value;
     const { error } = await supabase.from("leads").update({ campaign_id }).eq("id", id);
@@ -214,6 +250,15 @@ function LeadsPage() {
           <p className="mt-1 text-muted-foreground">Upload and manage your prospect lists.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {(() => {
+            const unverifiedIds = filtered.filter((l) => !l.reoon_status).map((l) => l.id);
+            return unverifiedIds.length > 0 ? (
+              <Button variant="outline" disabled={verifying} onClick={() => verifyLeadsNow(unverifiedIds)}>
+                {verifying ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ShieldCheck className="mr-2 size-4" />}
+                Verify now ({unverifiedIds.length})
+              </Button>
+            ) : null;
+          })()}
           <Button variant="outline" onClick={exportCsv}>
             <Download className="mr-2 size-4" />Export
           </Button>
@@ -314,6 +359,9 @@ function LeadsPage() {
               </SelectContent>
             </Select>
           </div>
+          <Button variant="outline" size="sm" disabled={verifying} onClick={() => verifyLeadsNow(Array.from(selected))}>
+            {verifying ? <Loader2 className="mr-1 size-4 animate-spin" /> : <ShieldCheck className="mr-1 size-4" />}Verify
+          </Button>
           <Button variant="outline" size="sm" onClick={bulkDelete} className="text-destructive">
             <Trash2 className="mr-1 size-4" />Delete
           </Button>
