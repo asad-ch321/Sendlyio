@@ -118,6 +118,26 @@ function toGatewayMessages(history: ChatMsg[]): GatewayMessage[] {
   return out;
 }
 
+// Build the "what the agent already knows about this business" block from the
+// user's saved business memory + profile, so it doesn't re-ask every campaign.
+function buildMemoryBlock(profile: any): string {
+  const m = (profile?.business_memory ?? {}) as Record<string, string>;
+  const lines: string[] = [];
+  const add = (label: string, v?: string | null) => {
+    if (v && String(v).trim()) lines.push(`- ${label}: ${String(v).trim()}`);
+  };
+  add("Sender name", profile?.sender_name);
+  add("Company website", profile?.company_website);
+  add("What they sell", m.product || profile?.company_description);
+  add("Ideal customer (ICP)", m.icp);
+  add("Value proposition", m.value_prop);
+  add("Preferred tone", m.tone);
+  add("Target audience", m.audience);
+  add("Common pain points", m.pains);
+  if (lines.length === 0) return "";
+  return `\n\n---\nWHAT YOU ALREADY KNOW ABOUT THIS USER'S BUSINESS (remembered from earlier — do NOT re-ask these; greet them by acknowledging it and only ask to fill genuine gaps or confirm changes):\n${lines.join("\n")}`;
+}
+
 // ============ agentChat ============
 export const agentChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -149,7 +169,13 @@ export const agentChat = createServerFn({ method: "POST" })
     history.push({ role: "user", content: data.userMessage });
 
     const gatewayMessages = toGatewayMessages(history);
-    const systemPrompt = SYSTEM_PROMPT + (await getEnabledSkillPrompt(supabase, userId));
+    const { data: bizProfile } = await (supabase as any)
+      .from("profiles")
+      .select("sender_name, company_website, company_description, business_memory")
+      .eq("id", userId)
+      .maybeSingle();
+    const systemPrompt =
+      SYSTEM_PROMPT + buildMemoryBlock(bizProfile) + (await getEnabledSkillPrompt(supabase, userId));
     const ai = await callGateway({ model: MODELS.chat,
       system: systemPrompt,
       messages: gatewayMessages,
@@ -318,6 +344,23 @@ export const agentCommitCampaign = createServerFn({ method: "POST" })
       const { error: seqErr } = await supabase.from("sequences").insert(steps);
       if (seqErr) throw new Error(seqErr.message);
     }
+
+    // Remember this business for next time — merge the brief into business_memory.
+    try {
+      const brief = (proposal.brief ?? {}) as Record<string, any>;
+      const memUpdate: Record<string, string> = {};
+      if (brief.icp) memUpdate.icp = String(brief.icp);
+      if (brief.value_prop) memUpdate.value_prop = String(brief.value_prop);
+      if (brief.tone) memUpdate.tone = String(brief.tone);
+      if (brief.product) memUpdate.product = String(brief.product);
+      if (brief.audience) memUpdate.audience = String(brief.audience);
+      if (Object.keys(memUpdate).length) {
+        const { data: prof } = await (supabase as any)
+          .from("profiles").select("business_memory").eq("id", userId).maybeSingle();
+        const merged = { ...((prof?.business_memory ?? {}) as Record<string, string>), ...memUpdate };
+        await (supabase as any).from("profiles").update({ business_memory: merged }).eq("id", userId);
+      }
+    } catch { /* non-fatal — memory is best-effort */ }
 
     await supabase.from("agent_sessions")
       .update({ status: "committed", campaign_id: campaign.id })

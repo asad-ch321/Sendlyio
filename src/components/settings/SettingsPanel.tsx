@@ -20,7 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Wand2 } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Wand2, Brain } from "lucide-react";
 import { SkillsSection } from "@/components/settings/SkillsSection";
 import { cn } from "@/lib/utils";
 import { useTheme, type Theme } from "@/components/theme-provider";
@@ -30,10 +30,11 @@ const TIMEZONES: string[] =
     ? Intl.supportedValuesOf("timeZone")
     : ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Asia/Karachi", "Asia/Dubai", "Asia/Kolkata", "Asia/Tokyo"];
 
-type TabKey = "profile" | "skills" | "security" | "appearance" | "notifications";
+type TabKey = "profile" | "business" | "skills" | "security" | "appearance" | "notifications";
 
 const TABS: { value: TabKey; label: string; icon: typeof User }[] = [
   { value: "profile", label: "Profile", icon: User },
+  { value: "business", label: "Business memory", icon: Brain },
   { value: "skills", label: "Skills", icon: Wand2 },
   { value: "security", label: "Security", icon: Lock },
   { value: "appearance", label: "Appearance", icon: Palette },
@@ -57,6 +58,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     company_description: "",
   });
   const [tzOpen, setTzOpen] = useState(false);
+  const [biz, setBiz] = useState({ product: "", icp: "", value_prop: "", tone: "", audience: "", pains: "" });
+  const [bizSaving, setBizSaving] = useState(false);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [emailNotifSaving, setEmailNotifSaving] = useState(false);
 
@@ -70,9 +73,9 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("profiles")
-        .select("sender_name, timezone, company_website, company_description, email_notifications")
+        .select("sender_name, timezone, company_website, company_description, email_notifications, business_memory")
         .eq("id", user.id)
         .maybeSingle();
       if (error) toast.error(error.message);
@@ -84,6 +87,15 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
           company_description: data.company_description ?? "",
         });
         setEmailNotifications((data as any).email_notifications ?? true);
+        const m = (data.business_memory ?? {}) as Record<string, string>;
+        setBiz({
+          product: m.product ?? "",
+          icp: m.icp ?? "",
+          value_prop: m.value_prop ?? "",
+          tone: m.tone ?? "",
+          audience: m.audience ?? "",
+          pains: m.pains ?? "",
+        });
       }
       setLoading(false);
     })();
@@ -104,6 +116,23 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Profile saved");
+  };
+
+  const saveBusiness = async () => {
+    if (!user) return;
+    setBizSaving(true);
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(biz)) {
+      const t = (v ?? "").trim();
+      if (t) clean[k] = t;
+    }
+    const { error } = await (supabase as any)
+      .from("profiles")
+      .update({ business_memory: clean })
+      .eq("id", user.id);
+    setBizSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Business memory saved — the AI will use it");
   };
 
   const toggleEmailNotifications = async (next: boolean) => {
@@ -262,6 +291,48 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
             <div className="flex justify-end">
               <Button onClick={saveProfile} disabled={saving} className="gradient-primary text-white">
                 {saving && <Loader2 className="mr-2 size-4 animate-spin" />}Save changes
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="business" className="mt-0">
+          <div className="space-y-4">
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+              <p className="text-sm font-medium">Agent memory</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Tell the AI strategist about your business once. It remembers this across every campaign — so it stops re-asking and reuses your ICP, value prop, and tone. It also updates this automatically as you build campaigns.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="b-product">What you sell (product / service)</Label>
+              <Textarea id="b-product" rows={2} value={biz.product} onChange={(e) => setBiz({ ...biz, product: e.target.value })} placeholder="e.g. An AI cold-email tool that finds verified leads and runs campaigns on autopilot." />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="b-icp">Ideal customer (ICP)</Label>
+              <Textarea id="b-icp" rows={2} value={biz.icp} onChange={(e) => setBiz({ ...biz, icp: e.target.value })} placeholder="e.g. Founders & heads of sales at B2B agencies and SaaS startups, 5–50 staff, US/EU." />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="b-vp">Value proposition</Label>
+              <Textarea id="b-vp" rows={2} value={biz.value_prop} onChange={(e) => setBiz({ ...biz, value_prop: e.target.value })} placeholder="e.g. 3–4x more replies and 80% less admin time on outreach." />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="b-tone">Preferred tone</Label>
+                <Input id="b-tone" value={biz.tone} onChange={(e) => setBiz({ ...biz, tone: e.target.value })} placeholder="Friendly / Direct / Professional" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="b-aud">Target audience</Label>
+                <Input id="b-aud" value={biz.audience} onChange={(e) => setBiz({ ...biz, audience: e.target.value })} placeholder="Agencies, SaaS, ecommerce…" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="b-pain">Common pain points you solve</Label>
+              <Textarea id="b-pain" rows={2} value={biz.pains} onChange={(e) => setBiz({ ...biz, pains: e.target.value })} placeholder="e.g. Manual follow-ups slip, low reply rates, no time to prospect." />
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={saveBusiness} disabled={bizSaving} className="gradient-primary text-white">
+                {bizSaving && <Loader2 className="mr-2 size-4 animate-spin" />}Save memory
               </Button>
             </div>
           </div>
