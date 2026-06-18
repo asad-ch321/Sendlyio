@@ -4,13 +4,25 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyCampaignLeads } from "@/lib/verify.functions";
 import { enrichCampaignLeads } from "@/lib/enrich.functions";
-import { verdictCampaignLeads } from "@/lib/verdict.functions";
+import { verdictCampaignLeads, getReviewLeads, decideReviewLeads, type ReviewLead } from "@/lib/verdict.functions";
 import { generateCampaignEmails, getGenerationProgress } from "@/lib/generate.functions";
 import { listCampaignDrafts, bulkSetStatus, type DraftsResponse } from "@/lib/approval.functions";
 import { launchCampaign } from "@/lib/send/scheduler.functions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Circle, MinusCircle, AlertTriangle, Rocket, Send, Mail } from "lucide-react";
+import { CheckCircle2, Loader2, Circle, MinusCircle, AlertTriangle, Rocket, Send, Mail, UserCheck, Check, X } from "lucide-react";
+
+function verifPill(status: string | null) {
+  const s = (status ?? "").toLowerCase();
+  if (!s || s === "unknown") return null;
+  const warn = s === "risky" || s === "catch_all" || s === "catchall" || s === "accept_all";
+  const label = s === "catch_all" || s === "catchall" || s === "accept_all" ? "risky" : s;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${warn ? "border-warning/40 bg-warning/10 text-warning" : "border-border bg-muted text-muted-foreground"}`}>
+      {warn && <AlertTriangle className="size-3" />}{label}
+    </span>
+  );
+}
 
 type Props = {
   campaignId: string;
@@ -41,6 +53,8 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
   const callDrafts = useServerFn(listCampaignDrafts);
   const callBulk = useServerFn(bulkSetStatus);
   const callLaunch = useServerFn(launchCampaign);
+  const callReviewList = useServerFn(getReviewLeads);
+  const callDecide = useServerFn(decideReviewLeads);
 
   const [phase, setPhase] = useState<Phase>("init");
   const [stages, setStages] = useState<Record<StageKey, StageState>>({
@@ -48,6 +62,8 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftsResponse | null>(null);
+  const [reviewLeads, setReviewLeads] = useState<ReviewLead[] | null>(null);
+  const [reviewBusy, setReviewBusy] = useState(false);
   const [hasActiveInbox, setHasActiveInbox] = useState(false);
   const [launching, setLaunching] = useState(false);
   const startedRef = useRef(false);
@@ -60,6 +76,46 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       const d = (await callDrafts({ data: { campaignId } })) as DraftsResponse;
       setDrafts(d);
     } catch { /* ignore */ }
+  };
+
+  const loadReview = async () => {
+    try {
+      const r = (await callReviewList({ data: { campaignId } })) as ReviewLead[];
+      setReviewLeads(r);
+    } catch { setReviewLeads([]); }
+  };
+
+  // Add risky/borderline leads, then CONTINUE autopilot: write their emails.
+  const addReview = async (ids: string[]) => {
+    if (ids.length === 0 || reviewBusy) return;
+    setReviewBusy(true);
+    try {
+      await callDecide({ data: { leadIds: ids, decision: "add" } });
+      setStage("generate", "running");
+      await callGenerate({ data: { campaignId } });
+      setStage("generate", "done");
+      await Promise.all([loadDrafts(), loadReview()]);
+      toast.success(`Added ${ids.length} — emails written, ready to send`);
+    } catch (e: any) {
+      setStage("generate", "error");
+      toast.error(e?.message ?? "Failed to add leads");
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const skipReview = async (ids: string[]) => {
+    if (ids.length === 0 || reviewBusy) return;
+    setReviewBusy(true);
+    try {
+      await callDecide({ data: { leadIds: ids, decision: "skip" } });
+      await loadReview();
+      toast.success(`Skipped ${ids.length} to Excluded Contacts`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed");
+    } finally {
+      setReviewBusy(false);
+    }
   };
 
   // One-time init: decide where to resume, then auto-run if needed.
@@ -87,7 +143,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
         const gp = (await callGenProgress({ data: { campaignId } })) as { total_drafts: number; leads_pending: number };
         if (gp.total_drafts > 0 && gp.leads_pending === 0) {
           setStages({ verify: "done", enrich: "done", qualify: "done", generate: "done" });
-          await loadDrafts();
+          await Promise.all([loadDrafts(), loadReview()]);
           setPhase("review");
           return;
         }
@@ -149,7 +205,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       return;
     }
 
-    await loadDrafts();
+    await Promise.all([loadDrafts(), loadReview()]);
     setPhase("review");
   };
 
@@ -260,12 +316,8 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
 
       {phase === "review" && (
         <div className="space-y-4 border-t pt-5">
-          {reviewCount === 0 ? (
-            <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-              No leads scored high enough to auto-qualify (80+). Check <span className="font-medium text-foreground">Leads to review</span> below —
-              add the ones you want, then they'll get emails written. (Or adjust your ICP in Advanced → Qualify.)
-            </div>
-          ) : (
+          {/* Ready to send */}
+          {reviewCount > 0 && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -299,10 +351,65 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
                   <div className="mt-1 line-clamp-6 whitespace-pre-wrap text-sm text-muted-foreground">{sample.body}</div>
                 </div>
               )}
-              <p className="text-center text-[11px] text-muted-foreground">
-                Want to read every email first? Open <span className="font-medium">Advanced</span> below to review them one by one.
-              </p>
             </>
+          )}
+
+          {/* Leads to review — risky emails / uncertain fit. Add → autopilot continues. */}
+          {reviewLeads && reviewLeads.length > 0 && (
+            <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/5 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <UserCheck className="size-4 text-warning" /> Leads to review ({reviewLeads.length})
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    These didn't auto-qualify — a risky email or an uncertain fit. Add the ones you want and autopilot writes their emails too.
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button size="sm" variant="outline" disabled={reviewBusy} onClick={() => skipReview(reviewLeads.map((l) => l.id))}>
+                    <X className="mr-1 size-4" />Skip all
+                  </Button>
+                  <Button size="sm" className="gradient-primary text-white" disabled={reviewBusy} onClick={() => addReview(reviewLeads.map((l) => l.id))}>
+                    {reviewBusy ? <Loader2 className="mr-1 size-4 animate-spin" /> : <Check className="mr-1 size-4" />}Add all &amp; continue
+                  </Button>
+                </div>
+              </div>
+              <div className="divide-y divide-border/40 overflow-hidden rounded-lg border bg-background/60">
+                {reviewLeads.map((l) => (
+                  <div key={l.id} className="flex flex-wrap items-center gap-3 p-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-medium">{l.email}</span>
+                        {verifPill(l.reoon_status)}
+                        {l.ai_verdict === "maybe" && <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">maybe</span>}
+                        {l.ai_verdict === "bad_fit" && <span className="rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">bad fit</span>}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {[l.first_name, l.last_name].filter(Boolean).join(" ")}{l.company ? ` · ${l.company}` : ""}{l.verdict_reason ? ` — ${l.verdict_reason}` : ""}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
+                      <Button size="sm" variant="ghost" disabled={reviewBusy} onClick={() => skipReview([l.id])}>Skip</Button>
+                      <Button size="sm" variant="outline" disabled={reviewBusy} onClick={() => addReview([l.id])}>Add</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Nothing to send and nothing to review */}
+          {reviewCount === 0 && (!reviewLeads || reviewLeads.length === 0) && (
+            <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+              No leads qualified and none left to review. Add more leads, or adjust your ideal customer in <span className="font-medium text-foreground">Advanced → Qualify</span>.
+            </div>
+          )}
+
+          {reviewCount > 0 && (
+            <p className="text-center text-[11px] text-muted-foreground">
+              Want to read every email first? Open <span className="font-medium">Advanced</span> below to review them one by one.
+            </p>
           )}
         </div>
       )}

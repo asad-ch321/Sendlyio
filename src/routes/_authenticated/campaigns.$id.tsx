@@ -315,7 +315,6 @@ function CampaignDetail() {
             status={campaign.status}
             onLaunched={load}
           />
-          <ReviewLeadsPanel campaignId={id} onChange={refreshLeads} />
           <div className="flex justify-center">
             <Button variant="ghost" size="sm" onClick={() => setShowAdvanced(true)}>Advanced controls →</Button>
           </div>
