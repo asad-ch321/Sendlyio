@@ -104,6 +104,30 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
     })
     .eq("id", args.inboundReplyId);
 
+  // Lead temperature from the reply: interested/question → hot, not_interested → lost,
+  // unsubscribe → Excluded Contacts. (ooo/other leave it unchanged.)
+  if (args.leadId) {
+    const db = supabase as any;
+    if (parsed.category === "interested" || parsed.category === "question") {
+      await db.from("leads").update({ temperature: "hot" }).eq("id", args.leadId);
+    } else if (parsed.category === "not_interested") {
+      await db.from("leads").update({ temperature: "lost" }).eq("id", args.leadId);
+    } else if (parsed.category === "unsubscribe") {
+      await db.from("leads").update({ excluded: true }).eq("id", args.leadId);
+      // mirror the lead's email into Excluded Contacts (suppressions), deduped
+      const { data: leadRow } = await db.from("leads").select("email").eq("id", args.leadId).maybeSingle();
+      const email = leadRow?.email as string | undefined;
+      if (email) {
+        const { data: ex } = await db.from("suppressions").select("id").eq("user_id", args.userId).eq("email", email).maybeSingle();
+        if (!ex) {
+          await db.from("suppressions").insert({
+            user_id: args.userId, email, reason: "Unsubscribed (reply)", campaign_id: args.campaignId ?? null,
+          });
+        }
+      }
+    }
+  }
+
   const draftWorthy = ["interested", "question", "not_interested", "unsubscribe"].includes(
     parsed.category,
   );

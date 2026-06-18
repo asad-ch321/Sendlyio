@@ -30,9 +30,9 @@ export const Route = createFileRoute("/api/public/track/open")({
           return pixelResponse();
         }
 
-        const { data: email } = await supabaseAdmin
+        const { data: email } = await (supabaseAdmin as any)
           .from("emails")
-          .select("id, user_id, opened_at, open_count")
+          .select("id, user_id, lead_id, opened_at, open_count")
           .eq("tracking_token", token)
           .maybeSingle();
 
@@ -58,6 +58,15 @@ export const Route = createFileRoute("/api/public/track/open")({
             ip,
             user_agent: userAgent,
           });
+
+          // Engagement: a cold lead that opened becomes "warm".
+          if (email.lead_id) {
+            await (supabaseAdmin as any)
+              .from("leads")
+              .update({ temperature: "warm" })
+              .eq("id", email.lead_id)
+              .eq("temperature", "cold");
+          }
         }
 
         return pixelResponse();

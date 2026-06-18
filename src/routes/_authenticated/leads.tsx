@@ -34,6 +34,7 @@ type Lead = {
   list_id: string | null;
   approved: boolean;
   excluded: boolean;
+  temperature: string | null;
 };
 
 const RISKY_STATUSES = ["risky", "role", "catch_all", "catchall", "accept_all"];
@@ -67,17 +68,17 @@ function VerifPill({ status }: { status: string | null }) {
   );
 }
 
-function FitPill({ verdict, reason }: { verdict: string | null; reason: string | null }) {
-  const s = (verdict ?? "").toLowerCase();
-  const map: Record<string, { label: string; cls: string }> = {
-    good_fit: { label: "Good fit", cls: "border-success/40 bg-success/10 text-success" },
-    maybe: { label: "Maybe", cls: "border-warning/40 bg-warning/10 text-warning" },
-    bad_fit: { label: "Bad fit", cls: "border-destructive/40 bg-destructive/10 text-destructive" },
+function TempPill({ temperature }: { temperature: string | null }) {
+  const s = (temperature ?? "cold").toLowerCase();
+  const map: Record<string, { label: string; cls: string; tip: string }> = {
+    hot: { label: "🔥 Hot", cls: "border-destructive/40 bg-destructive/10 text-destructive", tip: "Replied with interest — follow up fast." },
+    warm: { label: "Warm", cls: "border-warning/40 bg-warning/10 text-warning", tip: "Opened your email — engaged but no reply yet." },
+    cold: { label: "Cold", cls: "border-border bg-muted text-muted-foreground", tip: "No engagement yet." },
+    lost: { label: "Lost", cls: "border-border bg-muted/60 text-muted-foreground line-through", tip: "Replied not interested." },
   };
-  const m = map[s];
-  if (!m) return null;
+  const m = map[s] ?? map.cold;
   return (
-    <span title={reason ?? undefined} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>
+    <span title={m.tip} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>
       {m.label}
     </span>
   );
@@ -99,6 +100,7 @@ function LeadsPage() {
   const [filterCampaign, setFilterCampaign] = useState<string>("all");
   const [filterList, setFilterList] = useState<string>("all");
   const [filterVerif, setFilterVerif] = useState<string>("all");
+  const [filterTemp, setFilterTemp] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [verifying, setVerifying] = useState(false);
 
@@ -124,6 +126,7 @@ function LeadsPage() {
     if (filterVerif === "verified" && isUnverified(l)) return false;
     if (filterVerif === "unverified" && !isUnverified(l)) return false;
     if (filterVerif === "needs_approval" && !needsApproval(l)) return false;
+    if (filterTemp !== "all" && (l.temperature ?? "cold").toLowerCase() !== filterTemp) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -327,6 +330,16 @@ function LeadsPage() {
             <SelectItem value="needs_approval">Needs approval</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={filterTemp} onValueChange={setFilterTemp}>
+          <SelectTrigger className="w-[140px]"><SelectValue placeholder="Temperature" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All temps</SelectItem>
+            <SelectItem value="hot">🔥 Hot</SelectItem>
+            <SelectItem value="warm">Warm</SelectItem>
+            <SelectItem value="cold">Cold</SelectItem>
+            <SelectItem value="lost">Lost</SelectItem>
+          </SelectContent>
+        </Select>
         {lists.length > 0 && (
           <Select value={filterList} onValueChange={setFilterList}>
             <SelectTrigger className="w-[160px]"><SelectValue placeholder="All lists" /></SelectTrigger>
@@ -425,7 +438,7 @@ function LeadsPage() {
                     </th>
                     <th>Lead</th>
                     <th>Email</th>
-                    <th>Score</th>
+                    <th>Temperature</th>
                     <th>Campaign</th>
                     <th />
                   </tr>
@@ -473,19 +486,8 @@ function LeadsPage() {
                         {/* Email verification */}
                         <td className="px-4 py-3"><VerifPill status={l.reoon_status} /></td>
 
-                        {/* Score + fit */}
-                        <td className="px-4 py-3">
-                          {l.quality_score != null ? (
-                            <div className="flex flex-col items-start gap-1">
-                              <span className={`text-sm font-bold ${l.quality_score >= 80 ? "text-success" : l.quality_score >= 40 ? "text-warning" : "text-destructive"}`}>
-                                {l.quality_score}<span className="text-[10px] font-normal text-muted-foreground">/100</span>
-                              </span>
-                              <FitPill verdict={l.ai_verdict} reason={l.verdict_reason} />
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </td>
+                        {/* Temperature */}
+                        <td className="px-4 py-3"><TempPill temperature={l.temperature} /></td>
 
                         {/* Campaign */}
                         <td className="px-4 py-3">
