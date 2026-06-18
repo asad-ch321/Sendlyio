@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { generateEmail } from "@/lib/ai-email.functions";
 import { checkSpamScore, type SpamCheckResult } from "@/lib/spam-check.functions";
 import { launchCampaign, pauseCampaign, resumeCampaign, getCampaignSendStats } from "@/lib/send/scheduler.functions";
+import { sendTestEmail } from "@/lib/send/test-send.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,6 +69,9 @@ function CampaignDetail() {
   const callPause = useServerFn(pauseCampaign);
   const callResume = useServerFn(resumeCampaign);
   const callStats = useServerFn(getCampaignSendStats);
+  const callSpam = useServerFn(checkSpamScore);
+  const callTest = useServerFn(sendTestEmail);
+  const [testing, setTesting] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -117,6 +121,16 @@ function CampaignDetail() {
   }, [id, callStats]);
 
   const onLaunch = async () => {
+    // Pre-launch spam gate: check the first step's copy before sending.
+    const first = steps[0];
+    if (first?.body?.trim()) {
+      try {
+        const sc: any = await callSpam({ data: { subject: first.subject ?? "", body: first.body } });
+        if (sc && (sc.rating === "risky" || (sc.score ?? 0) >= 65)) {
+          if (!confirm(`Heads up — your first email scored ${sc.score}/100 for spam risk (${sc.rating}). High scores hurt deliverability. Send anyway?`)) return;
+        }
+      } catch { /* don't block launch if the check itself fails */ }
+    }
     setLaunching(true);
     try {
       const r = await callLaunch({ data: { campaignId: id } });
@@ -126,6 +140,18 @@ function CampaignDetail() {
       toast.error(e?.message ?? "Launch failed");
     } finally {
       setLaunching(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setTesting(true);
+    try {
+      const r: any = await callTest({ data: { campaignId: id } });
+      toast.success(`Test email sent to ${r.to} — check your inbox.`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Test send failed");
+    } finally {
+      setTesting(false);
     }
   };
   const onPause = async () => {
@@ -266,10 +292,16 @@ function CampaignDetail() {
           </div>
           <div className="flex gap-2">
             {campaign.status === "draft" ? (
-              <Button onClick={onLaunch} disabled={launching || steps.length === 0 || (stats?.approved ?? 0) === 0} className="gradient-primary text-white">
-                {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                Launch campaign
-              </Button>
+              <>
+                <Button variant="outline" onClick={sendTest} disabled={testing || steps.length === 0}>
+                  {testing ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                  Send test to me
+                </Button>
+                <Button onClick={onLaunch} disabled={launching || steps.length === 0 || (stats?.approved ?? 0) === 0} className="gradient-primary text-white">
+                  {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                  Launch campaign
+                </Button>
+              </>
             ) : campaign.status === "active" ? (
               <Button variant="outline" onClick={onPause}>Pause</Button>
             ) : (

@@ -141,5 +141,34 @@ export async function handleBounce(
     .eq("lead_id", args.leadId)
     .eq("status", "queued");
 
+  // Deliverability protection: if this campaign's bounce rate is high, auto-pause it
+  // so a bad list can't keep sending and burn the sender's domain reputation.
+  if (args.campaignId) {
+    try {
+      const [{ count: sentCount }, { count: bouncedCount }] = await Promise.all([
+        supabase.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", args.campaignId).eq("status", "sent"),
+        supabase.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", args.campaignId).not("bounced_at", "is", null),
+      ]);
+      const bounced = bouncedCount ?? 0;
+      const total = (sentCount ?? 0) + bounced;
+      if (total >= 20 && bounced / total > 0.05) {
+        const { data: camp } = await supabase.from("campaigns").select("status").eq("id", args.campaignId).maybeSingle();
+        if (camp?.status === "active") {
+          await supabase.from("campaigns").update({ status: "paused" }).eq("id", args.campaignId);
+          try {
+            const { notifyUser } = await import("@/lib/notifications.server");
+            await notifyUser(args.userId, {
+              type: "inbox_health",
+              severity: "warning",
+              title: "Campaign auto-paused — high bounce rate",
+              body: `Bounce rate hit ${Math.round((bounced / total) * 100)}% (${bounced}/${total}). Paused to protect your sender reputation. Verify/clean the list, then resume.`,
+              link: "/campaigns",
+            });
+          } catch (e) { console.error("auto-pause notify failed", e); }
+        }
+      }
+    } catch (e) { console.error("bounce-rate auto-pause check failed", e); }
+  }
+
   return { suppressed: true, finalType };
 }
