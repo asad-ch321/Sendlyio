@@ -15,6 +15,16 @@ type SentEmail = {
   thread_id: string | null;
 };
 
+function followupToken(): string {
+  return crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+}
+
+/**
+ * Lazy follow-up scheduling. After a step sends, queue the NEXT planned step as
+ * an empty row flagged `needs_generation` — the send worker writes its text
+ * just-in-time when it's due (and only if the lead hasn't replied, since a reply
+ * sets pending rows to "stopped" so the worker never picks them up).
+ */
 export async function scheduleNextStep(
   supabase: SupabaseClient,
   sent: SentEmail,
@@ -23,53 +33,45 @@ export async function scheduleNextStep(
   if (!sent.campaign_id || !sent.lead_id) return;
   const nextOrder = sent.step_order + 1;
 
-  // Find next-step email row for this lead (created by generation pass).
-  const { data: nextRows } = await supabase
-    .from("emails")
-    .select("id, status, subject, body")
-    .eq("campaign_id", sent.campaign_id)
-    .eq("lead_id", sent.lead_id)
-    .eq("step_order", nextOrder)
-    .limit(1);
-
-  const next = nextRows?.[0];
-  if (!next) return;
-
-  // Only schedule if currently in a not-yet-scheduled state.
-  if (!["draft", "approved"].includes(next.status as string)) return;
-
-  // Look up delay from sequences table; fallback to defaults.
-  let delayDays = DEFAULT_DELAYS[nextOrder] ?? 3;
+  // Is there a planned step at nextOrder? (sequences = the campaign's follow-up plan)
   const { data: seq } = await supabase
     .from("sequences")
     .select("delay_days")
     .eq("campaign_id", sent.campaign_id)
     .eq("step_order", nextOrder)
     .maybeSingle();
-  if (seq?.delay_days != null) delayDays = seq.delay_days;
+  if (!seq) return; // no more follow-ups planned → sequence done
 
-  const scheduledAt = new Date(Date.now() + delayDays * 24 * 60 * 60 * 1000);
-
-  const subject =
-    next.subject && next.subject.trim().length > 0
-      ? next.subject
-      : sent.subject
-        ? `Re: ${sent.subject.replace(/^Re:\s*/i, "")}`
-        : "Re:";
-
-  await supabase
+  // Don't create a duplicate follow-up if one already exists for this step.
+  const { data: existing } = await supabase
     .from("emails")
-    .update({
-      status: "queued",
-      scheduled_at: scheduledAt.toISOString(),
-      inbox_id: sent.inbox_id, // same inbox for thread continuity
-      subject,
-      thread_id: sendResult.threadId,
-      message_id: null, // will be filled on send
-      attempts: 0,
-      error_message: null,
-    })
-    .eq("id", next.id);
+    .select("id")
+    .eq("campaign_id", sent.campaign_id)
+    .eq("lead_id", sent.lead_id)
+    .eq("step_order", nextOrder)
+    .not("status", "in", "(stopped,failed)")
+    .limit(1);
+  if (existing && existing.length > 0) return;
+
+  const delayDays = seq.delay_days != null ? seq.delay_days : (DEFAULT_DELAYS[nextOrder] ?? 3);
+  const scheduledAt = new Date(Date.now() + delayDays * 24 * 60 * 60 * 1000);
+  const subject = sent.subject ? `Re: ${sent.subject.replace(/^Re:\s*/i, "")}` : "Re:";
+
+  await supabase.from("emails").insert({
+    user_id: sent.user_id,
+    campaign_id: sent.campaign_id,
+    lead_id: sent.lead_id,
+    status: "queued",
+    step_order: nextOrder,
+    scheduled_at: scheduledAt.toISOString(),
+    inbox_id: sent.inbox_id, // same inbox for thread continuity
+    subject,
+    body: "",
+    needs_generation: true,
+    thread_id: sendResult.threadId,
+    tracking_token: followupToken(),
+    attempts: 0,
+  } as any);
 }
 
 // Stop any pending follow-ups for a lead (called when a reply is detected).

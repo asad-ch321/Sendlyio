@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { scheduleNextStep } from "@/lib/send/followup-scheduler.server";
+import { writeOneEmail, withUnsubscribeFooter } from "@/lib/generate.functions";
 import { getEffectiveDailyLimit } from "@/lib/inboxes/warmup-limit";
 import { classifySmtpError, handleBounce } from "@/lib/send/bounce.server";
 import { verifyCronAuth } from "@/lib/cron-auth.server";
@@ -47,10 +48,11 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
         const nowIso = new Date().toISOString();
 
         // Pick due queued emails whose campaign is active.
-        const { data: due, error: pickErr } = await supabaseAdmin
+        // Cast: needs_generation isn't in the generated types yet.
+        const { data: due, error: pickErr } = await (supabaseAdmin as any)
           .from("emails")
           .select(
-            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id, step_order",
+            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id, step_order, needs_generation",
           )
           .eq("status", "queued")
           .lte("scheduled_at", nowIso)
@@ -120,7 +122,7 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             if (!email.lead_id) throw new Error("No lead on email");
             const { data: lead } = await supabaseAdmin
               .from("leads")
-              .select("email, first_name, last_name, reoon_status")
+              .select("id, email, first_name, last_name, company, title, website, linkedin, enrichment, reoon_status")
               .eq("id", email.lead_id)
               .maybeSingle();
             if (!lead?.email) throw new Error("Lead missing email");
@@ -171,6 +173,46 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
               lead.email, email.user_id, email.campaign_id, email.lead_id,
             );
 
+            // Lazy follow-up: write the text now (it's due and the lead hasn't replied,
+            // else this row would be "stopped"). Only the first email is pre-written.
+            let subjectToSend = email.subject ?? "";
+            let bodyToSend = email.body ?? "";
+            if ((email as any).needs_generation && email.campaign_id) {
+              try {
+                const [{ data: camp2 }, { data: prof }, { data: priorRows }] = await Promise.all([
+                  supabaseAdmin.from("campaigns").select("agent_brief").eq("id", email.campaign_id).maybeSingle(),
+                  supabaseAdmin.from("profiles").select("sender_name, company_website, company_description").eq("id", email.user_id).maybeSingle(),
+                  supabaseAdmin.from("emails").select("body").eq("campaign_id", email.campaign_id).eq("lead_id", email.lead_id).eq("status", "sent").order("step_order", { ascending: false }).limit(1),
+                ]);
+                const icp = ((camp2?.agent_brief ?? {}) as { icp?: string }).icp?.trim();
+                if (icp && icp.length >= 10) {
+                  const gen = await writeOneEmail({
+                    icp,
+                    sender: {
+                      senderName: prof?.sender_name ?? null,
+                      companyWebsite: prof?.company_website ?? null,
+                      companyDescription: prof?.company_description ?? null,
+                    },
+                    lead: lead as any,
+                    step: email.step_order ?? 1,
+                    priorBody: priorRows?.[0]?.body ?? "",
+                  });
+                  const unsubUrl = `${appUrl}/api/public/unsubscribe?t=${unsubToken}`;
+                  // Keep the threaded "Re: …" subject if we already have one.
+                  subjectToSend = (email.subject && email.subject.trim()) ? email.subject : gen.subject;
+                  bodyToSend = withUnsubscribeFooter(gen.body, unsubUrl);
+                  await (supabaseAdmin as any)
+                    .from("emails")
+                    .update({ subject: subjectToSend, body: bodyToSend, needs_generation: false })
+                    .eq("id", email.id);
+                }
+              } catch (genErr: any) {
+                // Couldn't generate now — leave it queued and retry next tick.
+                console.error("send-emails: lazy followup generation failed", email.id, genErr?.message ?? genErr);
+                throw new Error(`Follow-up generation failed: ${genErr?.message ?? genErr}`);
+              }
+            }
+
             // For follow-ups, fetch the parent message_id for threading headers.
             let parentMessageId: string | null = null;
             if (email.step_order > 0 && email.lead_id && email.campaign_id) {
@@ -189,8 +231,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             const buildArgs = {
               toEmail: lead.email,
               toName: [lead.first_name, lead.last_name].filter(Boolean).join(" ") || null,
-              subject: email.subject ?? "",
-              body: email.body ?? "",
+              subject: subjectToSend,
+              body: bodyToSend,
               trackingToken: email.tracking_token ?? "",
               unsubscribeToken: unsubToken,
               appUrl,

@@ -89,11 +89,7 @@ type SenderCtx = {
   companyDescription: string | null;
 };
 
-type EmailTriple = {
-  first: { subject: string; body: string };
-  followup1: { subject: string; body: string };
-  followup2: { subject: string; body: string };
-};
+export type GenEmail = { subject: string; body: string };
 
 function summarizeLead(lead: LeadForGen): string {
   const lines: string[] = [];
@@ -118,35 +114,35 @@ function summarizeLead(lead: LeadForGen): string {
   return lines.join("\n");
 }
 
-async function generateEmailsForLead(
-  icp: string,
-  sender: SenderCtx,
-  lead: LeadForGen,
-  skillPrompt = "",
-): Promise<EmailTriple> {
-  const system = `You are an expert B2B cold-email copywriter. Write SHORT, personalized outreach that sounds like a human, not a template.
+/**
+ * Write ONE email for a lead. step 0 = first cold email; step 1 = follow-up;
+ * step >= 2 = polite break-up. Follow-ups get the prior email as context.
+ * Used for the upfront first email AND lazily at send-time for follow-ups.
+ * No response_format (deepseek rejects it) — relies on prompt + looseJsonParse.
+ */
+export async function writeOneEmail(opts: {
+  icp: string;
+  sender: SenderCtx;
+  lead: LeadForGen;
+  step: number;
+  priorBody?: string;
+  skillPrompt?: string;
+}): Promise<GenEmail> {
+  const { icp, sender, lead, step, priorBody = "", skillPrompt = "" } = opts;
+  const isFirst = step === 0;
+  const roleNote = isFirst
+    ? `Write the FIRST cold email. 60-110 words. Reference something SPECIFIC from the prospect's site/LinkedIn. One soft ask, end with a light question.`
+    : step === 1
+      ? `Write FOLLOW-UP #1 — the prospect did NOT reply to the first email. 40-80 words, a NEW angle or one-line value. Never say "just checking in" or "following up". End with an easy question.`
+      : `Write a FINAL FOLLOW-UP / polite break-up — still no reply. 30-60 words. Make it easy to say no and leave the door open.`;
 
-Output ONLY valid JSON with this exact shape:
-{
-  "first": {"subject": "...", "body": "..."},
-  "followup1": {"subject": "...", "body": "..."},
-  "followup2": {"subject": "...", "body": "..."}
-}
-
-Rules for every email:
-- Plain text only. No markdown, no HTML, no signatures, no "Best regards".
-- Subjects under 60 chars, lowercase-friendly, no clickbait, no emojis.
-- Bodies: 60-110 words MAX. Short sentences. One clear ask.
-- Reference something SPECIFIC from the lead's website/LinkedIn (a product, role, recent post, customer base). Never invent facts.
-- Mention the sender's company once, briefly, as relevance — not a pitch.
-- End with one soft question, not a hard sell.
-
-Followup1 (sent ~3 days after first if no reply):
-- Even shorter (40-80 words). Bump the thread with new angle or one-line value.
-- Do NOT start with "Following up" or "Just checking in".
-
-Followup2 (sent ~5 days after followup1):
-- 30-60 words. Polite breakup / final ask. Make it easy to say no.`;
+  const system = `You are an expert B2B cold-email copywriter. Write ONE short, human, personalized email — not a template.
+Output ONLY valid JSON: {"subject": "...", "body": "..."}
+Rules:
+- Plain text only. No markdown, no signature, no "Best regards".
+- Subject under 60 chars, no clickbait, no emojis.
+- Mention the sender's company once, briefly, as relevance — not a pitch. Never invent facts.
+${roleNote}`;
 
   const senderBits: string[] = [];
   if (sender.senderName) senderBits.push(`Sender: ${sender.senderName}`);
@@ -160,33 +156,26 @@ ${senderBits.join("\n") || "(no sender context provided)"}
 
 Prospect:
 ${summarizeLead(lead)}
+${priorBody ? `\nThe previous email we already sent them (write a fresh follow-up, don't repeat it):\n"""\n${priorBody.slice(0, 1200)}\n"""` : ""}
 
-Write 3 emails for this specific prospect.`;
+Write the email now.`;
 
   const r = await callGateway({
     model: MODELS.batch,
-    // NOTE: do NOT send response_format here — deepseek-v4-pro rejects it on the
-    // gateway (400), which made every lead's generation fail. The system prompt
-    // already demands JSON; looseJsonParse extracts it defensively.
     system: system + skillPrompt + "\n\nReturn ONLY the JSON object — no markdown, no prose.",
     messages: [{ role: "user", content: user }],
-    max_tokens: 3500,
+    max_tokens: 900,
   });
-
-  // Models sometimes wrap JSON in markdown fences or pad it with prose, and long
-  // 3-email payloads can need extra tokens — parse defensively, not raw JSON.parse.
-  const parsed = looseJsonParse<Partial<EmailTriple>>(r.text);
-
-  const slot = (s: { subject?: string; body?: string } | undefined, fallbackSubj: string) => ({
-    subject: (s?.subject ?? "").toString().slice(0, 200) || fallbackSubj,
-    body: (s?.body ?? "").toString().slice(0, 4000),
-  });
-
+  const parsed = looseJsonParse<Partial<GenEmail>>(r.text);
   return {
-    first: slot(parsed.first, "Quick question"),
-    followup1: slot(parsed.followup1, "Following up"),
-    followup2: slot(parsed.followup2, "Last note"),
+    subject: (parsed.subject ?? "").toString().slice(0, 200) || (isFirst ? "Quick question" : "Re:"),
+    body: (parsed.body ?? "").toString().slice(0, 4000),
   };
+}
+
+/** Append the unsubscribe footer to an email body (exported for the send worker). */
+export function withUnsubscribeFooter(body: string, unsubscribeUrl: string): string {
+  return appendUnsubscribeFooter(body, unsubscribeUrl);
 }
 
 export const generateCampaignEmails = createServerFn({ method: "POST" })
@@ -276,7 +265,9 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
         if (i >= todo.length) return;
         const lead = todo[i];
         try {
-          const triple = await generateEmailsForLead(icp!, sender, lead, skillPrompt);
+          // Lazy model: only the FIRST email is written now. Follow-ups are
+          // generated just-in-time at send time (and only if the lead hasn't replied).
+          const first = await writeOneEmail({ icp: icp!, sender, lead, step: 0, skillPrompt });
           const unsubToken = await ensureUnsubscribeToken(supabase, {
             userId,
             campaignId: data.campaignId,
@@ -284,21 +275,20 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
             email: lead.email,
           });
           const unsubUrl = `${appUrl}/api/public/unsubscribe?t=${unsubToken}`;
-          const rows = [triple.first, triple.followup1, triple.followup2].map((r, idx) => ({
+          const { error: insErr } = await supabase.from("emails").insert({
             user_id: userId,
             campaign_id: data.campaignId,
             lead_id: lead.id,
             status: "draft",
-            step_order: idx,
-            subject: r.subject,
-            body: appendUnsubscribeFooter(r.body, unsubUrl),
+            step_order: 0,
+            subject: first.subject,
+            body: appendUnsubscribeFooter(first.body, unsubUrl),
             tracking_token: randomToken(),
             created_at: nowIso,
-          }));
-          const { error: insErr } = await supabase.from("emails").insert(rows);
+          } as any);
           if (insErr) {
             failed++;
-            console.error("Insert draft emails failed", lead.id, insErr.message);
+            console.error("Insert draft email failed", lead.id, insErr.message);
           } else {
             generated++;
           }
@@ -390,18 +380,6 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .in("status", ["draft", "rejected"]);
 
-    const skillPrompt = await getEnabledSkillPrompt(supabase, userId);
-    const triple = await generateEmailsForLead(
-      icp,
-      {
-        senderName: prof?.sender_name ?? null,
-        companyWebsite: prof?.company_website ?? null,
-        companyDescription: prof?.company_description ?? null,
-      },
-      lead as LeadForGen,
-      skillPrompt,
-    );
-
     // Check suppression
     const { data: suppRow } = await supabase
       .from("suppressions")
@@ -412,6 +390,19 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
       .maybeSingle();
     if (suppRow) throw new Error("This lead is on the suppression list and cannot be emailed.");
 
+    const skillPrompt = await getEnabledSkillPrompt(supabase, userId);
+    const first = await writeOneEmail({
+      icp,
+      sender: {
+        senderName: prof?.sender_name ?? null,
+        companyWebsite: prof?.company_website ?? null,
+        companyDescription: prof?.company_description ?? null,
+      },
+      lead: lead as LeadForGen,
+      step: 0,
+      skillPrompt,
+    });
+
     const unsubToken = await ensureUnsubscribeToken(supabase, {
       userId,
       campaignId: lead.campaign_id,
@@ -420,19 +411,18 @@ export const regenerateLeadEmails = createServerFn({ method: "POST" })
     });
     const unsubUrl = `${getAppUrl()}/api/public/unsubscribe?t=${unsubToken}`;
 
-    const nowIso = new Date().toISOString();
-    const rows = [triple.first, triple.followup1, triple.followup2].map((e, idx) => ({
+    // Lazy model: regenerate only the first email; follow-ups are written at send time.
+    const { error: insErr } = await supabase.from("emails").insert({
       user_id: userId,
       campaign_id: lead.campaign_id,
       lead_id: lead.id,
       status: "draft",
-      step_order: idx,
-      subject: e.subject,
-      body: appendUnsubscribeFooter(e.body, unsubUrl),
+      step_order: 0,
+      subject: first.subject,
+      body: appendUnsubscribeFooter(first.body, unsubUrl),
       tracking_token: randomToken(),
-      created_at: nowIso,
-    }));
-    const { error: insErr } = await supabase.from("emails").insert(rows);
+      created_at: new Date().toISOString(),
+    } as any);
     if (insErr) throw new Error(insErr.message);
 
     return { ok: true };
