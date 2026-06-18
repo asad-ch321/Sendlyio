@@ -16,26 +16,22 @@ const LeadVerdictInput = z.object({
 export type Verdict = "good_fit" | "maybe" | "bad_fit";
 
 /**
- * 0-100 lead quality score = email verification (Reoon) + ICP fit.
- * Tuned LENIENT: an unverified email isn't punished hard, and a plausible fit
- * scores high. invalid/disposable → 0 (unsendable). valid+good → 100,
- * unverified+good → 95, valid+maybe → 90, unverified+maybe → 85.
- * Score >= 80 is auto-included; 0 is auto-excluded; in between is borderline.
+ * 0-100 lead quality score = AI ICP fit ONLY.
+ * Email validity is tracked separately (the verification pill) and drives
+ * exclusion — it is NOT folded into this number. good_fit → 100, maybe → 70,
+ * bad_fit → 30. Score >= 80 auto-includes; below that is borderline → review.
  */
-export function qualityScore(reoonStatus: string | null, verdict: Verdict | null): number {
-  const v = (reoonStatus ?? "unknown").toLowerCase();
-  if (v === "invalid" || v === "disposable") return 0;
-  const verif =
-    v === "valid" || v === "safe" || v === "deliverable" ? 50
-      : v === "risky" || v === "catch_all" || v === "catchall" || v === "accept_all" ? 40
-      : v === "role" ? 40
-      : 45; // unknown / not yet verified — don't penalize unverified leads
-  const fit =
-    verdict === "good_fit" ? 50
-      : verdict === "maybe" ? 40
-      : verdict === "bad_fit" ? 20
-      : 40;
-  return Math.min(100, verif + fit);
+export function qualityScore(verdict: Verdict | null): number {
+  return verdict === "good_fit" ? 100
+    : verdict === "maybe" ? 70
+    : verdict === "bad_fit" ? 30
+    : 70;
+}
+
+/** Emails that can never be sent to → auto-excluded + sent to Excluded Contacts. */
+export function isUnsendableEmail(reoonStatus: string | null): boolean {
+  const v = (reoonStatus ?? "").toLowerCase();
+  return v === "invalid" || v === "disposable";
 }
 
 export const AUTO_INCLUDE_SCORE = 80;
@@ -170,6 +166,7 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
     }
 
     const counts = { good_fit: 0, maybe: 0, bad_fit: 0 };
+    const unsendableEmails: string[] = []; // invalid/disposable → Excluded Contacts
     let index = 0;
     const CONCURRENCY = 4;
 
@@ -181,7 +178,9 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
         try {
           const r = await judgeLead(data.icp, lead);
           counts[r.verdict]++;
-          const score = qualityScore(lead.reoon_status, r.verdict);
+          const score = qualityScore(r.verdict);
+          const unsendable = isUnsendableEmail(lead.reoon_status);
+          if (unsendable) unsendableEmails.push(lead.email);
           await supabase
             .from("leads")
             .update({
@@ -189,16 +188,18 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
               verdict_reason: r.reason,
               verdict_at: new Date().toISOString(),
               quality_score: score,
-              // score >= 80 → auto-include; 0 (invalid/disposable) → auto-exclude;
-              // in between → borderline (neither set) → user decides in review.
-              approved: score >= AUTO_INCLUDE_SCORE,
-              excluded: score === 0,
+              // invalid/disposable email → excluded (goes to Excluded Contacts below).
+              // Otherwise: score >= 80 → auto-include; below → borderline → review.
+              approved: !unsendable && score >= AUTO_INCLUDE_SCORE,
+              excluded: unsendable,
             })
             .eq("id", lead.id)
             .eq("user_id", userId);
         } catch (e: unknown) {
           const msg = e instanceof Error ? e.message : String(e);
-          const score = qualityScore(lead.reoon_status, "maybe");
+          const score = qualityScore("maybe");
+          const unsendable = isUnsendableEmail(lead.reoon_status);
+          if (unsendable) unsendableEmails.push(lead.email);
           await supabase
             .from("leads")
             .update({
@@ -206,8 +207,8 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
               verdict_reason: `Error: ${msg.slice(0, 200)}`,
               verdict_at: new Date().toISOString(),
               quality_score: score,
-              approved: score >= AUTO_INCLUDE_SCORE,
-              excluded: false,
+              approved: !unsendable && score >= AUTO_INCLUDE_SCORE,
+              excluded: unsendable,
             })
             .eq("id", lead.id)
             .eq("user_id", userId);
@@ -218,6 +219,21 @@ export const verdictCampaignLeads = createServerFn({ method: "POST" })
 
     const workers = Array.from({ length: Math.min(CONCURRENCY, leads.length) }, worker);
     await Promise.all(workers);
+
+    // Invalid / disposable emails → Excluded Contacts (suppressions), deduped.
+    if (unsendableEmails.length > 0) {
+      const uniq = [...new Set(unsendableEmails)];
+      const { data: existing } = await supabase
+        .from("suppressions")
+        .select("email")
+        .eq("user_id", userId)
+        .in("email", uniq);
+      const have = new Set((existing ?? []).map((e: any) => e.email));
+      const rows = uniq
+        .filter((email) => !have.has(email))
+        .map((email) => ({ user_id: userId, email, reason: "Invalid / disposable email", campaign_id: data.campaignId }));
+      if (rows.length) await supabase.from("suppressions").insert(rows);
+    }
 
     return { total: leads.length, judged: leads.length, ...counts };
   });
@@ -296,7 +312,8 @@ export const reverdictLead = createServerFn({ method: "POST" })
     if (error || !lead) throw new Error("Lead not found");
 
     const r = await judgeLead(data.icp, lead as LeadForVerdict);
-    const score = qualityScore((lead as LeadForVerdict).reoon_status, r.verdict);
+    const score = qualityScore(r.verdict);
+    const unsendable = isUnsendableEmail((lead as LeadForVerdict).reoon_status);
     await supabase
       .from("leads")
       .update({
@@ -304,11 +321,29 @@ export const reverdictLead = createServerFn({ method: "POST" })
         verdict_reason: r.reason,
         verdict_at: new Date().toISOString(),
         quality_score: score,
-        approved: score >= AUTO_INCLUDE_SCORE,
-        excluded: score === 0,
+        approved: !unsendable && score >= AUTO_INCLUDE_SCORE,
+        excluded: unsendable,
       })
       .eq("id", lead.id)
       .eq("user_id", userId);
+
+    // Invalid / disposable → Excluded Contacts (suppressions), if not already there.
+    if (unsendable) {
+      const { data: existing } = await supabase
+        .from("suppressions")
+        .select("email")
+        .eq("user_id", userId)
+        .eq("email", lead.email)
+        .maybeSingle();
+      if (!existing) {
+        await supabase.from("suppressions").insert({
+          user_id: userId,
+          email: lead.email,
+          reason: "Invalid / disposable email",
+          campaign_id: null,
+        });
+      }
+    }
 
     return r;
   });

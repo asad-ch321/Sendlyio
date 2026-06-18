@@ -219,6 +219,7 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
     const results = await verifyEmailsBatch(leads.map((l) => l.email), 5);
     const breakdown = { ...EMPTY_BREAKDOWN };
     const nowIso = new Date().toISOString();
+    const unsendableEmails: string[] = []; // invalid/disposable → Excluded Contacts
 
     const CHUNK = 25;
     for (let i = 0; i < leads.length; i += CHUNK) {
@@ -229,17 +230,36 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
           const r = chunkResults[j];
           breakdown[r.status] = (breakdown[r.status] ?? 0) + 1;
           const existing = (lead.custom_fields ?? {}) as Record<string, unknown>;
+          const unsendable = r.status === "invalid" || r.status === "disposable";
+          if (unsendable) unsendableEmails.push(lead.email);
+          const update: Record<string, unknown> = {
+            reoon_status: r.status,
+            verified_at: nowIso,
+            custom_fields: { ...existing, reoon_raw: r.raw_status, reoon_error: r.error ?? null },
+          };
+          if (unsendable) update.excluded = true; // invalid email can never be sent
           return supabase
             .from("leads")
-            .update({
-              reoon_status: r.status,
-              verified_at: nowIso,
-              custom_fields: { ...existing, reoon_raw: r.raw_status, reoon_error: r.error ?? null },
-            })
+            .update(update as any)
             .eq("id", lead.id)
             .eq("user_id", userId);
         }),
       );
+    }
+
+    // Invalid / disposable emails → Excluded Contacts (suppressions), deduped.
+    if (unsendableEmails.length > 0) {
+      const uniq = [...new Set(unsendableEmails)];
+      const { data: existing } = await supabase
+        .from("suppressions")
+        .select("email")
+        .eq("user_id", userId)
+        .in("email", uniq);
+      const have = new Set((existing ?? []).map((e: any) => e.email));
+      const rows = uniq
+        .filter((email) => !have.has(email))
+        .map((email) => ({ user_id: userId, email, reason: "Invalid / disposable email", campaign_id: null }));
+      if (rows.length) await supabase.from("suppressions").insert(rows);
     }
 
     return { configured: true, total: leads.length, verified: results.length, breakdown };
