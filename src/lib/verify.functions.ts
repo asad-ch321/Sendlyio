@@ -88,15 +88,21 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
         chunk.map((lead, j) => {
           const r = chunkResults[j];
           breakdown[r.status] = (breakdown[r.status] ?? 0) + 1;
+          const unsendable = r.status === "invalid" || r.status === "disposable";
+          const needsApproval = ["risky", "catch_all", "catchall", "accept_all", "role"].includes(r.status);
+          const update: Record<string, unknown> = {
+            reoon_status: r.status,
+            verified_at: nowIso,
+            custom_fields: r.error
+              ? { reoon_error: r.error, reoon_raw: r.raw_status }
+              : { reoon_raw: r.raw_status },
+          };
+          if (unsendable) update.excluded = true;
+          else if (needsApproval) update.approved = false;
+          else update.approved = true;
           return supabase
             .from("leads")
-            .update({
-              reoon_status: r.status,
-              verified_at: nowIso,
-              custom_fields: r.error
-                ? { reoon_error: r.error, reoon_raw: r.raw_status }
-                : { reoon_raw: r.raw_status },
-            })
+            .update(update as any)
             .eq("id", lead.id)
             .eq("user_id", userId);
         }),
@@ -232,12 +238,17 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
           const existing = (lead.custom_fields ?? {}) as Record<string, unknown>;
           const unsendable = r.status === "invalid" || r.status === "disposable";
           if (unsendable) unsendableEmails.push(lead.email);
+          const needsApproval = ["risky", "catch_all", "catchall", "accept_all", "role"].includes(r.status);
           const update: Record<string, unknown> = {
             reoon_status: r.status,
             verified_at: nowIso,
             custom_fields: { ...existing, reoon_raw: r.raw_status, reoon_error: r.error ?? null },
           };
-          if (unsendable) update.excluded = true; // invalid email can never be sent
+          // Verification drives sendability: invalid → excluded; risky/role → needs approval;
+          // valid / unknown → cleared to send.
+          if (unsendable) update.excluded = true;
+          else if (needsApproval) update.approved = false;
+          else update.approved = true;
           return supabase
             .from("leads")
             .update(update as any)

@@ -446,7 +446,7 @@ export function ImportCsvDialog({
 
     let skippedNoEmail = 0;
     let skippedBadEmail = 0;
-    const valid = rows
+    let valid = rows
       .map((r) => {
         const lead: Record<string, string> = {
           email: "", first_name: "", last_name: "", company: "", title: "", website: "", linkedin: "",
@@ -497,6 +497,31 @@ export function ImportCsvDialog({
       );
     }
 
+    // Dedupe: skip emails already in the user's leads or Excluded Contacts (no double-emailing).
+    let skippedDuplicate = 0;
+    {
+      const candidateEmails = [...new Set(valid.map((v) => v.email))];
+      const db = supabase as any;
+      const [{ data: existingLeads }, { data: existingSupp }] = await Promise.all([
+        db.from("leads").select("email").eq("user_id", u.user.id).in("email", candidateEmails),
+        db.from("suppressions").select("email").eq("user_id", u.user.id).in("email", candidateEmails),
+      ]);
+      const have = new Set<string>([
+        ...((existingLeads ?? []) as { email: string }[]).map((r) => (r.email ?? "").toLowerCase()),
+        ...((existingSupp ?? []) as { email: string }[]).map((r) => (r.email ?? "").toLowerCase()),
+      ]);
+      if (have.size) {
+        const before = valid.length;
+        valid = valid.filter((v) => !have.has(v.email));
+        skippedDuplicate = before - valid.length;
+      }
+    }
+
+    if (valid.length === 0) {
+      setImporting(false);
+      return toast.error(`Nothing to import — all ${skippedDuplicate} were already in your leads / Excluded Contacts.`);
+    }
+
     const chunkSize = 200;
     let inserted = 0;
     const insertedIds: string[] = [];
@@ -507,8 +532,11 @@ export function ImportCsvDialog({
       inserted += chunk.length;
       for (const row of (ins ?? []) as { id: string }[]) insertedIds.push(row.id);
     }
-    const skipped = rows.length - valid.length;
-    toast.success(`Imported ${inserted} leads${skipped > 0 ? ` · ${skipped} skipped` : ""}`);
+    const skipNotes: string[] = [];
+    if (skippedDuplicate) skipNotes.push(`${skippedDuplicate} already existed`);
+    const badRows = skippedNoEmail + skippedBadEmail;
+    if (badRows) skipNotes.push(`${badRows} bad/empty email`);
+    toast.success(`Imported ${inserted} leads${skipNotes.length ? ` · skipped ${skipNotes.join(", ")}` : ""}`);
 
     // Verify emails right away so the list shows valid/invalid immediately.
     if (insertedIds.length > 0) {
