@@ -19,7 +19,6 @@ import { ArrowLeft, ArrowRight, Sparkles, Plus, Trash2, Loader2, Save, ShieldChe
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { VerifyLeadsPanel } from "@/components/campaigns/VerifyLeadsPanel";
 import { EnrichLeadsPanel } from "@/components/campaigns/EnrichLeadsPanel";
-import { VerdictPanel } from "@/components/campaigns/VerdictPanel";
 import { GenerateEmailsPanel } from "@/components/campaigns/GenerateEmailsPanel";
 import { ApprovalGatePanel } from "@/components/campaigns/ApprovalGatePanel";
 import { InboxReadinessPanel } from "@/components/campaigns/InboxReadinessPanel";
@@ -51,7 +50,7 @@ export const Route = createFileRoute("/_authenticated/campaigns/$id")({
   component: CampaignDetail,
 });
 
-const WIZARD_STEPS = ["Recipients", "Verify", "Enrich", "Qualify", "Write emails", "Approve & launch"];
+const WIZARD_STEPS = ["Recipients", "Verify", "Enrich", "Write emails", "Approve & launch"];
 
 function CampaignDetail() {
   const { id } = useParams({ from: "/_authenticated/campaigns/$id" });
@@ -356,18 +355,16 @@ function CampaignDetail() {
       <div className="space-y-6">
         {wizardStep === 0 && recipientsSection}
 
-        {wizardStep === 1 && <VerifyLeadsPanel key={`verify-${leadsVersion}`} campaignId={id} />}
-
-        {wizardStep === 2 && <EnrichLeadsPanel key={`enrich-${leadsVersion}`} campaignId={id} />}
-
-        {wizardStep === 3 && (
+        {wizardStep === 1 && (
           <>
-            <VerdictPanel campaignId={id} />
+            <VerifyLeadsPanel key={`verify-${leadsVersion}`} campaignId={id} />
             <ReviewLeadsPanel campaignId={id} onChange={refreshLeads} />
           </>
         )}
 
-        {wizardStep === 4 && (
+        {wizardStep === 2 && <EnrichLeadsPanel key={`enrich-${leadsVersion}`} campaignId={id} />}
+
+        {wizardStep === 3 && (
           <>
       <section className="space-y-4">
         <div className="flex items-center justify-between">
@@ -397,7 +394,7 @@ function CampaignDetail() {
           </>
         )}
 
-        {wizardStep === 5 && (
+        {wizardStep === 4 && (
           <>
             <ApprovalGatePanel campaignId={id} />
             <InboxReadinessPanel campaignId={id} />

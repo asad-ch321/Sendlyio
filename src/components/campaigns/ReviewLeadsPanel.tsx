@@ -7,13 +7,6 @@ import { Loader2, UserCheck, Check, X, AlertTriangle } from "lucide-react";
 
 type Props = { campaignId: string; onChange?: () => void };
 
-function scoreCls(s: number | null) {
-  const n = s ?? 0;
-  if (n >= 60) return "text-warning";
-  if (n >= 40) return "text-warning";
-  return "text-destructive";
-}
-
 function verifPill(status: string | null) {
   const s = (status ?? "").toLowerCase();
   if (!s || s === "unknown") return null;
@@ -69,10 +62,10 @@ export function ReviewLeadsPanel({ campaignId, onChange }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <UserCheck className="size-5 text-warning" /> Leads to review ({leads.length})
+            <UserCheck className="size-5 text-warning" /> Needs your approval ({leads.length})
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            These didn't auto-qualify (score under 80 — risky email or an uncertain fit). Add the ones you want, skip the rest to Excluded Contacts.
+            These have a risky email (catch-all / uncertain — may bounce). Add the ones you want to email anyway; skip the rest to Excluded Contacts.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -88,9 +81,6 @@ export function ReviewLeadsPanel({ campaignId, onChange }: Props) {
       <div className="divide-y divide-border/40 overflow-hidden rounded-xl border">
         {leads.map((l) => (
           <div key={l.id} className="flex flex-wrap items-center gap-3 p-3">
-            <div className={`w-10 shrink-0 text-center text-sm font-bold ${scoreCls(l.quality_score)}`}>
-              {l.quality_score ?? "—"}
-            </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-sm font-medium">{l.email}</span>

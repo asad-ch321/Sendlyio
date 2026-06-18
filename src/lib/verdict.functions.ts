@@ -374,15 +374,16 @@ export const getReviewLeads = createServerFn({ method: "POST" })
   .inputValidator((d) => ProgressInput.parse(d))
   .handler(async ({ data, context }): Promise<ReviewLead[]> => {
     const { supabase, userId } = context;
+    // "Needs approval" = leads held back by verification (risky email): not yet
+    // approved, not excluded. (AI qualify/scoring is gone — sendability = verification.)
     const { data: leads, error } = await supabase
       .from("leads")
       .select("id, email, first_name, last_name, company, title, reoon_status, ai_verdict, verdict_reason, quality_score")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
-      .not("ai_verdict", "is", null)
       .eq("approved", false)
       .eq("excluded", false)
-      .order("quality_score", { ascending: false });
+      .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return (leads ?? []) as ReviewLead[];
   });

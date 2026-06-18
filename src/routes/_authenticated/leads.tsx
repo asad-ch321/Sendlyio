@@ -9,7 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle, ShieldCheck } from "lucide-react";
+import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle, ShieldCheck, Check, MailX } from "lucide-react";
 import { AddLeadDialog, ImportCsvDialog, type Campaign } from "@/components/leads/LeadDialogs";
 import { verifyLeadsByIds } from "@/lib/verify.functions";
 
@@ -32,7 +32,13 @@ type Lead = {
   verdict_reason: string | null;
   quality_score: number | null;
   list_id: string | null;
+  approved: boolean;
+  excluded: boolean;
 };
+
+const RISKY_STATUSES = ["risky", "role", "catch_all", "catchall", "accept_all"];
+const needsApproval = (l: Lead) =>
+  !l.approved && !l.excluded && RISKY_STATUSES.includes((l.reoon_status ?? "").toLowerCase());
 
 type LeadList = { id: string; name: string };
 
@@ -117,6 +123,7 @@ function LeadsPage() {
     if (filterList !== "all" && l.list_id !== filterList) return false;
     if (filterVerif === "verified" && isUnverified(l)) return false;
     if (filterVerif === "unverified" && !isUnverified(l)) return false;
+    if (filterVerif === "needs_approval" && !needsApproval(l)) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -161,6 +168,37 @@ function LeadsPage() {
     setLeads((prev) => prev.map((l) => (selected.has(l.id) ? { ...l, campaign_id } : l)));
     const cName = campaigns.find((c) => c.id === value)?.name;
     toast.success(campaign_id ? `${ids.length} lead${ids.length === 1 ? "" : "s"} added to ${cName ?? "campaign"}` : `${ids.length} removed from campaign`);
+    clearSelection();
+  };
+
+  const bulkApprove = async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    const { error } = await (supabase as any).from("leads").update({ approved: true }).in("id", ids);
+    if (error) return toast.error(error.message);
+    setLeads((prev) => prev.map((l) => (selected.has(l.id) ? { ...l, approved: true } : l)));
+    toast.success(`Approved ${ids.length} — now clear to send`);
+    clearSelection();
+  };
+
+  const bulkExclude = async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!confirm(`Move ${ids.length} lead${ids.length === 1 ? "" : "s"} to Excluded Contacts?`)) return;
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const emails = leads.filter((l) => selected.has(l.id)).map((l) => l.email);
+    const db = supabase as any;
+    const { data: existing } = await db.from("suppressions").select("email").eq("user_id", u.user.id).in("email", emails);
+    const have = new Set((existing ?? []).map((e: any) => (e.email ?? "").toLowerCase()));
+    const rows = emails.filter((e) => !have.has(e.toLowerCase())).map((email) => ({
+      user_id: u.user!.id, email, reason: "Excluded from Leads", campaign_id: null,
+    }));
+    if (rows.length) await db.from("suppressions").insert(rows);
+    const { error } = await db.from("leads").update({ excluded: true }).in("id", ids);
+    if (error) return toast.error(error.message);
+    setLeads((prev) => prev.map((l) => (selected.has(l.id) ? { ...l, excluded: true } : l)));
+    toast.success(`Moved ${ids.length} to Excluded Contacts`);
     clearSelection();
   };
 
@@ -286,6 +324,7 @@ function LeadsPage() {
             <SelectItem value="all">All emails</SelectItem>
             <SelectItem value="verified">Verified</SelectItem>
             <SelectItem value="unverified">Unverified</SelectItem>
+            <SelectItem value="needs_approval">Needs approval</SelectItem>
           </SelectContent>
         </Select>
         {lists.length > 0 && (
@@ -342,6 +381,12 @@ function LeadsPage() {
           </Select>
           <Button variant="outline" size="sm" disabled={verifying} onClick={() => verifyLeadsNow(Array.from(selected))}>
             {verifying ? <Loader2 className="mr-1 size-4 animate-spin" /> : <ShieldCheck className="mr-1 size-4" />}Verify
+          </Button>
+          <Button variant="outline" size="sm" onClick={bulkApprove} className="text-success">
+            <Check className="mr-1 size-4" />Approve
+          </Button>
+          <Button variant="outline" size="sm" onClick={bulkExclude}>
+            <MailX className="mr-1 size-4" />Exclude
           </Button>
           <Button variant="outline" size="sm" onClick={bulkDelete} className="text-destructive">
             <Trash2 className="mr-1 size-4" />Delete

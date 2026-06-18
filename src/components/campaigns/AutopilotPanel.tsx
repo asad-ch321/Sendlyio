@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { verifyCampaignLeads } from "@/lib/verify.functions";
 import { enrichCampaignLeads } from "@/lib/enrich.functions";
-import { verdictCampaignLeads, getReviewLeads, decideReviewLeads, type ReviewLead } from "@/lib/verdict.functions";
+import { getReviewLeads, decideReviewLeads, type ReviewLead } from "@/lib/verdict.functions";
 import { generateCampaignEmails, getGenerationProgress } from "@/lib/generate.functions";
 import { listCampaignDrafts, bulkSetStatus, type DraftsResponse } from "@/lib/approval.functions";
 import { launchCampaign } from "@/lib/send/scheduler.functions";
@@ -33,21 +33,19 @@ type Props = {
   onLaunched: () => void;
 };
 
-type StageKey = "verify" | "enrich" | "qualify" | "generate";
+type StageKey = "verify" | "enrich" | "generate";
 type StageState = "todo" | "running" | "done" | "skipped" | "error";
 type Phase = "init" | "idle" | "running" | "review" | "launched";
 
 const STAGES: { key: StageKey; label: string; desc: string }[] = [
-  { key: "verify", label: "Verify emails", desc: "Checking deliverability so we don't email dead inboxes" },
+  { key: "verify", label: "Verify emails", desc: "Reoon checks deliverability — invalid out, risky held for your OK" },
   { key: "enrich", label: "Enrich leads", desc: "Reading each prospect's website & LinkedIn" },
-  { key: "qualify", label: "Qualify leads", desc: "AI scores each lead against your ideal customer" },
-  { key: "generate", label: "Write emails", desc: "AI drafts 3 personalized emails per good-fit lead" },
+  { key: "generate", label: "Write emails", desc: "AI writes the first email for each verified lead" },
 ];
 
 export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, onLaunched }: Props) {
   const callVerify = useServerFn(verifyCampaignLeads);
   const callEnrich = useServerFn(enrichCampaignLeads);
-  const callVerdict = useServerFn(verdictCampaignLeads);
   const callGenerate = useServerFn(generateCampaignEmails);
   const callGenProgress = useServerFn(getGenerationProgress);
   const callDrafts = useServerFn(listCampaignDrafts);
@@ -58,7 +56,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
 
   const [phase, setPhase] = useState<Phase>("init");
   const [stages, setStages] = useState<Record<StageKey, StageState>>({
-    verify: "todo", enrich: "todo", qualify: "todo", generate: "todo",
+    verify: "todo", enrich: "todo", generate: "todo",
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftsResponse | null>(null);
@@ -142,7 +140,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       try {
         const gp = (await callGenProgress({ data: { campaignId } })) as { total_drafts: number; leads_pending: number };
         if (gp.total_drafts > 0 && gp.leads_pending === 0) {
-          setStages({ verify: "done", enrich: "done", qualify: "done", generate: "done" });
+          setStages({ verify: "done", enrich: "done", generate: "done" });
           await Promise.all([loadDrafts(), loadReview()]);
           setPhase("review");
           return;
@@ -177,24 +175,15 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       setStage("enrich", "skipped"); // non-fatal — generation still works with basic data
     }
 
-    // Stage 3 — Qualify (required: needs an ICP, produces approved leads)
-    setStage("qualify", "running");
+    // Stage 3 — Generate the first email for each verified (approved) lead.
+    // No AI scoring/qualify anymore — sendability comes from verification.
+    // ICP is still needed for the email COPY.
     if (!icp || icp.trim().length < 10) {
-      setStage("qualify", "error");
-      setErrorMsg("No ideal-customer (ICP) was set for this campaign. Recreate it via the AI agent, or set it in Advanced → Qualify.");
+      setStage("generate", "error");
+      setErrorMsg("No ideal-customer (ICP) was set for this campaign. Recreate it via the AI agent, or open Advanced to set it.");
       setPhase("running");
       return;
     }
-    try {
-      await callVerdict({ data: { campaignId, icp: icp.trim() } });
-      setStage("qualify", "done");
-    } catch (e) {
-      setStage("qualify", "error");
-      setErrorMsg(e instanceof Error ? e.message : "AI qualification failed");
-      return;
-    }
-
-    // Stage 4 — Generate emails for approved leads
     setStage("generate", "running");
     try {
       await callGenerate({ data: { campaignId } });
@@ -360,10 +349,10 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-sm font-semibold">
-                    <UserCheck className="size-4 text-warning" /> Leads to review ({reviewLeads.length})
+                    <UserCheck className="size-4 text-warning" /> Needs your approval ({reviewLeads.length})
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    These didn't auto-qualify — a risky email or an uncertain fit. Add the ones you want and autopilot writes their emails too.
+                    These have a risky email (catch-all / uncertain — may bounce). Add the ones you want to email anyway and autopilot writes their emails; skip the rest to Excluded Contacts.
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
