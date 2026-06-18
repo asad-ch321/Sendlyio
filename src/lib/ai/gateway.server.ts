@@ -121,7 +121,13 @@ export function looseJsonParse<T = any>(text: string): T {
   }
 }
 
-/** Ask for a JSON object. Forces JSON mode + strips markdown fences. */
+/**
+ * Ask for a JSON object. We rely on the prompt ("return ONLY valid JSON") +
+ * looseJsonParse to extract it, and deliberately do NOT send `response_format`:
+ * some gateway models (e.g. deepseek-v4-pro) reject it with a 400
+ * invalid_request_error, which previously broke spam-check and made every
+ * qualify call fall back to "maybe".
+ */
 export async function callGatewayJson<T = any>(opts: {
   model?: string;
   system: string;
@@ -131,9 +137,8 @@ export async function callGatewayJson<T = any>(opts: {
 }): Promise<T> {
   const r = await callGateway({
     model: opts.model,
-    system: opts.system,
+    system: `${opts.system}\n\nRespond with ONLY the JSON object — no markdown, no commentary.`,
     messages: [{ role: "user", content: opts.user }],
-    response_format: { type: "json_object" },
     max_tokens: opts.max_tokens ?? 1024,
     temperature: opts.temperature ?? 0.3,
   });
