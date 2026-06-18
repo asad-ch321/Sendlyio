@@ -165,15 +165,16 @@ Write 3 emails for this specific prospect.`;
 
   const r = await callGateway({
     model: MODELS.batch,
-    system: system + skillPrompt,
+    // NOTE: do NOT send response_format here — deepseek-v4-pro rejects it on the
+    // gateway (400), which made every lead's generation fail. The system prompt
+    // already demands JSON; looseJsonParse extracts it defensively.
+    system: system + skillPrompt + "\n\nReturn ONLY the JSON object — no markdown, no prose.",
     messages: [{ role: "user", content: user }],
-    response_format: { type: "json_object" },
     max_tokens: 3500,
   });
 
-  // Gemini occasionally wraps JSON in markdown fences or pads it with prose even
-  // in json_object mode, and long 3-email payloads can need extra tokens — parse
-  // defensively instead of a raw JSON.parse.
+  // Models sometimes wrap JSON in markdown fences or pad it with prose, and long
+  // 3-email payloads can need extra tokens — parse defensively, not raw JSON.parse.
   const parsed = looseJsonParse<Partial<EmailTriple>>(r.text);
 
   const slot = (s: { subject?: string; body?: string } | undefined, fallbackSubj: string) => ({
