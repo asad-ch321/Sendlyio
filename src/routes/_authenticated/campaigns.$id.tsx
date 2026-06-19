@@ -373,6 +373,7 @@ function CampaignDetail() {
             status={campaign.status}
             onLaunched={load}
           />
+          <InboxReadinessPanel campaignId={id} />
           <div className="flex justify-center">
             <Button variant="ghost" size="sm" onClick={() => setShowAdvanced(true)}>Advanced controls →</Button>
           </div>
