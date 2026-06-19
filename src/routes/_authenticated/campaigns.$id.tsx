@@ -311,10 +311,14 @@ function CampaignDetail() {
                   {testing ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                   Send test to me
                 </Button>
-                <Button onClick={onLaunch} disabled={launching || steps.length === 0 || (stats?.approved ?? 0) === 0} className="gradient-primary text-white">
-                  {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                  Launch campaign
-                </Button>
+                {/* In Autopilot, launch happens via "Approve & send all" — hide the
+                    manual Launch button so the two don't confuse. */}
+                {!(campaign.auto_mode && !showAdvanced) && (
+                  <Button onClick={onLaunch} disabled={launching || steps.length === 0 || (stats?.approved ?? 0) === 0} className="gradient-primary text-white">
+                    {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                    Launch campaign
+                  </Button>
+                )}
               </>
             ) : campaign.status === "active" ? (
               <Button variant="outline" onClick={onPause}>Pause</Button>
