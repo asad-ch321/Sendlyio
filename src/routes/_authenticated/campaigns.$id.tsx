@@ -59,6 +59,7 @@ function CampaignDetail() {
   const [steps, setSteps] = useState<Sequence[]>([]);
   const [loading, setLoading] = useState(true);
   const [leadCount, setLeadCount] = useState(0);
+  const [tempCounts, setTempCounts] = useState({ cold: 0, warm: 0, hot: 0, lost: 0 });
   const [stats, setStats] = useState<{ queued: number; sent: number; failed: number; approved: number; stopped: number; replied: number; nextSendAt: string | null } | null>(null);
   const [launching, setLaunching] = useState(false);
   const [smtpMissingImap, setSmtpMissingImap] = useState<SmtpInboxMissingImap[]>([]);
@@ -84,6 +85,19 @@ function CampaignDetail() {
     setCampaign(campaignRow);
     setSteps((s as Sequence[]) ?? []);
     setLeadCount(count ?? 0);
+
+    // Temperature breakdown for this campaign (cold/warm/hot/lost).
+    const { data: tempRows } = await (supabase as any)
+      .from("leads").select("temperature").eq("campaign_id", id);
+    const tc = { cold: 0, warm: 0, hot: 0, lost: 0 };
+    for (const r of (tempRows ?? []) as { temperature: string | null }[]) {
+      const t = (r.temperature ?? "cold").toLowerCase();
+      if (t === "warm") tc.warm++;
+      else if (t === "hot") tc.hot++;
+      else if (t === "lost") tc.lost++;
+      else tc.cold++;
+    }
+    setTempCounts(tc);
 
     // Look up SMTP inboxes without IMAP configured (for warning banner).
     let q = supabase
@@ -331,6 +345,15 @@ function CampaignDetail() {
             <StatTile label="Failed" value={stats.failed} accent="text-destructive" />
             <StatTile label="Stopped" value={stats.stopped} />
             <StatTile label="Next send" value={stats.nextSendAt ? new Date(stats.nextSendAt).toLocaleString() : "—"} small />
+          </div>
+        )}
+
+        {leadCount > 0 && (
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatTile label="🔥 Hot" value={tempCounts.hot} accent="text-destructive" />
+            <StatTile label="Warm" value={tempCounts.warm} accent="text-warning" />
+            <StatTile label="Cold" value={tempCounts.cold} />
+            <StatTile label="Lost" value={tempCounts.lost} />
           </div>
         )}
       </div>

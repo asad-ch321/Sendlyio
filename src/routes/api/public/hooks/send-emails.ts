@@ -120,12 +120,21 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
 
             // Lead recipient + verification gate
             if (!email.lead_id) throw new Error("No lead on email");
-            const { data: lead } = await supabaseAdmin
+            const { data: lead } = await (supabaseAdmin as any)
               .from("leads")
-              .select("id, email, first_name, last_name, company, title, website, linkedin, enrichment, reoon_status")
+              .select("id, email, first_name, last_name, company, title, website, linkedin, enrichment, reoon_status, approved")
               .eq("id", email.lead_id)
               .maybeSingle();
             if (!lead?.email) throw new Error("Lead missing email");
+
+            // Sendability gate: a risky lead must be explicitly approved first.
+            if (lead.approved === false) {
+              await supabaseAdmin
+                .from("emails")
+                .update({ status: "failed", error_message: "blocked: lead not approved" })
+                .eq("id", email.id);
+              continue;
+            }
 
             // Verification-status gate
             const vs = (lead.reoon_status ?? null) as string | null;
