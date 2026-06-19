@@ -49,42 +49,28 @@ function plainBody(args: BuildArgs): string {
   const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(args.body);
   const text = looksLikeHtml ? args.body.replace(/<[^>]+>/g, "") : args.body;
   const unsubUrl = `${args.appUrl}/api/public/unsubscribe?t=${encodeURIComponent(args.unsubscribeToken)}`;
-  return `${text}\n\n---\nUnsubscribe: ${unsubUrl}\n`;
+  return `${text}\n\nNot interested? Unsubscribe: ${unsubUrl}`;
 }
 
-// Build raw RFC 2822 multipart message for Gmail API.
+// Build a raw RFC 2822 message for the Gmail API.
+// Deliverability: PLAIN-TEXT only (no HTML part, no tracking pixel) so cold emails
+// look like a personal 1:1 message and land in Primary, not Promotions. Opt-out is
+// carried by the List-Unsubscribe header + a single quiet line in plainBody().
 export function buildRfc2822(args: BuildArgs): string {
-  const boundary = `=_lov_${Math.random().toString(36).slice(2)}`;
   const headers = [
     `From: ${formatAddress(args.fromEmail, args.fromName)}`,
     `To: ${formatAddress(args.toEmail, args.toName)}`,
     `Subject: ${args.subject}`,
     `MIME-Version: 1.0`,
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    `Content-Type: text/plain; charset="UTF-8"`,
+    `Content-Transfer-Encoding: 7bit`,
     `List-Unsubscribe: <${args.appUrl}/api/public/unsubscribe?t=${encodeURIComponent(args.unsubscribeToken)}>`,
     `List-Unsubscribe-Post: List-Unsubscribe=One-Click`,
   ];
   if (args.inReplyTo) headers.push(`In-Reply-To: ${args.inReplyTo}`);
   if (args.references) headers.push(`References: ${args.references}`);
 
-  const text = plainBody(args);
-  const html = buildHtmlBody(args);
-  const body = [
-    `--${boundary}`,
-    `Content-Type: text/plain; charset="UTF-8"`,
-    `Content-Transfer-Encoding: 7bit`,
-    ``,
-    text,
-    `--${boundary}`,
-    `Content-Type: text/html; charset="UTF-8"`,
-    `Content-Transfer-Encoding: 7bit`,
-    ``,
-    html,
-    `--${boundary}--`,
-    ``,
-  ].join("\r\n");
-
-  return headers.join("\r\n") + "\r\n\r\n" + body;
+  return headers.join("\r\n") + "\r\n\r\n" + plainBody(args);
 }
 
 export function base64Url(s: string): string {

@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { decryptToken } from "@/lib/oauth-crypto.server";
-import { buildHtmlBody, type BuildArgs } from "./message-builder.server";
+import { type BuildArgs } from "./message-builder.server";
 
 type SmtpInbox = {
   id: string;
@@ -30,14 +30,10 @@ export async function sendViaSmtp(
     },
   });
 
-  const fullArgs: BuildArgs = {
-    ...args,
-    fromEmail: inbox.email,
-    fromName: inbox.display_name,
-  };
-
   const unsubUrl = `${args.appUrl}/api/public/unsubscribe?t=${encodeURIComponent(args.unsubscribeToken)}`;
-  const html = buildHtmlBody(fullArgs);
+  // Deliverability: send a PLAIN-TEXT email that looks like a personal 1:1 message
+  // (no HTML, no tracking pixel, no loud footer) so it lands in Primary, not Promotions.
+  // Compliance/opt-out is carried by the List-Unsubscribe header + one quiet line.
   const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(args.body);
   const text = looksLikeHtml ? args.body.replace(/<[^>]+>/g, "") : args.body;
 
@@ -47,8 +43,8 @@ export async function sendViaSmtp(
       : inbox.email,
     to: args.toName ? `"${args.toName}" <${args.toEmail}>` : args.toEmail,
     subject: args.subject,
-    text: `${text}\n\n---\nUnsubscribe: ${unsubUrl}\n`,
-    html,
+    text: `${text}\n\nNot interested? Unsubscribe: ${unsubUrl}`,
+    // No `html` field on purpose — plain-text only for inbox placement.
     headers: {
       "List-Unsubscribe": `<${unsubUrl}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
