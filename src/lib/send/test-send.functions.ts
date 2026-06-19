@@ -6,13 +6,17 @@ import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 
 const Input = z.object({ campaignId: z.string().uuid() });
 
-/** Fill merge tags with friendly sample values for a preview send. */
-function fillSample(s: string): string {
+/** Fill merge tags + signature placeholders with real/sample values for a preview send. */
+function fillSample(s: string, senderName: string): string {
   return (s ?? "")
     .replace(/\{\{\s*first_name\s*\}\}/gi, "there")
     .replace(/\{\{\s*last_name\s*\}\}/gi, "")
     .replace(/\{\{\s*company\s*\}\}/gi, "your company")
-    .replace(/\s+,/g, ",");
+    .replace(/\{\{\s*sender_name\s*\}\}/gi, senderName)
+    .replace(/\[\s*your name\s*\]/gi, senderName)
+    .replace(/\[\s*name\s*\]/gi, senderName)
+    .replace(/\[\s*your company\s*\]/gi, "your company")
+    .replace(/[ \t]+,/g, ",");
 }
 
 /**
@@ -29,15 +33,39 @@ export const sendTestEmail = createServerFn({ method: "POST" })
     const toEmail = au.user?.email;
     if (!toEmail) throw new Error("Couldn't find your account email to send the test to.");
 
-    const { data: step } = await supabase
-      .from("sequences")
+    const { data: prof } = await supabase
+      .from("profiles").select("sender_name").eq("id", userId).maybeSingle();
+    const senderName = (prof?.sender_name ?? "").trim() || "Me";
+
+    // Prefer a real generated draft (what actually sends) so the test matches reality;
+    // fall back to the sequence step template if nothing's generated yet.
+    let rawSubject = "";
+    let rawBody = "";
+    const { data: draft } = await (supabase as any)
+      .from("emails")
       .select("subject, body")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
-      .order("step_order", { ascending: true })
+      .eq("step_order", 0)
+      .eq("status", "draft")
       .limit(1)
       .maybeSingle();
-    if (!step?.body) throw new Error("Write your first email step (with a body) before sending a test.");
+    if (draft?.body) {
+      rawSubject = draft.subject ?? "";
+      rawBody = draft.body;
+    } else {
+      const { data: step } = await supabase
+        .from("sequences")
+        .select("subject, body")
+        .eq("campaign_id", data.campaignId)
+        .eq("user_id", userId)
+        .order("step_order", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (!step?.body) throw new Error("Write your first email (or run Autopilot to generate one) before sending a test.");
+      rawSubject = step.subject ?? "";
+      rawBody = step.body;
+    }
 
     const { data: inbox } = await supabase
       .from("inboxes")
@@ -52,8 +80,8 @@ export const sendTestEmail = createServerFn({ method: "POST" })
     const args = {
       toEmail,
       toName: null,
-      subject: `[TEST] ${fillSample(step.subject || "Test email")}`,
-      body: fillSample(step.body),
+      subject: `[TEST] ${fillSample(rawSubject || "Test email", senderName)}`,
+      body: fillSample(rawBody, senderName),
       trackingToken: "",
       unsubscribeToken: "",
       appUrl,
