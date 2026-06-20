@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { Button } from "@/components/ui/button";
 import {
-  Inbox, Sparkles, Shield, Zap, Mail, BarChart3, Clock, GitBranch,
-  Bot, Filter, MailCheck, Globe2,
+  Inbox, Sparkles, ShieldCheck, Clock, Send,
+  Bot, Wand2, Mail, MailCheck, BadgeCheck, Flame, FlaskConical, BarChart3,
 } from "lucide-react";
 
 export const Route = createFileRoute("/features")({
@@ -11,27 +11,27 @@ export const Route = createFileRoute("/features")({
   head: () => ({
     meta: [
       { title: "Features — Sendlyio AI Cold Email Platform" },
-      { name: "description", content: "Unlimited inboxes, AI personalization, warmup, reply detection, and analytics — everything you need to scale cold email safely." },
-      { property: "og:title", content: "Sendlyio Features — AI Cold Email That Replies" },
-      { property: "og:description", content: "Unlimited inboxes, AI sequences, warmup, reply detection, and analytics in one platform." },
+      { name: "description", content: "An AI agent that builds your campaign, verified leads, plain-text emails that land in Primary, deliverability tooling, and reply detection with AI drafts — all in one platform." },
+      { property: "og:title", content: "Sendlyio Features — AI Cold Email on Autopilot" },
+      { property: "og:description", content: "AI campaign agent, autopilot pipeline, email verification, SPF/DKIM/DMARC checker, and reply detection in one platform." },
     ],
     links: [{ rel: "canonical", href: "/features" }],
   }),
 });
 
 const features = [
-  { icon: Inbox, title: "Unlimited inboxes", desc: "Connect as many Gmail, Outlook, or SMTP inboxes as you need. Auto-rotate sends to protect deliverability." },
-  { icon: Sparkles, title: "AI personalization", desc: "Generate subject lines, openers, and full sequences tailored to each lead from their company, role, and signals." },
-  { icon: Shield, title: "Inbox health scoring", desc: "Real-time deliverability score per inbox. Auto-pause when bounces spike. Built-in warmup keeps reputation high." },
-  { icon: Zap, title: "Smart scheduling", desc: "Per-timezone send windows, business hours, daily caps, and human-like delays between emails." },
-  { icon: Mail, title: "Reply detection", desc: "Auto-stop sequences the moment a prospect replies. Never send to bounced or unsubscribed leads." },
-  { icon: BarChart3, title: "Pipeline analytics", desc: "Open, click, reply, and meeting rates per campaign, sequence, inbox, and step. See what's working." },
-  { icon: Bot, title: "AI campaign agent", desc: "Tell the agent your offer and ICP. It writes the sequences, builds the lead list, and launches the campaign." },
-  { icon: Filter, title: "Email verification", desc: "Built-in real-time verification blocks risky and invalid addresses before they hit your inbox." },
-  { icon: MailCheck, title: "Smart reply triage", desc: "AI categorizes every reply — interested, not now, unsubscribe, out of office — and drafts responses." },
-  { icon: Clock, title: "Auto follow-ups", desc: "Multi-step sequences with conditional logic. Different paths based on opens, replies, and clicks." },
-  { icon: GitBranch, title: "A/B testing", desc: "Test subject lines, openers, and CTAs across variants. Winner promoted automatically." },
-  { icon: Globe2, title: "Custom domains", desc: "Connect tracking domains and warm-up subdomains. Full control over how your emails show up." },
+  { icon: Bot, title: "AI campaign agent", desc: "Tell the agent your offer and ICP in a chat. It builds the campaign and writes the full email sequence with you." },
+  { icon: Wand2, title: "Autopilot pipeline", desc: "One approval runs everything: verify leads, enrich, write each email, then send — no per-step clicking." },
+  { icon: Inbox, title: "Multi-inbox sending", desc: "Connect Gmail, Outlook, Yahoo, Zoho, or any SMTP/IMAP inbox with an app password. Rotate sends to protect deliverability." },
+  { icon: BadgeCheck, title: "Email verification", desc: "Built-in verification blocks invalid and risky addresses before sending, and auto-excludes them from future campaigns." },
+  { icon: ShieldCheck, title: "Deliverability tooling", desc: "Live SPF / DKIM / DMARC checker, inbox warmup, health scoring, and auto-pause when bounce rates climb." },
+  { icon: Mail, title: "Lands in Primary", desc: "Plain-text emails with no tracking pixels or loud footers, so your outreach reaches Primary instead of Promotions or spam." },
+  { icon: MailCheck, title: "Reply detection + AI drafts", desc: "Sequences stop the moment a prospect replies. AI classifies each reply — interested, not now, OOO, unsubscribe — and drafts a response." },
+  { icon: Flame, title: "Lead temperature", desc: "Leads move from cold to hot as they engage and reply, so you always know who to follow up with first." },
+  { icon: Clock, title: "Smart scheduling", desc: "Per-timezone send windows, business hours, daily caps, and human-like delays between emails." },
+  { icon: Send, title: "Lazy follow-ups", desc: "Multi-step sequences where each follow-up is written just in time — and never sent once a prospect has replied." },
+  { icon: FlaskConical, title: "A/B testing", desc: "Test subject lines and openers across variants to see what earns more replies (Growth and Agency plans)." },
+  { icon: BarChart3, title: "Campaign analytics", desc: "Track sends, replies, and reply rate per campaign and inbox, so you can double down on what works." },
 ];
 
 function FeaturesPage() {
