@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ReportBugDialog } from "@/components/ReportBugDialog";
+import { DomainSetupGuide } from "@/components/DomainSetupGuide";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
@@ -143,6 +144,8 @@ function Dashboard() {
           )}
         </div>
       </div>
+
+      <DomainSetupGuide />
 
       {(bugs?.length ?? 0) > 0 && (
         <div className="glass rounded-2xl p-6">
