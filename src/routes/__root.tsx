@@ -10,6 +10,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
+import { PostHogTracker } from "@/lib/analytics/posthog";
 
 import appCss from "../styles.css?url";
 
@@ -109,6 +110,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
+          <PostHogTracker />
           <main><Outlet /></main>
           <Toaster richColors position="top-right" />
         </TooltipProvider>

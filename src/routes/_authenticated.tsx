@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-mark.png";
 import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
+import { identifyUser } from "@/lib/analytics/posthog";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
@@ -59,6 +60,11 @@ function AuthLayout() {
         }
       });
   }, [user, loading, router]);
+
+  // Tag analytics events with the logged-in user so funnels/retention work.
+  useEffect(() => {
+    if (user) identifyUser(user.id, { email: user.email });
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
