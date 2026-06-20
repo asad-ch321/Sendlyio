@@ -38,6 +38,7 @@ import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedInboxesRouteImport } from './routes/_authenticated/inboxes'
+import { Route as AuthenticatedDomainSetupRouteImport } from './routes/_authenticated/domain-setup'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
@@ -214,6 +215,12 @@ const AuthenticatedInboxesRoute = AuthenticatedInboxesRouteImport.update({
   path: '/inboxes',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedDomainSetupRoute =
+  AuthenticatedDomainSetupRouteImport.update({
+    id: '/domain-setup',
+    path: '/domain-setup',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -405,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/domain-setup': typeof AuthenticatedDomainSetupRoute
   '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
@@ -464,6 +472,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/domain-setup': typeof AuthenticatedDomainSetupRoute
   '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
   '/replies': typeof AuthenticatedRepliesRoute
@@ -525,6 +534,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/domain-setup': typeof AuthenticatedDomainSetupRoute
   '/_authenticated/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
@@ -587,6 +597,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/billing'
     | '/dashboard'
+    | '/domain-setup'
     | '/inboxes'
     | '/leads'
     | '/replies'
@@ -646,6 +657,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/billing'
     | '/dashboard'
+    | '/domain-setup'
     | '/inboxes'
     | '/leads'
     | '/replies'
@@ -706,6 +718,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics'
     | '/_authenticated/billing'
     | '/_authenticated/dashboard'
+    | '/_authenticated/domain-setup'
     | '/_authenticated/inboxes'
     | '/_authenticated/leads'
     | '/_authenticated/replies'
@@ -985,6 +998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInboxesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/domain-setup': {
+      id: '/_authenticated/domain-setup'
+      path: '/domain-setup'
+      fullPath: '/domain-setup'
+      preLoaderRoute: typeof AuthenticatedDomainSetupRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -1257,6 +1277,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDomainSetupRoute: typeof AuthenticatedDomainSetupRoute
   AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRouteWithChildren
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
@@ -1273,6 +1294,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDomainSetupRoute: AuthenticatedDomainSetupRoute,
   AuthenticatedInboxesRoute: AuthenticatedInboxesRouteWithChildren,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,

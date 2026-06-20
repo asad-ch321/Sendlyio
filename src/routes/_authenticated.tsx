@@ -7,7 +7,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-mark.png";
@@ -24,6 +24,7 @@ const nav = [
   { title: "Replies", url: "/replies", icon: MessageSquare },
   { title: "Leads", url: "/leads", icon: Users },
   { title: "Inboxes", url: "/inboxes", icon: Inbox },
+  { title: "Domain Setup", url: "/domain-setup", icon: MailCheck },
   { title: "Excluded Contacts", url: "/suppressions", icon: MailX },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
 
