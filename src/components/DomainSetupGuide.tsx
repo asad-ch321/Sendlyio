@@ -34,6 +34,7 @@ export function DomainSetupGuide({ defaultDomain }: { defaultDomain?: string }) 
     "";
 
   const [domain, setDomain] = useState(inboxDomain);
+  const [selector, setSelector] = useState("");
   const [result, setResult] = useState<DomainAuthResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +51,8 @@ export function DomainSetupGuide({ defaultDomain }: { defaultDomain?: string }) 
     setLoading(true);
     setError(null);
     try {
-      const r = await check({ data: { domain: d } });
+      const sel = selector.trim();
+      const r = await check({ data: { domain: d, ...(sel ? { selector: sel } : {}) } });
       setResult(r);
     } catch (e: any) {
       setError(e?.message ?? "Couldn't check that domain. Try again.");
@@ -87,6 +89,21 @@ export function DomainSetupGuide({ defaultDomain }: { defaultDomain?: string }) 
           {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Search className="mr-2 size-4" />}
           Check my domain
         </Button>
+      </div>
+
+      <div className="mt-2">
+        <Input
+          value={selector}
+          onChange={(e) => setSelector(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") run(); }}
+          placeholder="DKIM selector (optional, e.g. google or lark2606191055)"
+          className="h-9 text-sm"
+        />
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Some providers (e.g. Lark/Feishu, custom setups) use a non-standard DKIM selector we
+          can't auto-detect. If DKIM shows "Missing" but you've set it up, enter your selector here
+          (the part before <code>._domainkey</code> in your provider's DKIM record) and check again.
+        </p>
       </div>
 
       {error && (

@@ -71,9 +71,17 @@ export type DomainAuthResult = {
 
 export const checkDomainAuth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ domain: z.string().min(3).max(253) }).parse(d))
+  .inputValidator((d) =>
+    z.object({
+      domain: z.string().min(3).max(253),
+      // Optional DKIM selector for providers that use a custom/non-standard one
+      // (e.g. Lark's "lark2606191055"), which can't be auto-detected.
+      selector: z.string().max(120).optional(),
+    }).parse(d),
+  )
   .handler(async ({ data }): Promise<DomainAuthResult> => {
     const domain = cleanDomain(data.domain);
+    const userSelector = data.selector?.trim().replace(/\._domainkey.*$/i, "").replace(/\.$/, "") || "";
 
     // SPF + DMARC + MX in parallel.
     const [rootTxt, dmarcTxt, mx] = await Promise.all([
@@ -92,10 +100,14 @@ export const checkDomainAuth = createServerFn({ method: "POST" })
       .map((a) => a.replace(/^\d+\s+/, "").replace(/\.$/, ""))
       .filter(Boolean);
 
-    // DKIM — probe common selectors (TXT and CNAME), stop at first hit.
+    // DKIM — check the user-supplied selector first (if any), then probe common
+    // selectors (TXT and CNAME), stopping at the first hit.
     let dkimSelector: string | null = null;
     let dkimValue: string | null = null;
-    for (const sel of COMMON_DKIM_SELECTORS) {
+    const selectorsToTry = userSelector
+      ? [userSelector, ...COMMON_DKIM_SELECTORS.filter((s) => s !== userSelector)]
+      : COMMON_DKIM_SELECTORS;
+    for (const sel of selectorsToTry) {
       const host = `${sel}._domainkey.${domain}`;
       const [txt, cname] = await Promise.all([doh(host, "TXT"), doh(host, "CNAME")]);
       const hit =
