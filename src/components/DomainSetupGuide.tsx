@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/accordion";
 import {
   CheckCircle2, XCircle, ShieldCheck, Loader2, Search, Mail, AlertTriangle,
+  Gauge, ExternalLink,
 } from "lucide-react";
 
 /**
@@ -154,6 +155,36 @@ export function DomainSetupGuide({ defaultDomain }: { defaultDomain?: string }) 
           </div>
         </div>
       )}
+
+      {/* Inbox placement / spam-rate monitoring via Google Postmaster Tools */}
+      <Card className="mt-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <Gauge className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <div className="font-semibold">Track your spam rate &amp; reputation</div>
+            <p className="text-xs text-muted-foreground">
+              DNS records prove your domain is set up — but only Gmail can tell you how often your
+              mail actually lands in spam. Add {domain.trim() ? <strong>{domain.trim()}</strong> : "your sending domain"} to
+              Google Postmaster Tools (free) to see your spam rate, domain &amp; IP reputation, and
+              authentication pass rates. One-time setup: add the domain there and verify it.
+            </p>
+          </div>
+        </div>
+        <Button
+          asChild
+          variant="outline"
+          className="shrink-0"
+        >
+          <a
+            href="https://postmaster.google.com/managedomains"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Google Postmaster
+            <ExternalLink className="ml-2 size-4" />
+          </a>
+        </Button>
+      </Card>
 
       {/* How-to */}
       <Accordion type="single" collapsible className="mt-4">
