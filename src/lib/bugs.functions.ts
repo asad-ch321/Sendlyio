@@ -56,13 +56,19 @@ export const submitBugReport = createServerFn({ method: "POST" })
 
     // Email the admin (best-effort — never fail the submission on email issues).
     try {
+      const esc = (s: string) =>
+        String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       const img = data.imageUrl
-        ? `<p style="margin:0 0 12px"><a href="${data.imageUrl}">View attached screenshot</a></p>`
+        ? `<p style="margin:0 0 12px"><a href="${esc(data.imageUrl)}">View attached screenshot</a></p>`
         : "";
       const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px">
   <div style="font-weight:800;font-size:18px;color:#7c3aed;margin-bottom:16px">Sendlyio — Bug report</div>
-  <p style="margin:0 0 6px;color:#64748b;font-size:13px">From: ${reporterEmail ?? userId}</p>
-  <p style="margin:0 0 16px;color:#0f172a;font-size:15px;line-height:1.6;white-space:pre-wrap">${data.message.replace(/</g, "&lt;")}</p>
+  <p style="margin:0 0 6px;color:#64748b;font-size:13px">From: ${esc(reporterEmail ?? userId)}</p>
+  <p style="margin:0 0 16px;color:#0f172a;font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(data.message)}</p>
   ${img}
   <p style="margin:24px 0 0"><a href="${appUrl()}/admin/bugs" style="display:inline-block;background:#7c3aed;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:8px">Open in admin panel</a></p>
 </div>`;

@@ -66,8 +66,10 @@ export const adminSendBroadcast = createServerFn({ method: "POST" })
     if (data.target_type === "user" && !data.target_value) throw new Error("user target_value required");
     if (data.target_type === "plan" && !data.target_value) throw new Error("plan target_value required");
 
-    // Use admin client to call the SECURITY DEFINER RPC bound to admin via context
-    const { data: result, error } = await context.supabase.rpc("send_admin_broadcast", {
+    // Service-role RPC (locked to service_role). Admin already verified above;
+    // the function also re-checks has_role(_admin,'admin') as defense in depth.
+    const { data: result, error } = await (supabaseAdmin.rpc as any)("send_admin_broadcast", {
+      _admin: context.userId,
       _title: data.title,
       _body: (data.body ?? "") as string,
       _link: (data.link ?? "") as string,

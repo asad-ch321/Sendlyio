@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendViaGmail } from "@/lib/send/gmail-sender.server";
 import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { secureToken } from "@/lib/secure-token";
@@ -624,8 +625,8 @@ export const approveDraft = createServerFn({ method: "POST" })
       scheduled_at: new Date().toISOString(),
     });
 
-    // 9. Bump inbox daily counter
-    await sb.rpc("increment_inbox_send_count", { _inbox_id: inbox.id });
+    // 9. Bump inbox daily counter (service-role: RPC is locked to service_role)
+    await supabaseAdmin.rpc("increment_inbox_send_count", { _inbox_id: inbox.id });
 
     // 10. Mark draft sent
     const { error: updErr } = await sb
