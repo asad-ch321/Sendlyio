@@ -328,6 +328,36 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_ledger: {
+        Row: {
+          balance_after: number
+          created_at: string
+          delta: number
+          id: string
+          reason: string
+          ref: string | null
+          user_id: string
+        }
+        Insert: {
+          balance_after: number
+          created_at?: string
+          delta: number
+          id?: string
+          reason: string
+          ref?: string | null
+          user_id: string
+        }
+        Update: {
+          balance_after?: number
+          created_at?: string
+          delta?: number
+          id?: string
+          reason?: string
+          ref?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       email_events: {
         Row: {
           created_at: string
@@ -462,6 +492,7 @@ export type Database = {
           inbox_id: string | null
           lead_id: string | null
           message_id: string | null
+          needs_generation: boolean
           open_count: number
           opened_at: string | null
           replied_at: string | null
@@ -488,6 +519,7 @@ export type Database = {
           inbox_id?: string | null
           lead_id?: string | null
           message_id?: string | null
+          needs_generation?: boolean
           open_count?: number
           opened_at?: string | null
           replied_at?: string | null
@@ -514,6 +546,7 @@ export type Database = {
           inbox_id?: string | null
           lead_id?: string | null
           message_id?: string | null
+          needs_generation?: boolean
           open_count?: number
           opened_at?: string | null
           replied_at?: string | null
@@ -753,6 +786,27 @@ export type Database = {
         }
         Relationships: []
       }
+      lead_lists: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       leads: {
         Row: {
           ai_verdict: string | null
@@ -762,6 +816,7 @@ export type Database = {
           campaign_id: string | null
           company: string | null
           created_at: string
+          credit_charged: boolean
           custom_fields: Json | null
           email: string
           enable_web_enrichment: boolean
@@ -774,9 +829,11 @@ export type Database = {
           last_bounce_reason: string | null
           last_name: string | null
           linkedin: string | null
+          list_id: string | null
           quality_score: number | null
           reoon_status: string | null
           status: string
+          temperature: string
           title: string | null
           updated_at: string
           user_id: string
@@ -793,6 +850,7 @@ export type Database = {
           campaign_id?: string | null
           company?: string | null
           created_at?: string
+          credit_charged?: boolean
           custom_fields?: Json | null
           email: string
           enable_web_enrichment?: boolean
@@ -805,9 +863,11 @@ export type Database = {
           last_bounce_reason?: string | null
           last_name?: string | null
           linkedin?: string | null
+          list_id?: string | null
           quality_score?: number | null
           reoon_status?: string | null
           status?: string
+          temperature?: string
           title?: string | null
           updated_at?: string
           user_id: string
@@ -824,6 +884,7 @@ export type Database = {
           campaign_id?: string | null
           company?: string | null
           created_at?: string
+          credit_charged?: boolean
           custom_fields?: Json | null
           email?: string
           enable_web_enrichment?: boolean
@@ -836,9 +897,11 @@ export type Database = {
           last_bounce_reason?: string | null
           last_name?: string | null
           linkedin?: string | null
+          list_id?: string | null
           quality_score?: number | null
           reoon_status?: string | null
           status?: string
+          temperature?: string
           title?: string | null
           updated_at?: string
           user_id?: string
@@ -853,6 +916,13 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "lead_lists"
             referencedColumns: ["id"]
           },
         ]
@@ -1040,9 +1110,11 @@ export type Database = {
       profiles: {
         Row: {
           business_info: Json
+          business_memory: Json
           company_description: string | null
           company_website: string | null
           created_at: string
+          credits_balance: number
           email: string | null
           email_notifications: boolean
           icp: Json
@@ -1061,9 +1133,11 @@ export type Database = {
         }
         Insert: {
           business_info?: Json
+          business_memory?: Json
           company_description?: string | null
           company_website?: string | null
           created_at?: string
+          credits_balance?: number
           email?: string | null
           email_notifications?: boolean
           icp?: Json
@@ -1082,9 +1156,11 @@ export type Database = {
         }
         Update: {
           business_info?: Json
+          business_memory?: Json
           company_description?: string | null
           company_website?: string | null
           created_at?: string
+          credits_balance?: number
           email?: string | null
           email_notifications?: boolean
           icp?: Json
@@ -1918,6 +1994,15 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      grant_credits: {
+        Args: {
+          p_amount: number
+          p_reason: string
+          p_ref?: string
+          p_user: string
+        }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1948,6 +2033,7 @@ export type Database = {
       }
       send_admin_broadcast: {
         Args: {
+          _admin: string
           _body: string
           _link: string
           _severity: string
@@ -1956,6 +2042,15 @@ export type Database = {
           _title: string
         }
         Returns: Json
+      }
+      spend_credits: {
+        Args: {
+          p_amount: number
+          p_reason: string
+          p_ref?: string
+          p_user: string
+        }
+        Returns: boolean
       }
     }
     Enums: {

@@ -549,6 +549,9 @@ export function ImportCsvDialog({
           const bad = (b.invalid ?? 0) + (b.disposable ?? 0);
           toast.success(`Verified ${res.total} email${res.total === 1 ? "" : "s"} · ${b.valid ?? 0} valid${bad ? `, ${bad} bad` : ""}`);
         }
+        if (res?.skipped > 0) {
+          toast.error(`Out of credits — ${res.skipped} contact${res.skipped === 1 ? "" : "s"} not processed. Top up in Billing to continue.`);
+        }
       } catch {
         toast.message("Imported — but email verification couldn’t run just now. You can re-verify later.");
       }

@@ -30,8 +30,8 @@ function TermsPage() {
           <h2>Eligibility</h2>
           <p>You must be at least 18 years old to create an account or use Sendlyio. By using the service you represent that you meet this age requirement.</p>
 
-          <h2>Free trial</h2>
-          <p>New accounts may start with a 14-day free trial. No credit card is required to begin the trial. At the end of the trial you may choose a paid plan to continue using paid features.</p>
+          <h2>Credits &amp; free credits</h2>
+          <p>New accounts start with 100 free credits — no credit card required. Sendlyio is credit-based: 1 credit equals 1 contact processed (email verification and AI-written email). Paid plans include a monthly credit allowance, and additional credits can be purchased as one-time top-ups. Monthly credits may roll over for a limited period while your subscription is active; purchased top-up credits do not expire.</p>
 
           <h2>Acceptable use</h2>
           <ul className="list-disc space-y-1 pl-5">

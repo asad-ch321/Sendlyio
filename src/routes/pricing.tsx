@@ -16,8 +16,8 @@ import { useCheckout, paddleConfigured } from "@/lib/paddle/client";
 import { useAuth } from "@/hooks/use-auth";
 
 const faqs = [
-  { q: "Is there a free trial?", a: "Yes — every paid plan includes a 14-day free trial. No credit card required to start." },
-  { q: "Can I add more inboxes?", a: "Yes. Additional inboxes are $20/mo each and can be added from your billing settings — no need to upgrade your whole plan." },
+  { q: "How do credits work?", a: "1 credit = 1 contact (email verification + AI-written email). Every account starts with 100 free credits — no card required. Paid plans include monthly credits, and you can top up anytime; top-up credits never expire." },
+  { q: "What happens if I run out of credits?", a: "Your campaigns simply pause for new contacts until you top up or your monthly credits renew. You're never charged for more than you buy." },
   { q: "Do you provide email warmup?", a: "Yes. Built-in warmup is included on Starter, Growth, and Agency. It runs automatically and keeps your reputation high." },
   { q: "Can I cancel anytime?", a: "Yes. No contracts. Cancel from your dashboard in one click. See our refund policy for the 7-day money-back window." },
   { q: "Who processes the payments?", a: "Payments are processed by Paddle, our merchant of record. Paddle handles VAT, sales tax, and compliance automatically." },
@@ -28,9 +28,9 @@ export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
       { title: "Pricing — Sendlyio Cold Email Plans" },
-      { name: "description", content: "Simple, transparent pricing for cold email at scale. Paid plans from $29/mo, plus a free plan and a 14-day free trial." },
+      { name: "description", content: "Simple, credit-based pricing for cold email at scale. 1 credit = 1 contact. Paid plans from $29/mo, plus 100 free credits to start." },
       { property: "og:title", content: "Pricing — Sendlyio" },
-      { property: "og:description", content: "Simple, transparent pricing for cold email at scale. Paid plans from $29/mo, plus a free plan and a 14-day free trial." },
+      { property: "og:description", content: "Simple, credit-based pricing for cold email at scale. 1 credit = 1 contact. Paid plans from $29/mo, plus 100 free credits to start." },
       { property: "og:url", content: "https://sendlyio.com/pricing" },
     ],
     links: [{ rel: "canonical", href: "https://sendlyio.com/pricing" }],
@@ -100,7 +100,7 @@ function PricingPage() {
           Simple, <span className="text-gradient">transparent pricing</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          Pick a plan that fits your outbound volume. Every plan includes a 14-day free trial — no credit card required.
+          Pay only for what you use — <span className="font-semibold text-foreground">1 credit = 1 contact</span>. Start free with 100 credits, no credit card required.
         </p>
 
         <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border/50 bg-background/40 p-1">
@@ -146,6 +146,9 @@ function PricingPage() {
                   <span className="text-4xl font-extrabold">{price}</span>
                   <span className="text-sm text-muted-foreground">{cadence}</span>
                 </div>
+                <div className="mt-1 text-sm font-semibold text-primary">
+                  {p.ai_credits.toLocaleString()} credits / month
+                </div>
                 <ul className="mt-6 space-y-3">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-start gap-2 text-sm">
@@ -159,7 +162,7 @@ function PricingPage() {
                   variant={highlight ? "default" : "outline"}
                   onClick={() => handleCta(p)}
                 >
-                  Start 14-day trial
+                  Get started
                 </Button>
               </div>
             );

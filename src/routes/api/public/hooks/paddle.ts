@@ -245,32 +245,104 @@ async function handleTransactionEvent(
   data: PaddleEvent["data"],
 ) {
   const customData = (data.custom_data ?? {}) as Record<string, string>;
-  const userId = customData.user_id;
-  if (!userId) {
-    // Renewal transactions may not carry custom_data; fall back to subscription_id lookup.
-    const subId = data.subscription_id ?? null;
-    if (!subId) return;
+  const subId = data.subscription_id ?? null;
+
+  // Resolve the user: from custom_data first, else via the subscription (renewals
+  // don't carry custom_data).
+  let userId: string | undefined = customData.user_id;
+  if (!userId && subId) {
     const { data: sub } = await admin
       .from("subscriptions")
       .select("user_id")
       .eq("paddle_subscription_id", subId)
       .maybeSingle();
-    if (!sub) return;
-    console.log("[paddle-webhook]", type, "for subscription", subId, "user", sub.user_id);
+    userId = sub?.user_id ?? undefined;
+  }
+  if (!userId) {
+    console.warn("[paddle-webhook]", type, "could not resolve user");
     return;
   }
   console.log("[paddle-webhook]", type, "user", userId);
+
+  if (type === "transaction.payment_failed") {
+    try {
+      const { notifyUser } = await import("@/lib/notifications.server");
+      await notifyUser(userId, { type: "billing", title: "Payment failed", body: "We couldn't process your last payment. Please update your card.", link: "/billing", severity: "error" });
+    } catch (e) {
+      console.error("[paddle-webhook] notify failed", e);
+    }
+    return;
+  }
+
+  // transaction.completed → add credits.
+  let granted = 0;
+  let grantReason = "";
+  const topupCredits = Number(customData.credits ?? "0");
+  if (topupCredits > 0) {
+    // One-time top-up pack (custom_data.credits set on the checkout).
+    granted = topupCredits;
+    grantReason = "topup";
+    await grantCreditsViaAdmin(admin, userId, topupCredits, "topup", String(data.id ?? ""));
+  } else if (subId) {
+    // Subscription billing (first payment or renewal) → the plan's monthly credits.
+    const priceId = data.items?.[0]?.price?.id ?? null;
+    const credits = priceId ? await resolvePlanGrant(admin, priceId) : 0;
+    if (credits > 0) {
+      granted = credits;
+      grantReason = "monthly_grant";
+      await grantCreditsViaAdmin(admin, userId, credits, "monthly_grant", subId);
+    }
+  }
+
   try {
     const { notifyUser } = await import("@/lib/notifications.server");
-    if (type === "transaction.completed") {
-      await notifyUser(userId, { type: "billing", title: "Payment received", body: "Thanks! Your payment was processed successfully.", link: "/billing", severity: "success" });
-    } else if (type === "transaction.payment_failed") {
-      await notifyUser(userId, { type: "billing", title: "Payment failed", body: "We couldn't process your last payment. Please update your card.", link: "/billing", severity: "error" });
-    }
+    const body = granted > 0
+      ? `Thanks! ${granted.toLocaleString()} credits have been added to your account.`
+      : "Thanks! Your payment was processed successfully.";
+    await notifyUser(userId, { type: "billing", title: "Payment received", body, link: "/billing", severity: "success" });
   } catch (e) {
     console.error("[paddle-webhook] notify failed", e);
   }
-  // Future: insert invoice record, increment failed-payment counter, send email.
+  if (granted > 0) console.log("[paddle-webhook] granted", granted, grantReason, "to", userId);
+}
+
+/** Add credits via the service-role-only grant_credits() RPC (records the ledger). */
+async function grantCreditsViaAdmin(
+  admin: ReturnType<typeof createClient<Database>>,
+  userId: string,
+  amount: number,
+  reason: string,
+  ref: string,
+) {
+  if (amount <= 0) return;
+  const { error } = await (admin.rpc as any)("grant_credits", {
+    p_user: userId,
+    p_amount: amount,
+    p_reason: reason,
+    p_ref: ref || null,
+  });
+  if (error) console.error("[paddle-webhook] grant_credits failed", reason, error);
+}
+
+/**
+ * Monthly credits to grant for a paid price id.
+ * Monthly price → plan.ai_credits; yearly price → 12× (a full year up front).
+ */
+async function resolvePlanGrant(
+  admin: ReturnType<typeof createClient<Database>>,
+  priceId: string,
+): Promise<number> {
+  const { data, error } = await admin
+    .from("plans")
+    .select("ai_credits, paddle_price_yearly_id")
+    .or(`paddle_price_monthly_id.eq.${priceId},paddle_price_yearly_id.eq.${priceId}`)
+    .maybeSingle();
+  if (error || !data) {
+    if (error) console.error("[paddle-webhook] plan credits lookup failed", error);
+    return 0;
+  }
+  const isYearly = data.paddle_price_yearly_id === priceId;
+  return (data.ai_credits ?? 0) * (isYearly ? 12 : 1);
 }
 
 async function resolvePlanIdFromPriceId(

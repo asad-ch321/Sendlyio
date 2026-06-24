@@ -23,8 +23,8 @@ function RefundPage() {
         <p className="mt-3 text-sm text-muted-foreground">Last updated: May 21, 2026</p>
 
         <div className="prose prose-invert mt-10 max-w-none space-y-6 text-muted-foreground [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground [&_a]:text-primary [&_a]:underline">
-          <h2>14-day free trial</h2>
-          <p>Every paid plan starts with a 14-day free trial. No credit card required to start. You will only be charged after the trial ends and you choose to continue.</p>
+          <h2>Free credits to start</h2>
+          <p>Every new account starts with 100 free credits — no credit card required. 1 credit equals 1 contact (email verification + AI-written email), so you can try Sendlyio end to end before paying. You are only charged when you choose a paid plan or buy a credit top-up.</p>
 
           <h2>7-day money-back guarantee</h2>
           <p>If you are not satisfied with Sendlyio, you may request a full refund within <strong>7 days</strong> of your first paid charge. To request a refund, email <a href="mailto:support@sendlyio.com">support@sendlyio.com</a> from the email address on your account with the subject "Refund request". Refunds are processed within 5–10 business days back to the original payment method.</p>

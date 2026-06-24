@@ -206,7 +206,7 @@ function PricingTeaser() {
     <section className="mx-auto max-w-5xl px-6 pb-24">
       <div className="mx-auto mb-12 max-w-2xl text-center">
         <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">Simple, scale-friendly pricing</h2>
-        <p className="mt-3 text-muted-foreground">Start free. Upgrade when your pipeline takes off. Every paid plan includes a 14-day free trial.</p>
+        <p className="mt-3 text-muted-foreground">Start free with 100 credits. Pay only for what you use — 1 credit = 1 contact. Upgrade or top up when your pipeline takes off.</p>
       </div>
       {plans.length === 0 ? (
         <div className="grid gap-6 md:grid-cols-3" aria-hidden>

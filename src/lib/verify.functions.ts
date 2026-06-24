@@ -8,6 +8,7 @@ import {
   verifyEmailsBatch,
   type ReoonStatus,
 } from "./reoon.server";
+import { getCreditBalance, spendCredits } from "./credits.server";
 
 const CampaignIdInput = z.object({ campaignId: z.string().uuid() });
 const LeadIdInput = z.object({ leadId: z.string().uuid() });
@@ -54,16 +55,47 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
     if (campErr || !camp) throw new Error("Campaign not found");
 
     // Pull unverified leads
-    const { data: leads, error: leadsErr } = await supabase
+    const { data: allLeads, error: leadsErr } = await supabase
       .from("leads")
-      .select("id, email")
+      .select("id, email, credit_charged")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
       .is("reoon_status", null);
     if (leadsErr) throw new Error(leadsErr.message);
 
-    if (!leads || leads.length === 0) {
-      return { total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    if (!allLeads || allLeads.length === 0) {
+      return { total: 0, verified: 0, skipped: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    }
+
+    // Credits: 1 per contact, billed once. Charge the uncharged leads up to the
+    // available balance; the remainder is left for next time (out of credits).
+    const uncharged = allLeads.filter((l) => !(l as any).credit_charged);
+    let skipped = 0;
+    if (uncharged.length > 0) {
+      const balance = await getCreditBalance(userId);
+      const affordable = Math.min(uncharged.length, balance);
+      if (affordable > 0) {
+        const ok = await spendCredits(userId, affordable, "spend", "campaign_verify");
+        if (ok) {
+          const chargedIds = uncharged.slice(0, affordable).map((l) => l.id);
+          await supabase
+            .from("leads")
+            .update({ credit_charged: true } as any)
+            .in("id", chargedIds)
+            .eq("user_id", userId);
+        }
+      }
+      skipped = uncharged.length - affordable;
+    }
+    const chargedSet = new Set(
+      allLeads
+        .filter((l) => (l as any).credit_charged)
+        .map((l) => l.id)
+        .concat(uncharged.slice(0, uncharged.length - skipped).map((l) => l.id)),
+    );
+    const leads = allLeads.filter((l) => chargedSet.has(l.id));
+    if (leads.length === 0) {
+      return { total: 0, verified: 0, skipped, breakdown: { ...EMPTY_BREAKDOWN } };
     }
 
     // Move campaign to verifying state (best-effort)
@@ -116,7 +148,7 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
       .eq("id", data.campaignId)
       .eq("user_id", userId);
 
-    return { total: leads.length, verified: results.length, breakdown };
+    return { total: leads.length, verified: results.length, skipped, breakdown };
   });
 
 /**
@@ -211,15 +243,48 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
       return { configured: false, total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };
     }
 
-    const { data: leads, error } = await supabase
+    const { data: allLeads, error } = await supabase
       .from("leads")
-      .select("id, email, custom_fields")
+      .select("id, email, custom_fields, credit_charged")
       .in("id", data.leadIds)
       .eq("user_id", userId)
       .or("reoon_status.is.null,reoon_status.eq.unknown");
     if (error) throw new Error(error.message);
-    if (!leads || leads.length === 0) {
-      return { configured: true, total: 0, verified: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    if (!allLeads || allLeads.length === 0) {
+      return { configured: true, total: 0, verified: 0, skipped: 0, breakdown: { ...EMPTY_BREAKDOWN } };
+    }
+
+    // Credits: 1 per contact, billed once (credit_charged flag). Charge the
+    // not-yet-charged leads up to the available balance; anything beyond the
+    // balance is left unprocessed and reported as `skipped` (out of credits).
+    const uncharged = allLeads.filter((l) => !(l as any).credit_charged);
+    let skipped = 0;
+    if (uncharged.length > 0) {
+      const balance = await getCreditBalance(userId);
+      const affordable = Math.min(uncharged.length, balance);
+      if (affordable > 0) {
+        const ok = await spendCredits(userId, affordable, "spend", "import_verify");
+        if (ok) {
+          const chargedIds = uncharged.slice(0, affordable).map((l) => l.id);
+          await supabase
+            .from("leads")
+            .update({ credit_charged: true } as any)
+            .in("id", chargedIds)
+            .eq("user_id", userId);
+        }
+      }
+      skipped = uncharged.length - affordable;
+    }
+    // Process only the leads we could pay for: already-charged + newly-charged.
+    const chargedSet = new Set(
+      allLeads
+        .filter((l) => (l as any).credit_charged)
+        .map((l) => l.id)
+        .concat(uncharged.slice(0, uncharged.length - skipped).map((l) => l.id)),
+    );
+    const leads = allLeads.filter((l) => chargedSet.has(l.id));
+    if (leads.length === 0) {
+      return { configured: true, total: 0, verified: 0, skipped, breakdown: { ...EMPTY_BREAKDOWN } };
     }
 
     const results = await verifyEmailsBatch(leads.map((l) => l.email), 5);
@@ -273,5 +338,5 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
       if (rows.length) await supabase.from("suppressions").insert(rows);
     }
 
-    return { configured: true, total: leads.length, verified: results.length, breakdown };
+    return { configured: true, total: leads.length, verified: results.length, skipped, breakdown };
   });

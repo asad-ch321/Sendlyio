@@ -221,7 +221,7 @@ function LeadsPage() {
     if (ids.length === 0 || verifying) return;
     setVerifying(true);
     const toastId = toast.loading(`Verifying ${ids.length} email${ids.length === 1 ? "" : "s"}…`);
-    let done = 0, valid = 0, bad = 0, notConfigured = false;
+    let done = 0, valid = 0, bad = 0, skipped = 0, notConfigured = false;
     const CHUNK = 100;
     try {
       for (let i = 0; i < ids.length; i += CHUNK) {
@@ -232,7 +232,9 @@ function LeadsPage() {
         valid += b.valid ?? 0;
         bad += (b.invalid ?? 0) + (b.disposable ?? 0);
         done += res?.total ?? 0;
+        skipped += res?.skipped ?? 0;
         toast.loading(`Verifying… ${Math.min(i + CHUNK, ids.length)}/${ids.length}`, { id: toastId });
+        if (skipped > 0) break; // out of credits — stop early
       }
     } catch (e: any) {
       toast.error(e?.message ?? "Verification failed", { id: toastId });
@@ -242,6 +244,8 @@ function LeadsPage() {
     }
     if (notConfigured) {
       toast.error("Email verification isn’t set up (no Reoon key).", { id: toastId });
+    } else if (skipped > 0) {
+      toast.error(`Out of credits — ${skipped} contact${skipped === 1 ? "" : "s"} not processed. Top up in Billing to continue.`, { id: toastId });
     } else {
       toast.success(`Verified ${done} · ${valid} valid${bad ? `, ${bad} bad` : ""}`, { id: toastId });
     }

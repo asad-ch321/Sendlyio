@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Loader2, ExternalLink, Check, AlertTriangle } from "lucide-react";
+import { Loader2, ExternalLink, Check, AlertTriangle, Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import {
   getPaddlePortalUrl,
   type PlanDTO,
 } from "@/lib/paddle/subscription.functions";
+import { getMyCredits, listTopupPacks, type TopupPack } from "@/lib/credits.functions";
 import { useCheckout, usePaddleConfigured } from "@/lib/paddle/client";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -65,12 +66,16 @@ function BillingPage() {
   const fetchSub = useServerFn(getMySubscription);
   const fetchPlans = useServerFn(listPublicPlans);
   const fetchPortal = useServerFn(getPaddlePortalUrl);
+  const fetchCredits = useServerFn(getMyCredits);
+  const fetchPacks = useServerFn(listTopupPacks);
 
   const subQ = useQuery({ queryKey: ["my-subscription"], queryFn: () => fetchSub() });
   const plansQ = useQuery({ queryKey: ["public-plans"], queryFn: () => fetchPlans() });
+  const creditsQ = useQuery({ queryKey: ["my-credits"], queryFn: () => fetchCredits() });
+  const packsQ = useQuery({ queryKey: ["topup-packs"], queryFn: () => fetchPacks() });
 
   const [cycle, setCycle] = useState<"monthly" | "annual">(search.cycle ?? "monthly");
-  const { openCheckout } = useCheckout();
+  const { openCheckout, openTopupCheckout } = useCheckout();
   const { checked: paddleChecked, configured: paddleConfigured } = usePaddleConfigured();
 
   const portalMut = useMutation({
@@ -82,15 +87,37 @@ function BillingPage() {
   // Success toast on checkout return
   const toastedRef = useRef(false);
   useEffect(() => {
-    if (search.checkout === "success" && !toastedRef.current) {
+    if ((search.checkout === "success" || search.checkout === "topup") && !toastedRef.current) {
       toastedRef.current = true;
-      toast.success("Subscription activated! It may take a few seconds to reflect.");
+      toast.success(
+        search.checkout === "topup"
+          ? "Payment received! Your credits will appear in a few seconds."
+          : "Subscription activated! It may take a few seconds to reflect.",
+      );
       // Refetch a few times — Paddle webhook is async
-      const id = setInterval(() => subQ.refetch(), 3000);
+      const id = setInterval(() => { subQ.refetch(); creditsQ.refetch(); }, 3000);
       const stop = setTimeout(() => clearInterval(id), 15000);
       return () => { clearInterval(id); clearTimeout(stop); };
     }
-  }, [search.checkout, subQ]);
+  }, [search.checkout, subQ, creditsQ]);
+
+  const handleBuyTopup = async (pack: TopupPack) => {
+    if (!user) return;
+    if (!paddleConfigured) {
+      toast.error("Checkout not configured. Please contact support.");
+      return;
+    }
+    if (!pack.paddle_price_id) {
+      toast.error(`${pack.name} pack isn't available yet.`);
+      return;
+    }
+    await openTopupCheckout({
+      priceId: pack.paddle_price_id,
+      userEmail: user.email ?? "",
+      userId: user.id,
+      credits: pack.credits,
+    });
+  };
 
   // Auto-open checkout when arriving from signup with ?plan=...&autocheckout=1
   const autoOpenedRef = useRef(false);
@@ -169,7 +196,46 @@ function BillingPage() {
     <div className="mx-auto max-w-7xl space-y-8">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">Billing</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Manage your plan, payment method, and invoices.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Manage your plan, credits, and invoices.</p>
+      </div>
+
+      {/* Credits */}
+      <div className="glass rounded-2xl p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="grid size-12 place-items-center rounded-xl bg-primary/10">
+              <Coins className="size-6 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Credits balance</p>
+              <p className="text-3xl font-extrabold tabular-nums">
+                {(creditsQ.data?.balance ?? 0).toLocaleString()}
+              </p>
+            </div>
+          </div>
+          <p className="max-w-xs text-xs text-muted-foreground">
+            1 credit = 1 contact (verify + AI email). Top up anytime — top-up credits never expire.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          {(packsQ.data?.packs ?? []).map((pack) => (
+            <div key={pack.id} className="rounded-xl border border-border/50 p-5 text-center">
+              <h3 className="font-semibold">{pack.name}</h3>
+              <div className="mt-1 text-2xl font-extrabold">{pack.credits.toLocaleString()}</div>
+              <div className="text-xs text-muted-foreground">credits</div>
+              <div className="mt-3 text-lg font-bold">{fmtUSD(pack.price_cents)}</div>
+              <Button
+                className="mt-4 w-full"
+                size="sm"
+                disabled={!pack.paddle_price_id}
+                onClick={() => handleBuyTopup(pack)}
+              >
+                {pack.paddle_price_id ? "Buy credits" : "Coming soon"}
+              </Button>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Current plan */}
@@ -226,18 +292,19 @@ function BillingPage() {
 
       {/* Usage */}
       <div className="glass rounded-2xl p-6">
-        <h2 className="mb-4 text-lg font-bold">This period's usage</h2>
+        <h2 className="mb-4 text-lg font-bold">Plan usage</h2>
         <div className="grid gap-5 md:grid-cols-2">
           <UsageBar label="Inboxes" used={usage.inboxes_used} total={subscription.plan.max_inboxes} />
-          <UsageBar label="Leads" used={usage.leads_used} total={subscription.plan.max_leads} />
-          <UsageBar label="Emails sent" used={usage.sends_used} total={subscription.plan.max_emails_per_month} />
-          <UsageBar label="AI credits" used={usage.ai_gens_used} total={subscription.plan.ai_credits} />
+          <div>
+            <div className="mb-1 flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Credits / month</span>
+              <span className="font-medium">{subscription.plan.ai_credits.toLocaleString()}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Renews with your plan. Current balance shown above — top up anytime.
+            </p>
+          </div>
         </div>
-        {usage.period_end && (
-          <p className="mt-4 text-xs text-muted-foreground">
-            Resets on {formatDate(usage.period_end)}
-          </p>
-        )}
       </div>
 
       {/* Plan switcher */}

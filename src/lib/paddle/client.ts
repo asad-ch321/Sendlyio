@@ -134,5 +134,34 @@ export function useCheckout() {
     [paddle],
   );
 
-  return { openCheckout, ready: !!paddle, configured };
+  /**
+   * Launch checkout for a one-time credit top-up. `credits` rides along in
+   * custom_data so the Paddle webhook knows how many credits to grant.
+   */
+  const openTopupCheckout = useCallback(
+    async (opts: { priceId: string; userEmail: string; userId: string; credits: number; successUrl?: string }) => {
+      const p = paddle ?? (await loadPaddle());
+      if (!p) {
+        console.warn("Paddle is not configured. Set PADDLE_CLIENT_TOKEN secret.");
+        return;
+      }
+      p.Checkout.open({
+        items: [{ priceId: opts.priceId, quantity: 1 }],
+        customer: { email: opts.userEmail },
+        customData: {
+          user_id: opts.userId,
+          credits: String(opts.credits),
+        },
+        settings: {
+          displayMode: "overlay",
+          theme: "dark",
+          successUrl: opts.successUrl ?? `${window.location.origin}/billing?checkout=topup`,
+          allowLogout: false,
+        },
+      });
+    },
+    [paddle],
+  );
+
+  return { openCheckout, openTopupCheckout, ready: !!paddle, configured };
 }

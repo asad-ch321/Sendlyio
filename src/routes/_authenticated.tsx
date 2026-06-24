@@ -7,7 +7,7 @@ import {
   SidebarProvider, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
   SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger, SidebarHeader, SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX, MailCheck } from "lucide-react";
+import { LayoutDashboard, Send, Users, Inbox, BarChart3, Settings, CreditCard, Loader2, MessageSquare, Map, ShieldCheck, MailX, MailCheck, Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import logoUrl from "@/assets/sendlyio-mark.png";
@@ -41,6 +41,7 @@ function AuthLayout() {
   const [pendingReplies, setPendingReplies] = useState<number>(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [credits, setCredits] = useState<number | null>(null);
 
   useEffect(() => {
     if (loading) return;
@@ -65,6 +66,21 @@ function AuthLayout() {
   useEffect(() => {
     if (user) identifyUser(user.id, { email: user.email });
   }, [user]);
+
+  // Credit balance in the header — refetched on navigation so it reflects spends/top-ups.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    supabase
+      .from("profiles")
+      .select("credits_balance")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setCredits((data?.credits_balance as number | undefined) ?? 0);
+      });
+    return () => { cancelled = true; };
+  }, [user, path]);
 
   useEffect(() => {
     if (!user) return;
@@ -158,6 +174,18 @@ function AuthLayout() {
           <header className="flex h-14 items-center gap-3 border-b border-border bg-card/40 px-4 backdrop-blur">
             <SidebarTrigger />
             <div className="ml-auto flex items-center gap-3">
+              <Link
+                to="/billing"
+                title="Credits balance — click to top up"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  credits !== null && credits < 50
+                    ? "border-destructive/50 bg-destructive/10 text-destructive"
+                    : "border-border/60 bg-background/40 text-foreground hover:bg-background/70"
+                }`}
+              >
+                <Coins className="size-3.5" />
+                {credits === null ? "—" : credits.toLocaleString()}
+              </Link>
               <NotificationsBell userId={user.id} />
               <div className="flex items-center gap-2">
                 <span className="size-2 rounded-full bg-success" />
