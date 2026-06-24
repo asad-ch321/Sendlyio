@@ -176,15 +176,15 @@ function AuthLayout() {
             <div className="ml-auto flex items-center gap-3">
               <Link
                 to="/billing"
-                title="Credits balance — click to top up"
+                title={isAdmin ? "Admin — unlimited credits" : "Credits balance — click to top up"}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                  credits !== null && credits < 50
+                  !isAdmin && credits !== null && credits < 50
                     ? "border-destructive/50 bg-destructive/10 text-destructive"
                     : "border-border/60 bg-background/40 text-foreground hover:bg-background/70"
                 }`}
               >
                 <Coins className="size-3.5" />
-                {credits === null ? "—" : credits.toLocaleString()}
+                {isAdmin ? "∞" : credits === null ? "—" : credits.toLocaleString()}
               </Link>
               <NotificationsBell userId={user.id} />
               <div className="flex items-center gap-2">
