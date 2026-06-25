@@ -24,6 +24,8 @@ function ensureInit(): boolean {
       // We send pageviews manually on route change (SPA navigation).
       capture_pageview: false,
       capture_pageleave: true,
+      // Capture Core Web Vitals (LCP, INP, CLS) for performance + SEO insight.
+      capture_performance: { web_vitals: true },
       // Only create person profiles for identified users — keeps anonymous
       // visitor volume (and cost) down while still tracking funnels.
       person_profiles: "identified_only",
