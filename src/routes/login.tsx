@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { TurnstileWidget, turnstileEnabled } from "@/components/TurnstileWidget";
 import logoUrl from "@/assets/sendlyio-logo.png";
 
 
@@ -28,13 +29,23 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const resetCaptcha = () => { setCaptchaToken(""); setCaptchaKey((k) => k + 1); };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (turnstileEnabled && !captchaToken) {
+      return toast.error("Please complete the captcha");
+    }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken },
+    });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    if (error) { resetCaptcha(); return toast.error(error.message); }
     toast.success("Welcome back!");
     navigate({ to: "/dashboard" });
   };
@@ -63,6 +74,7 @@ function LoginPage() {
         </div>
         <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
+      <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
       <Button type="submit" className="w-full gradient-primary text-primary-foreground border-0" disabled={loading}>
         {loading && <Loader2 className="mr-2 size-4 animate-spin" />}Sign in
       </Button>

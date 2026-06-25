@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 import { AuthShell } from "./login";
+import { TurnstileWidget, turnstileEnabled } from "@/components/TurnstileWidget";
 import { z } from "zod";
 
 const signupSearchSchema = z.object({
@@ -39,6 +40,9 @@ function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const resetCaptcha = () => { setCaptchaToken(""); setCaptchaKey((k) => k + 1); };
 
   const postSignupRedirect = () => {
     if (plan) {
@@ -56,14 +60,18 @@ function SignupPage() {
     if (password !== confirmPassword) {
       return toast.error("Passwords do not match");
     }
+    if (turnstileEnabled && !captchaToken) {
+      return toast.error("Please complete the captcha");
+    }
     setLoading(true);
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      options: { emailRedirectTo: `${window.location.origin}/dashboard`, captchaToken },
     });
     if (error) {
       setLoading(false);
+      resetCaptcha();
       return toast.error(error.message);
     }
     setLoading(false);
@@ -137,6 +145,7 @@ function SignupPage() {
           <p className="text-xs text-destructive">Passwords do not match.</p>
         )}
       </div>
+      <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} />
       <Button type="submit" className="w-full gradient-primary text-primary-foreground border-0" disabled={loading}>
         {loading && <Loader2 className="mr-2 size-4 animate-spin" />}Create account
       </Button>
