@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getDashboardStats } from "@/lib/dashboard.functions";
 import { myBugReports } from "@/lib/bugs.functions";
-import { Send, Inbox, Users, MailOpen, MessageSquare, Sparkles, ArrowUpRight, Bug } from "lucide-react";
+import { Send, Inbox, Users, HeartPulse, MessageSquare, Sparkles, ArrowUpRight, Bug } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,9 +31,24 @@ function Dashboard() {
   const fmt = (n: number | undefined) => (isLoading ? "—" : (n ?? 0).toLocaleString());
   const pct = (n: number | undefined) => (isLoading ? "—" : `${n ?? 0}%`);
 
+  const healthScore = data?.avgHealthScore ?? 100;
+  const healthColor = isLoading
+    ? ""
+    : healthScore >= 80
+      ? "text-green-600"
+      : healthScore >= 50
+        ? "text-amber-600"
+        : "text-red-600";
+
   const kpis = [
     { label: "Emails sent (30d)", value: fmt(data?.emailsSent), icon: Send },
-    { label: "Open rate", value: pct(data?.openRate), icon: MailOpen },
+    {
+      label: "Inbox health",
+      value: isLoading ? "—" : `${healthScore}/100`,
+      icon: HeartPulse,
+      valueClassName: healthColor,
+      hint: (data?.atRiskInboxes ?? 0) > 0 ? `${data?.atRiskInboxes} at risk` : undefined,
+    },
     { label: "Reply rate", value: pct(data?.replyRate), icon: MessageSquare },
     { label: "Active inboxes", value: fmt(data?.activeInboxes), icon: Inbox },
   ];
@@ -51,13 +66,14 @@ function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {kpis.map(({ label, value, icon: Icon }) => (
+        {kpis.map(({ label, value, icon: Icon, valueClassName, hint }) => (
           <div key={label} className="glass rounded-2xl p-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-sm text-muted-foreground">{label}</span>
               <Icon className="size-4 text-primary" />
             </div>
-            <div className="font-mono text-2xl font-bold">{value}</div>
+            <div className={`font-mono text-2xl font-bold ${valueClassName ?? ""}`}>{value}</div>
+            {hint && <div className="mt-1 text-xs text-red-500">{hint}</div>}
           </div>
         ))}
       </div>

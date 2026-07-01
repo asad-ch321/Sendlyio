@@ -70,7 +70,7 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
     // Credits: 1 per contact, billed once. Charge the uncharged leads up to the
     // available balance; the remainder is left for next time (out of credits).
     const uncharged = allLeads.filter((l) => !(l as any).credit_charged);
-    let skipped = 0;
+    const newlyChargedIds = new Set<string>();
     if (uncharged.length > 0) {
       const balance = await getCreditBalance(userId);
       const affordable = Math.min(uncharged.length, balance);
@@ -78,6 +78,7 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
         const ok = await spendCredits(userId, affordable, "spend", "campaign_verify");
         if (ok) {
           const chargedIds = uncharged.slice(0, affordable).map((l) => l.id);
+          chargedIds.forEach((id) => newlyChargedIds.add(id));
           await supabase
             .from("leads")
             .update({ credit_charged: true } as any)
@@ -85,14 +86,12 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
             .eq("user_id", userId);
         }
       }
-      skipped = uncharged.length - affordable;
     }
+    const skipped = uncharged.length - newlyChargedIds.size;
     const chargedSet = new Set(
-      allLeads
-        .filter((l) => (l as any).credit_charged)
-        .map((l) => l.id)
-        .concat(uncharged.slice(0, uncharged.length - skipped).map((l) => l.id)),
+      allLeads.filter((l) => (l as any).credit_charged).map((l) => l.id),
     );
+    newlyChargedIds.forEach((id) => chargedSet.add(id));
     const leads = allLeads.filter((l) => chargedSet.has(l.id));
     if (leads.length === 0) {
       return { total: 0, verified: 0, skipped, breakdown: { ...EMPTY_BREAKDOWN } };
@@ -258,7 +257,7 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
     // not-yet-charged leads up to the available balance; anything beyond the
     // balance is left unprocessed and reported as `skipped` (out of credits).
     const uncharged = allLeads.filter((l) => !(l as any).credit_charged);
-    let skipped = 0;
+    const newlyChargedIds = new Set<string>();
     if (uncharged.length > 0) {
       const balance = await getCreditBalance(userId);
       const affordable = Math.min(uncharged.length, balance);
@@ -266,6 +265,7 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
         const ok = await spendCredits(userId, affordable, "spend", "import_verify");
         if (ok) {
           const chargedIds = uncharged.slice(0, affordable).map((l) => l.id);
+          chargedIds.forEach((id) => newlyChargedIds.add(id));
           await supabase
             .from("leads")
             .update({ credit_charged: true } as any)
@@ -273,15 +273,13 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
             .eq("user_id", userId);
         }
       }
-      skipped = uncharged.length - affordable;
     }
+    const skipped = uncharged.length - newlyChargedIds.size;
     // Process only the leads we could pay for: already-charged + newly-charged.
     const chargedSet = new Set(
-      allLeads
-        .filter((l) => (l as any).credit_charged)
-        .map((l) => l.id)
-        .concat(uncharged.slice(0, uncharged.length - skipped).map((l) => l.id)),
+      allLeads.filter((l) => (l as any).credit_charged).map((l) => l.id),
     );
+    newlyChargedIds.forEach((id) => chargedSet.add(id));
     const leads = allLeads.filter((l) => chargedSet.has(l.id));
     if (leads.length === 0) {
       return { configured: true, total: 0, verified: 0, skipped, breakdown: { ...EMPTY_BREAKDOWN } };
