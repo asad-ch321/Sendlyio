@@ -81,7 +81,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" },
+      // Font stylesheet is loaded non-render-blocking via an inline loader in
+      // RootShell (see below) so it doesn't delay first paint on mobile. Fonts
+      // use display=swap, so text renders immediately in the fallback face.
     ],
   }),
   shellComponent: RootShell,
@@ -96,6 +98,20 @@ function RootShell({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        {/* Load Google Fonts without blocking first paint. Text renders in the
+            fallback face immediately (display=swap) and swaps once loaded. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){var h='https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap';var l=document.createElement('link');l.rel='stylesheet';l.href=h;document.head.appendChild(l);})();",
+          }}
+        />
+        <noscript>
+          <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          />
+        </noscript>
       </head>
       <body>
         {children}
