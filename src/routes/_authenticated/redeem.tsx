@@ -66,7 +66,7 @@ function RedeemPage() {
             <p className="mt-1 text-sm text-muted-foreground">
               {done.creditsAdded.toLocaleString()} credits added — you now have{" "}
               <span className="font-semibold text-foreground">{done.balance.toLocaleString()}</span>.
-              You'll receive {done.creditsAdded.toLocaleString()} more every month.
+              Your credits refill every month — unused credits don't roll over.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Have more codes? Paste another below to stack them.
