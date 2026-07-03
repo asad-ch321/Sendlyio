@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PostHogTracker } from "@/lib/analytics/posthog";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import appCss from "../styles.css?url";
 
@@ -111,6 +112,7 @@ function RootComponent() {
       <ThemeProvider>
         <TooltipProvider>
           <PostHogTracker />
+          <SpeedInsights />
           <main><Outlet /></main>
           <Toaster richColors position="top-right" />
         </TooltipProvider>
