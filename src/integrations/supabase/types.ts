@@ -668,6 +668,7 @@ export type Database = {
           daily_limit_override: boolean
           display_name: string | null
           email: string
+          health_breakdown: Json | null
           health_score: number
           id: string
           imap_host: string | null
@@ -709,6 +710,7 @@ export type Database = {
           daily_limit_override?: boolean
           display_name?: string | null
           email: string
+          health_breakdown?: Json | null
           health_score?: number
           id?: string
           imap_host?: string | null
@@ -750,6 +752,7 @@ export type Database = {
           daily_limit_override?: boolean
           display_name?: string | null
           email?: string
+          health_breakdown?: Json | null
           health_score?: number
           id?: string
           imap_host?: string | null
@@ -938,6 +941,7 @@ export type Database = {
           health_score: number
           id: string
           inbox_id: string
+          opened_count: number
           replied_count: number
           reply_rate: number
           sent_count: number
@@ -956,6 +960,7 @@ export type Database = {
           health_score?: number
           id?: string
           inbox_id: string
+          opened_count?: number
           replied_count?: number
           reply_rate?: number
           sent_count?: number
@@ -974,6 +979,7 @@ export type Database = {
           health_score?: number
           id?: string
           inbox_id?: string
+          opened_count?: number
           replied_count?: number
           reply_rate?: number
           sent_count?: number
