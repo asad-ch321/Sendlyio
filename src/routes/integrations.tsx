@@ -1,6 +1,26 @@
+import type { ComponentType } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/PublicLayout";
-import { Mail, MessageSquare, Server, Database, BarChart3, Webhook } from "lucide-react";
+import { Mail, Server, Database, BarChart3, Webhook } from "lucide-react";
+
+/** Official multi-color Slack mark (brand asset). */
+function SlackLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 122.8 122.8" className={className} aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <path d="M25.8 77.6c0 7.1-5.8 12.9-12.9 12.9S0 84.7 0 77.6s5.8-12.9 12.9-12.9h12.9v12.9zm6.5 0c0-7.1 5.8-12.9 12.9-12.9s12.9 5.8 12.9 12.9v32.3c0 7.1-5.8 12.9-12.9 12.9s-12.9-5.8-12.9-12.9V77.6z" fill="#E01E5A" />
+      <path d="M45.2 25.8c-7.1 0-12.9-5.8-12.9-12.9S38.1 0 45.2 0s12.9 5.8 12.9 12.9v12.9H45.2zm0 6.5c7.1 0 12.9 5.8 12.9 12.9s-5.8 12.9-12.9 12.9H12.9C5.8 58.1 0 52.3 0 45.2s5.8-12.9 12.9-12.9h32.3z" fill="#36C5F0" />
+      <path d="M97 45.2c0-7.1 5.8-12.9 12.9-12.9s12.9 5.8 12.9 12.9-5.8 12.9-12.9 12.9H97V45.2zm-6.5 0c0 7.1-5.8 12.9-12.9 12.9s-12.9-5.8-12.9-12.9V12.9C64.7 5.8 70.5 0 77.6 0s12.9 5.8 12.9 12.9v32.3z" fill="#2EB67D" />
+      <path d="M77.6 97c7.1 0 12.9 5.8 12.9 12.9s-5.8 12.9-12.9 12.9-12.9-5.8-12.9-12.9V97h12.9zm0-6.5c-7.1 0-12.9-5.8-12.9-12.9s5.8-12.9 12.9-12.9h32.3c7.1 0 12.9 5.8 12.9 12.9s-5.8 12.9-12.9 12.9H77.6z" fill="#ECB22E" />
+    </svg>
+  );
+}
+
+type Integration = {
+  icon: ComponentType<{ className?: string }>;
+  name: string;
+  desc: string;
+  brand?: boolean;
+};
 
 export const Route = createFileRoute("/integrations")({
   component: IntegrationsPage,
@@ -15,13 +35,13 @@ export const Route = createFileRoute("/integrations")({
   }),
 });
 
-const live = [
+const live: Integration[] = [
   { icon: Mail, name: "Gmail", desc: "Gmail and Google Workspace sending and reply sync." },
   { icon: Server, name: "Custom SMTP / IMAP", desc: "Any provider — Zoho, Fastmail, or your own mail server." },
-  { icon: MessageSquare, name: "Slack", desc: "Real-time alerts for replies, inbox health, and billing in your channel." },
+  { icon: SlackLogo, name: "Slack", desc: "Real-time alerts for replies, inbox health, and billing in your channel.", brand: true },
 ];
 
-const soon = [
+const soon: Integration[] = [
   { icon: Database, name: "HubSpot", desc: "Two-way contact and deal sync." },
   { icon: Database, name: "Salesforce", desc: "Push leads and replies into your pipeline." },
   { icon: Database, name: "Pipedrive", desc: "Auto-create deals from positive replies." },
@@ -44,10 +64,10 @@ function IntegrationsPage() {
       <section className="mx-auto max-w-6xl px-6 pb-12">
         <h2 className="mb-5 text-xl font-semibold">Live now</h2>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {live.map(({ icon: Icon, name, desc }) => (
+          {live.map(({ icon: Icon, name, desc, brand }) => (
             <div key={name} className="glass rounded-2xl p-6">
-              <div className="mb-4 grid size-10 place-items-center rounded-xl bg-accent">
-                <Icon className="size-5 text-accent-foreground" />
+              <div className={`mb-4 grid size-10 place-items-center rounded-xl ${brand ? "bg-white ring-1 ring-border" : "bg-accent"}`}>
+                <Icon className={brand ? "size-6" : "size-5 text-accent-foreground"} />
               </div>
               <h3 className="font-semibold">{name}</h3>
               <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
