@@ -167,6 +167,15 @@ export function newSigningKey(): string {
   return randomBytes(32).toString("hex");
 }
 
+/**
+ * App-level webhook signing key from the Calendly OAuth app. Calendly may sign
+ * OAuth-app webhooks with this rather than the per-subscription key, so the
+ * receiver accepts either.
+ */
+export function appWebhookSigningKey(): string {
+  return process.env.CALENDLY_WEBHOOK_SIGNING_KEY ?? "";
+}
+
 /** Register a user-scoped webhook subscription. Returns its resource URI. */
 export async function createWebhookSubscription(
   token: string,

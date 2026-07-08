@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptToken } from "@/lib/oauth-crypto.server";
 import {
+  appWebhookSigningKey,
   handleInviteeCanceled,
   handleInviteeCreated,
   userIdFromWebhookToken,
@@ -32,10 +33,16 @@ export const Route = createFileRoute("/api/integrations/calendly/webhook")({
           .maybeSingle();
         if (!conn) return new Response("no connection", { status: 404 });
 
-        // Verify authenticity before trusting the payload.
-        const signingKey = conn.signing_key_encrypted ? decryptToken(conn.signing_key_encrypted) : "";
+        // Verify authenticity before trusting the payload. Calendly may sign with
+        // the per-subscription key we set, or the app-level signing key — accept
+        // either.
+        const perConnKey = conn.signing_key_encrypted ? decryptToken(conn.signing_key_encrypted) : "";
+        const appKey = appWebhookSigningKey();
         const sig = request.headers.get("calendly-webhook-signature");
-        if (!verifyWebhookSignature(signingKey, sig, raw)) {
+        const ok =
+          (perConnKey && verifyWebhookSignature(perConnKey, sig, raw)) ||
+          (appKey && verifyWebhookSignature(appKey, sig, raw));
+        if (!ok) {
           return new Response("bad signature", { status: 401 });
         }
 
