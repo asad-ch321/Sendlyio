@@ -18,6 +18,8 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, Plus, Trash2, Inbox as InboxIcon, Mail, Server, Flame, AlertTriangle, Play, ArrowLeft, ExternalLink, Info } from "lucide-react";
+import type { ComponentType } from "react";
+import { GmailLogo, YahooLogo, ZohoLogo } from "@/components/brand-logos";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/inboxes")({
@@ -33,11 +35,11 @@ const PRESETS: Record<ProviderId, { smtp_host: string; smtp_port: number; imap_h
   custom: { smtp_host: "", smtp_port: 587, imap_host: "", imap_port: 993, smtp_secure: false },
 };
 
-const PROVIDERS: { id: ProviderId; name: string; emoji: string; subtitle: string }[] = [
-  { id: "gmail", name: "Gmail", emoji: "✉️", subtitle: "Google Workspace or personal Gmail" },
-  { id: "yahoo", name: "Yahoo", emoji: "💌", subtitle: "Yahoo Mail" },
-  { id: "zoho", name: "Zoho", emoji: "📬", subtitle: "Zoho Mail" },
-  { id: "custom", name: "Custom SMTP", emoji: "🛠️", subtitle: "Any provider — manual settings" },
+const PROVIDERS: { id: ProviderId; name: string; Logo: ComponentType<{ className?: string }>; subtitle: string }[] = [
+  { id: "gmail", name: "Gmail", Logo: GmailLogo, subtitle: "Google Workspace or personal Gmail" },
+  { id: "yahoo", name: "Yahoo", Logo: YahooLogo, subtitle: "Yahoo Mail" },
+  { id: "zoho", name: "Zoho", Logo: ZohoLogo, subtitle: "Zoho Mail" },
+  { id: "custom", name: "Custom SMTP", Logo: Server, subtitle: "Any provider — manual settings" },
 ];
 
 const GUIDES: Record<ProviderId, { title: string; link?: string; linkLabel?: string; steps: string[]; note?: string }> = {
@@ -150,7 +152,7 @@ function ConnectDialog() {
                   onClick={() => choose(p.id)}
                   className="group flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition hover:border-primary hover:bg-primary/5"
                 >
-                  <div className="text-2xl">{p.emoji}</div>
+                  <p.Logo className="size-7" />
                   <div className="font-semibold group-hover:text-primary">{p.name}</div>
                   <div className="text-xs text-muted-foreground">{p.subtitle}</div>
                 </button>
@@ -166,7 +168,7 @@ function ConnectDialog() {
                 </Button>
               </div>
               <DialogTitle className="flex items-center gap-2">
-                <span className="text-xl">{providerMeta.emoji}</span> Connect {providerMeta.name}
+                <providerMeta.Logo className="size-5" /> Connect {providerMeta.name}
               </DialogTitle>
               <DialogDescription>
                 We'll send emails via SMTP and detect replies via IMAP.

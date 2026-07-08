@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { TurnstileWidget, turnstileEnabled } from "@/components/TurnstileWidget";
+import { GoogleLogo } from "@/components/brand-logos";
 import logoUrl from "@/assets/sendlyio-logo.png";
 
 
@@ -86,6 +87,7 @@ function LoginPage() {
     </div>
     <div className="space-y-2">
       <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth()}>
+        <GoogleLogo className="mr-2 size-4" />
         Continue with Google
       </Button>
     </div>

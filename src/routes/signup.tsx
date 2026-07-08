@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 import { AuthShell } from "./login";
 import { TurnstileWidget, turnstileEnabled } from "@/components/TurnstileWidget";
+import { GoogleLogo } from "@/components/brand-logos";
 import { z } from "zod";
 
 const signupSearchSchema = z.object({
@@ -157,6 +158,7 @@ function SignupPage() {
     </div>
     <div className="space-y-2">
       <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth()}>
+        <GoogleLogo className="mr-2 size-4" />
         Continue with Google
       </Button>
     </div>

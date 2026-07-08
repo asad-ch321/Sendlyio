@@ -1,7 +1,8 @@
 import type { ComponentType } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/PublicLayout";
-import { Mail, Server, Database, BarChart3 } from "lucide-react";
+import { Server, Database, BarChart3 } from "lucide-react";
+import { GmailLogo } from "@/components/brand-logos";
 
 /** Official Calendly mark (brand asset). */
 function CalendlyLogo({ className }: { className?: string }) {
@@ -60,7 +61,7 @@ export const Route = createFileRoute("/integrations")({
 });
 
 const live: Integration[] = [
-  { icon: Mail, name: "Gmail", desc: "Gmail and Google Workspace sending and reply sync." },
+  { icon: GmailLogo, name: "Gmail", desc: "Gmail and Google Workspace sending and reply sync.", brand: true },
   { icon: Server, name: "Custom SMTP / IMAP", desc: "Any provider — Zoho, Fastmail, or your own mail server." },
   { icon: SlackLogo, name: "Slack", desc: "Real-time alerts for replies, inbox health, and billing in your channel.", brand: true },
   { icon: HubspotLogo, name: "HubSpot", desc: "Auto-create contacts, log replies, and open deals when prospects respond.", brand: true },
