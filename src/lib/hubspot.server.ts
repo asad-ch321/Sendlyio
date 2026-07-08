@@ -20,8 +20,9 @@ const STATE_TTL_MS = 10 * 60 * 1000;
 // Refresh a little before actual expiry to avoid mid-request 401s.
 const EXPIRY_SKEW_MS = 2 * 60 * 1000;
 
-// These must match the scopes configured on the HubSpot app exactly.
+// Must match the requiredScopes configured on the HubSpot app exactly.
 export const HUBSPOT_SCOPES = [
+  "oauth",
   "crm.objects.contacts.read",
   "crm.objects.contacts.write",
   "crm.objects.deals.read",
