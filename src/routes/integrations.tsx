@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/PublicLayout";
-import { Mail, Server, Database, BarChart3, Webhook } from "lucide-react";
+import { Mail, Server, Database, BarChart3 } from "lucide-react";
 
 /** Official Calendly mark (brand asset). */
 function CalendlyLogo({ className }: { className?: string }) {
@@ -71,7 +71,6 @@ const soon: Integration[] = [
   { icon: Database, name: "Salesforce", desc: "Push leads and replies into your pipeline." },
   { icon: Database, name: "Pipedrive", desc: "Auto-create deals from positive replies." },
   { icon: BarChart3, name: "Apollo / Clay", desc: "Import enriched leads in one click." },
-  { icon: Webhook, name: "Zapier / Webhooks", desc: "Connect to 5,000+ apps via Zapier or custom webhooks." },
 ];
 
 function IntegrationsPage() {
