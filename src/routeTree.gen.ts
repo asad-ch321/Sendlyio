@@ -68,6 +68,8 @@ import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
 import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api/integrations/slack/callback'
 import { Route as ApiIntegrationsHubspotCallbackRouteImport } from './routes/api/integrations/hubspot/callback'
+import { Route as ApiIntegrationsCalendlyWebhookRouteImport } from './routes/api/integrations/calendly/webhook'
+import { Route as ApiIntegrationsCalendlyCallbackRouteImport } from './routes/api/integrations/calendly/callback'
 import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 import { Route as AuthenticatedAdminBlogNewRouteImport } from './routes/_authenticated/admin.blog.new'
 import { Route as AuthenticatedAdminBlogIdRouteImport } from './routes/_authenticated/admin.blog.$id'
@@ -384,6 +386,18 @@ const ApiIntegrationsHubspotCallbackRoute =
     path: '/api/integrations/hubspot/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiIntegrationsCalendlyWebhookRoute =
+  ApiIntegrationsCalendlyWebhookRouteImport.update({
+    id: '/api/integrations/calendly/webhook',
+    path: '/api/integrations/calendly/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiIntegrationsCalendlyCallbackRoute =
+  ApiIntegrationsCalendlyCallbackRouteImport.update({
+    id: '/api/integrations/calendly/callback',
+    path: '/api/integrations/calendly/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedInboxesIdWarmupRoute =
   AuthenticatedInboxesIdWarmupRouteImport.update({
     id: '/$id/warmup',
@@ -453,6 +467,8 @@ export interface FileRoutesByFullPath {
   '/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
+  '/api/integrations/calendly/callback': typeof ApiIntegrationsCalendlyCallbackRoute
+  '/api/integrations/calendly/webhook': typeof ApiIntegrationsCalendlyWebhookRoute
   '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
@@ -514,6 +530,8 @@ export interface FileRoutesByTo {
   '/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
+  '/api/integrations/calendly/callback': typeof ApiIntegrationsCalendlyCallbackRoute
+  '/api/integrations/calendly/webhook': typeof ApiIntegrationsCalendlyWebhookRoute
   '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
@@ -579,6 +597,8 @@ export interface FileRoutesById {
   '/_authenticated/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/_authenticated/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
+  '/api/integrations/calendly/callback': typeof ApiIntegrationsCalendlyCallbackRoute
+  '/api/integrations/calendly/webhook': typeof ApiIntegrationsCalendlyWebhookRoute
   '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
@@ -644,6 +664,8 @@ export interface FileRouteTypes {
     | '/admin/blog/$id'
     | '/admin/blog/new'
     | '/inboxes/$id/warmup'
+    | '/api/integrations/calendly/callback'
+    | '/api/integrations/calendly/webhook'
     | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
@@ -705,6 +727,8 @@ export interface FileRouteTypes {
     | '/admin/blog/$id'
     | '/admin/blog/new'
     | '/inboxes/$id/warmup'
+    | '/api/integrations/calendly/callback'
+    | '/api/integrations/calendly/webhook'
     | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
@@ -769,6 +793,8 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/blog/$id'
     | '/_authenticated/admin/blog/new'
     | '/_authenticated/inboxes/$id/warmup'
+    | '/api/integrations/calendly/callback'
+    | '/api/integrations/calendly/webhook'
     | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
@@ -807,6 +833,8 @@ export interface RootRouteChildren {
   VsLemlistRoute: typeof VsLemlistRoute
   VsSmartleadRoute: typeof VsSmartleadRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
+  ApiIntegrationsCalendlyCallbackRoute: typeof ApiIntegrationsCalendlyCallbackRoute
+  ApiIntegrationsCalendlyWebhookRoute: typeof ApiIntegrationsCalendlyWebhookRoute
   ApiIntegrationsHubspotCallbackRoute: typeof ApiIntegrationsHubspotCallbackRoute
   ApiIntegrationsSlackCallbackRoute: typeof ApiIntegrationsSlackCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
@@ -1235,6 +1263,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsHubspotCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/integrations/calendly/webhook': {
+      id: '/api/integrations/calendly/webhook'
+      path: '/api/integrations/calendly/webhook'
+      fullPath: '/api/integrations/calendly/webhook'
+      preLoaderRoute: typeof ApiIntegrationsCalendlyWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/integrations/calendly/callback': {
+      id: '/api/integrations/calendly/callback'
+      path: '/api/integrations/calendly/callback'
+      fullPath: '/api/integrations/calendly/callback'
+      preLoaderRoute: typeof ApiIntegrationsCalendlyCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/inboxes/$id/warmup': {
       id: '/_authenticated/inboxes/$id/warmup'
       path: '/$id/warmup'
@@ -1387,6 +1429,8 @@ const rootRouteChildren: RootRouteChildren = {
   VsLemlistRoute: VsLemlistRoute,
   VsSmartleadRoute: VsSmartleadRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
+  ApiIntegrationsCalendlyCallbackRoute: ApiIntegrationsCalendlyCallbackRoute,
+  ApiIntegrationsCalendlyWebhookRoute: ApiIntegrationsCalendlyWebhookRoute,
   ApiIntegrationsHubspotCallbackRoute: ApiIntegrationsHubspotCallbackRoute,
   ApiIntegrationsSlackCallbackRoute: ApiIntegrationsSlackCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,

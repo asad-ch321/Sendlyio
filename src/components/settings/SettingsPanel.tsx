@@ -85,7 +85,13 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     if (hubspot === "connected") toast.success("HubSpot connected 🎉");
     else if (hubspot === "denied") toast.error("HubSpot connection was cancelled");
     else if (hubspot === "error") toast.error("HubSpot connection failed — please try again");
-    if (sp.has("tab") || sp.has("slack") || sp.has("hubspot")) {
+    const calendly = sp.get("calendly");
+    if (calendly === "connected") toast.success("Calendly connected 🎉");
+    else if (calendly === "connected_no_webhook")
+      toast.warning("Calendly connected, but the booking webhook didn't register — try reconnecting.");
+    else if (calendly === "denied") toast.error("Calendly connection was cancelled");
+    else if (calendly === "error") toast.error("Calendly connection failed — please try again");
+    if (sp.has("tab") || sp.has("slack") || sp.has("hubspot") || sp.has("calendly")) {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
