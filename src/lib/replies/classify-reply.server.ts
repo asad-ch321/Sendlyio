@@ -160,5 +160,34 @@ Tone to match: ${args.campaignTone ?? "professional"}`;
     }
   }
 
+  // Push the lead to HubSpot CRM if the user syncs this reply category.
+  // Best-effort; syncReplyToHubspot itself no-ops when HubSpot isn't connected
+  // or the category isn't in the user's sync list.
+  if (args.leadId && ["interested", "question", "not_interested"].includes(parsed.category)) {
+    try {
+      const db = supabase as any;
+      const { data: lead } = await db
+        .from("leads")
+        .select("email, first_name, last_name, company, title")
+        .eq("id", args.leadId)
+        .maybeSingle();
+      if (lead?.email) {
+        const { syncReplyToHubspot } = await import("@/lib/hubspot.server");
+        await syncReplyToHubspot(args.userId, {
+          email: lead.email,
+          firstName: lead.first_name,
+          lastName: lead.last_name,
+          company: lead.company,
+          title: lead.title,
+          category: parsed.category,
+          inboundSubject: args.inboundSubject,
+          inboundBody: args.inboundBody,
+        });
+      }
+    } catch (e) {
+      console.error("hubspot sync failed", e);
+    }
+  }
+
   return { category: parsed.category, confidence: parsed.confidence };
 }

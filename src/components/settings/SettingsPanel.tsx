@@ -81,7 +81,11 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     if (slack === "connected") toast.success("Slack connected 🎉");
     else if (slack === "denied") toast.error("Slack connection was cancelled");
     else if (slack === "error") toast.error("Slack connection failed — please try again");
-    if (sp.has("tab") || sp.has("slack")) {
+    const hubspot = sp.get("hubspot");
+    if (hubspot === "connected") toast.success("HubSpot connected 🎉");
+    else if (hubspot === "denied") toast.error("HubSpot connection was cancelled");
+    else if (hubspot === "error") toast.error("HubSpot connection failed — please try again");
+    if (sp.has("tab") || sp.has("slack") || sp.has("hubspot")) {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);

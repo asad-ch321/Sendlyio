@@ -67,6 +67,7 @@ import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/ho
 import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
 import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api/integrations/slack/callback'
+import { Route as ApiIntegrationsHubspotCallbackRouteImport } from './routes/api/integrations/hubspot/callback'
 import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 import { Route as AuthenticatedAdminBlogNewRouteImport } from './routes/_authenticated/admin.blog.new'
 import { Route as AuthenticatedAdminBlogIdRouteImport } from './routes/_authenticated/admin.blog.$id'
@@ -377,6 +378,12 @@ const ApiIntegrationsSlackCallbackRoute =
     path: '/api/integrations/slack/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiIntegrationsHubspotCallbackRoute =
+  ApiIntegrationsHubspotCallbackRouteImport.update({
+    id: '/api/integrations/hubspot/callback',
+    path: '/api/integrations/hubspot/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedInboxesIdWarmupRoute =
   AuthenticatedInboxesIdWarmupRouteImport.update({
     id: '/$id/warmup',
@@ -446,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
+  '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
@@ -506,6 +514,7 @@ export interface FileRoutesByTo {
   '/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
+  '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
@@ -570,6 +579,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/_authenticated/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
+  '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/admin/blog/$id'
     | '/admin/blog/new'
     | '/inboxes/$id/warmup'
+    | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
@@ -694,6 +705,7 @@ export interface FileRouteTypes {
     | '/admin/blog/$id'
     | '/admin/blog/new'
     | '/inboxes/$id/warmup'
+    | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
@@ -757,6 +769,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/blog/$id'
     | '/_authenticated/admin/blog/new'
     | '/_authenticated/inboxes/$id/warmup'
+    | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
@@ -794,6 +807,7 @@ export interface RootRouteChildren {
   VsLemlistRoute: typeof VsLemlistRoute
   VsSmartleadRoute: typeof VsSmartleadRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
+  ApiIntegrationsHubspotCallbackRoute: typeof ApiIntegrationsHubspotCallbackRoute
   ApiIntegrationsSlackCallbackRoute: typeof ApiIntegrationsSlackCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
   ApiPublicHooksMailboxHealthRoute: typeof ApiPublicHooksMailboxHealthRoute
@@ -1214,6 +1228,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsSlackCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/integrations/hubspot/callback': {
+      id: '/api/integrations/hubspot/callback'
+      path: '/api/integrations/hubspot/callback'
+      fullPath: '/api/integrations/hubspot/callback'
+      preLoaderRoute: typeof ApiIntegrationsHubspotCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/inboxes/$id/warmup': {
       id: '/_authenticated/inboxes/$id/warmup'
       path: '/$id/warmup'
@@ -1366,6 +1387,7 @@ const rootRouteChildren: RootRouteChildren = {
   VsLemlistRoute: VsLemlistRoute,
   VsSmartleadRoute: VsSmartleadRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
+  ApiIntegrationsHubspotCallbackRoute: ApiIntegrationsHubspotCallbackRoute,
   ApiIntegrationsSlackCallbackRoute: ApiIntegrationsSlackCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
   ApiPublicHooksMailboxHealthRoute: ApiPublicHooksMailboxHealthRoute,

@@ -3,6 +3,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { Mail, Server, Database, BarChart3, Webhook } from "lucide-react";
 
+/** Official HubSpot sprocket mark (brand asset). */
+function HubspotLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <path
+        fill="#FF7A59"
+        d="M18.164 7.93V5.084a2.198 2.198 0 0 0 1.267-1.978v-.067A2.2 2.2 0 0 0 17.238.845h-.067a2.2 2.2 0 0 0-2.193 2.194v.067a2.196 2.196 0 0 0 1.252 1.973l.013.006v2.852a6.22 6.22 0 0 0-2.969 1.31l.012-.01-7.828-6.095A2.497 2.497 0 1 0 3.3 6.95l-.006.096 7.697 5.99a6.176 6.176 0 0 0-1.037 3.446c0 1.322.416 2.546 1.125 3.55l-.013-.019-2.34 2.34a1.995 1.995 0 0 0-.577-.093h-.002a2.033 2.033 0 1 0 2.036 2.033v-.001c0-.204-.031-.4-.088-.586l.004.014 2.31-2.31a6.229 6.229 0 1 0 4.482-11.202l-.058-.006zm-1.078 9.293a3.196 3.196 0 1 1 .001-6.392 3.196 3.196 0 0 1 0 6.392z"
+      />
+    </svg>
+  );
+}
+
 /** Official multi-color Slack mark (brand asset). */
 function SlackLogo({ className }: { className?: string }) {
   return (
@@ -39,10 +51,10 @@ const live: Integration[] = [
   { icon: Mail, name: "Gmail", desc: "Gmail and Google Workspace sending and reply sync." },
   { icon: Server, name: "Custom SMTP / IMAP", desc: "Any provider — Zoho, Fastmail, or your own mail server." },
   { icon: SlackLogo, name: "Slack", desc: "Real-time alerts for replies, inbox health, and billing in your channel.", brand: true },
+  { icon: HubspotLogo, name: "HubSpot", desc: "Auto-create contacts, log replies, and open deals when prospects respond.", brand: true },
 ];
 
 const soon: Integration[] = [
-  { icon: Database, name: "HubSpot", desc: "Two-way contact and deal sync." },
   { icon: Database, name: "Salesforce", desc: "Push leads and replies into your pipeline." },
   { icon: Database, name: "Pipedrive", desc: "Auto-create deals from positive replies." },
   { icon: BarChart3, name: "Apollo / Clay", desc: "Import enriched leads in one click." },
