@@ -22,7 +22,7 @@ export const Route = createFileRoute("/features")({
 const features = [
   { icon: Bot, title: "AI campaign agent", desc: "Tell the agent your offer and ICP in a chat. It builds the campaign and writes the full email sequence with you." },
   { icon: Wand2, title: "Autopilot pipeline", desc: "One approval runs everything: verify leads, enrich, write each email, then send — no per-step clicking." },
-  { icon: Inbox, title: "Multi-inbox sending", desc: "Connect Gmail, Outlook, Yahoo, Zoho, or any SMTP/IMAP inbox with an app password. Rotate sends to protect deliverability." },
+  { icon: Inbox, title: "Multi-inbox sending", desc: "Connect Gmail, Yahoo, Zoho, or any SMTP/IMAP inbox with an app password. Rotate sends to protect deliverability." },
   { icon: BadgeCheck, title: "Email verification", desc: "Built-in verification blocks invalid and risky addresses before sending, and auto-excludes them from future campaigns." },
   { icon: ShieldCheck, title: "Deliverability tooling", desc: "Live SPF / DKIM / DMARC checker, inbox warmup, health scoring, and auto-pause when bounce rates climb." },
   { icon: Mail, title: "Lands in Primary", desc: "Plain-text emails with no tracking pixels or loud footers, so your outreach reaches Primary instead of Promotions or spam." },

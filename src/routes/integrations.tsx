@@ -7,25 +7,24 @@ export const Route = createFileRoute("/integrations")({
   head: () => ({
     meta: [
       { title: "Integrations — Sendlyio" },
-      { name: "description", content: "Connect Gmail, Outlook, SMTP, and your favorite CRM. Sendlyio works with the tools you already use." },
+      { name: "description", content: "Connect Gmail, SMTP, and your favorite CRM. Sendlyio works with the tools you already use." },
       { property: "og:title", content: "Sendlyio Integrations" },
-      { property: "og:description", content: "Gmail, Outlook, SMTP, and CRM integrations for cold email teams." },
+      { property: "og:description", content: "Gmail, SMTP, and CRM integrations for cold email teams." },
     ],
     links: [{ rel: "canonical", href: "/integrations" }],
   }),
 });
 
 const live = [
-  { icon: Mail, name: "Gmail", desc: "OAuth-based Gmail and Google Workspace sending and reply sync." },
+  { icon: Mail, name: "Gmail", desc: "Gmail and Google Workspace sending and reply sync." },
   { icon: Server, name: "Custom SMTP / IMAP", desc: "Any provider — Zoho, Fastmail, or your own mail server." },
+  { icon: MessageSquare, name: "Slack", desc: "Real-time alerts for replies, inbox health, and billing in your channel." },
 ];
 
 const soon = [
-  { icon: Mail, name: "Outlook", desc: "Microsoft 365 and Outlook.com via OAuth — full inbox and sent items sync." },
   { icon: Database, name: "HubSpot", desc: "Two-way contact and deal sync." },
   { icon: Database, name: "Salesforce", desc: "Push leads and replies into your pipeline." },
   { icon: Database, name: "Pipedrive", desc: "Auto-create deals from positive replies." },
-  { icon: MessageSquare, name: "Slack", desc: "Real-time notifications for replies and meetings booked." },
   { icon: BarChart3, name: "Apollo / Clay", desc: "Import enriched leads in one click." },
   { icon: Webhook, name: "Zapier / Webhooks", desc: "Connect to 5,000+ apps via Zapier or custom webhooks." },
 ];

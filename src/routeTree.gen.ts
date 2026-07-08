@@ -66,7 +66,7 @@ import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/publi
 import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/hooks/paddle'
 import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
-import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
+import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api/integrations/slack/callback'
 import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
 import { Route as AuthenticatedAdminBlogNewRouteImport } from './routes/_authenticated/admin.blog.new'
 import { Route as AuthenticatedAdminBlogIdRouteImport } from './routes/_authenticated/admin.blog.$id'
@@ -371,11 +371,12 @@ const ApiPublicHooksCheckRepliesRoute =
     path: '/api/public/hooks/check-replies',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiOauthGoogleCallbackRoute = ApiOauthGoogleCallbackRouteImport.update({
-  id: '/api/oauth/google/callback',
-  path: '/api/oauth/google/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const ApiIntegrationsSlackCallbackRoute =
+  ApiIntegrationsSlackCallbackRouteImport.update({
+    id: '/api/integrations/slack/callback',
+    path: '/api/integrations/slack/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedInboxesIdWarmupRoute =
   AuthenticatedInboxesIdWarmupRouteImport.update({
     id: '/$id/warmup',
@@ -445,7 +446,7 @@ export interface FileRoutesByFullPath {
   '/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
-  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
@@ -505,7 +506,7 @@ export interface FileRoutesByTo {
   '/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
-  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
@@ -569,7 +570,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/blog/$id': typeof AuthenticatedAdminBlogIdRoute
   '/_authenticated/admin/blog/new': typeof AuthenticatedAdminBlogNewRoute
   '/_authenticated/inboxes/$id/warmup': typeof AuthenticatedInboxesIdWarmupRoute
-  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
@@ -633,7 +634,7 @@ export interface FileRouteTypes {
     | '/admin/blog/$id'
     | '/admin/blog/new'
     | '/inboxes/$id/warmup'
-    | '/api/oauth/google/callback'
+    | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/paddle'
@@ -693,7 +694,7 @@ export interface FileRouteTypes {
     | '/admin/blog/$id'
     | '/admin/blog/new'
     | '/inboxes/$id/warmup'
-    | '/api/oauth/google/callback'
+    | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/paddle'
@@ -756,7 +757,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/blog/$id'
     | '/_authenticated/admin/blog/new'
     | '/_authenticated/inboxes/$id/warmup'
-    | '/api/oauth/google/callback'
+    | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/paddle'
@@ -793,7 +794,7 @@ export interface RootRouteChildren {
   VsLemlistRoute: typeof VsLemlistRoute
   VsSmartleadRoute: typeof VsSmartleadRoute
   ApiPublicUnsubscribeRoute: typeof ApiPublicUnsubscribeRoute
-  ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
+  ApiIntegrationsSlackCallbackRoute: typeof ApiIntegrationsSlackCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
   ApiPublicHooksMailboxHealthRoute: typeof ApiPublicHooksMailboxHealthRoute
   ApiPublicHooksPaddleRoute: typeof ApiPublicHooksPaddleRoute
@@ -1206,11 +1207,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCheckRepliesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/oauth/google/callback': {
-      id: '/api/oauth/google/callback'
-      path: '/api/oauth/google/callback'
-      fullPath: '/api/oauth/google/callback'
-      preLoaderRoute: typeof ApiOauthGoogleCallbackRouteImport
+    '/api/integrations/slack/callback': {
+      id: '/api/integrations/slack/callback'
+      path: '/api/integrations/slack/callback'
+      fullPath: '/api/integrations/slack/callback'
+      preLoaderRoute: typeof ApiIntegrationsSlackCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/inboxes/$id/warmup': {
@@ -1365,7 +1366,7 @@ const rootRouteChildren: RootRouteChildren = {
   VsLemlistRoute: VsLemlistRoute,
   VsSmartleadRoute: VsSmartleadRoute,
   ApiPublicUnsubscribeRoute: ApiPublicUnsubscribeRoute,
-  ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
+  ApiIntegrationsSlackCallbackRoute: ApiIntegrationsSlackCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
   ApiPublicHooksMailboxHealthRoute: ApiPublicHooksMailboxHealthRoute,
   ApiPublicHooksPaddleRoute: ApiPublicHooksPaddleRoute,

@@ -24,11 +24,10 @@ export const Route = createFileRoute("/_authenticated/inboxes")({
   component: InboxesPage,
 });
 
-type ProviderId = "gmail" | "outlook" | "yahoo" | "zoho" | "custom";
+type ProviderId = "gmail" | "yahoo" | "zoho" | "custom";
 
 const PRESETS: Record<ProviderId, { smtp_host: string; smtp_port: number; imap_host: string; imap_port: number; smtp_secure: boolean }> = {
   gmail: { smtp_host: "smtp.gmail.com", smtp_port: 465, imap_host: "imap.gmail.com", imap_port: 993, smtp_secure: true },
-  outlook: { smtp_host: "smtp.office365.com", smtp_port: 587, imap_host: "outlook.office365.com", imap_port: 993, smtp_secure: false },
   yahoo: { smtp_host: "smtp.mail.yahoo.com", smtp_port: 465, imap_host: "imap.mail.yahoo.com", imap_port: 993, smtp_secure: true },
   zoho: { smtp_host: "smtp.zoho.com", smtp_port: 465, imap_host: "imap.zoho.com", imap_port: 993, smtp_secure: true },
   custom: { smtp_host: "", smtp_port: 587, imap_host: "", imap_port: 993, smtp_secure: false },
@@ -36,7 +35,6 @@ const PRESETS: Record<ProviderId, { smtp_host: string; smtp_port: number; imap_h
 
 const PROVIDERS: { id: ProviderId; name: string; emoji: string; subtitle: string }[] = [
   { id: "gmail", name: "Gmail", emoji: "✉️", subtitle: "Google Workspace or personal Gmail" },
-  { id: "outlook", name: "Outlook", emoji: "📧", subtitle: "Outlook.com / Office 365" },
   { id: "yahoo", name: "Yahoo", emoji: "💌", subtitle: "Yahoo Mail" },
   { id: "zoho", name: "Zoho", emoji: "📬", subtitle: "Zoho Mail" },
   { id: "custom", name: "Custom SMTP", emoji: "🛠️", subtitle: "Any provider — manual settings" },
@@ -54,18 +52,6 @@ const GUIDES: Record<ProviderId, { title: string; link?: string; linkLabel?: str
       "Copy the 16-character password and paste it into the SMTP and IMAP password fields below.",
     ],
     note: "If your Workspace admin has disabled app passwords, ask them to enable it.",
-  },
-  outlook: {
-    title: "How to create an Outlook App Password",
-    link: "https://account.microsoft.com/security",
-    linkLabel: "Open Microsoft Security",
-    steps: [
-      "Open your Microsoft account security page (link above).",
-      "Go to 'Advanced security options' → 'App passwords'.",
-      "Click 'Create a new app password' and copy the generated password.",
-      "Paste it into the SMTP and IMAP password fields below.",
-    ],
-    note: "For personal Outlook accounts, 2FA must be enabled. For work/school accounts, your IT admin needs to enable SMTP AUTH.",
   },
   yahoo: {
     title: "How to create a Yahoo App Password",
@@ -300,7 +286,7 @@ function ConnectDialog() {
               <div className="space-y-1">
                 <Label>Daily send limit</Label>
                 <Input type="number" min={1} max={2000} value={form.daily_limit} onChange={(e) => setForm({ ...form, daily_limit: Number(e.target.value) })} />
-                <p className="text-xs text-muted-foreground">Keep this below your provider's daily send cap (Gmail: 500, Outlook: 300, Yahoo: 500, Zoho: 200).</p>
+                <p className="text-xs text-muted-foreground">Keep this below your provider's daily send cap (Gmail: 500, Yahoo: 500, Zoho: 200).</p>
               </div>
             </div>
 

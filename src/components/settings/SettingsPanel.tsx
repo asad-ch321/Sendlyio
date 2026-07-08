@@ -20,8 +20,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Wand2, Brain } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, User, Lock, Bell, Trash2, LogOut, Palette, Sun, Moon, Monitor, Wand2, Brain, Plug } from "lucide-react";
 import { SkillsSection } from "@/components/settings/SkillsSection";
+import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { cn } from "@/lib/utils";
 import { useTheme, type Theme } from "@/components/theme-provider";
 
@@ -30,12 +31,13 @@ const TIMEZONES: string[] =
     ? Intl.supportedValuesOf("timeZone")
     : ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Asia/Karachi", "Asia/Dubai", "Asia/Kolkata", "Asia/Tokyo"];
 
-type TabKey = "profile" | "business" | "skills" | "security" | "appearance" | "notifications";
+type TabKey = "profile" | "business" | "skills" | "connections" | "security" | "appearance" | "notifications";
 
 const TABS: { value: TabKey; label: string; icon: typeof User }[] = [
   { value: "profile", label: "Profile", icon: User },
   { value: "business", label: "Business memory", icon: Brain },
   { value: "skills", label: "Skills", icon: Wand2 },
+  { value: "connections", label: "Connections", icon: Plug },
   { value: "security", label: "Security", icon: Lock },
   { value: "appearance", label: "Appearance", icon: Palette },
   { value: "notifications", label: "Notifications", icon: Bell },
@@ -69,6 +71,20 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const [pwSaving, setPwSaving] = useState(false);
 
   const [active, setActive] = useState<TabKey>("profile");
+
+  // Handle the return from an OAuth connection flow (e.g. Slack): open the
+  // Connections tab, surface the result, and clean the query string.
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("tab") === "connections") setActive("connections");
+    const slack = sp.get("slack");
+    if (slack === "connected") toast.success("Slack connected 🎉");
+    else if (slack === "denied") toast.error("Slack connection was cancelled");
+    else if (slack === "error") toast.error("Slack connection failed — please try again");
+    if (sp.has("tab") || sp.has("slack")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -340,6 +356,10 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
         <TabsContent value="skills" className="mt-0">
           <SkillsSection />
+        </TabsContent>
+
+        <TabsContent value="connections" className="mt-0">
+          <ConnectionsSection />
         </TabsContent>
 
         <TabsContent value="security" className="mt-0 space-y-4">

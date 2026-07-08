@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendSlackForNotification } from "@/lib/slack.server";
 
 export type NotificationSeverity = "info" | "success" | "warning" | "error";
 export type NotificationType =
@@ -102,6 +103,7 @@ export async function notifyUser(userId: string, p: NotifyPayload) {
   });
   if (error) console.error("notifyUser failed:", error.message);
   await maybeEmail(userId, p);
+  await sendSlackForNotification(userId, p);
 }
 
 export async function notifyUsers(userIds: string[], p: NotifyPayload) {
@@ -117,6 +119,9 @@ export async function notifyUsers(userIds: string[], p: NotifyPayload) {
   }));
   const { error } = await supabaseAdmin.from("notifications").insert(rows);
   if (error) console.error("notifyUsers failed:", error.message);
+
+  // Slack fan-out is filtered per-user (by connection + subscribed events).
+  await Promise.all(ids.map((id) => sendSlackForNotification(id, p)));
 
   if (!EMAIL_TYPES.has(p.type)) return;
   const { data: profiles } = await supabaseAdmin

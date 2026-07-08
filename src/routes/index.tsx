@@ -148,7 +148,7 @@ function Landing() {
         </div>
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { icon: Inbox, title: "Send from your own inboxes", desc: "Connect Gmail, Outlook, Yahoo, Zoho, or any SMTP/IMAP account with an app password. You keep your sender reputation — no shared IP pools." },
+            { icon: Inbox, title: "Send from your own inboxes", desc: "Connect Gmail, Yahoo, Zoho, or any SMTP/IMAP account with an app password. You keep your sender reputation — no shared IP pools." },
             { icon: Mail, title: "Reads like a real email", desc: "Plain-text messages with no tracking pixels or loud footers, so your outreach lands in Primary instead of Promotions or spam." },
             { icon: ShieldCheck, title: "Domain setup, guided", desc: "A built-in checker verifies your SPF, DKIM, and DMARC records and walks you through fixing anything that's missing." },
           ].map(({ icon: Icon, title, desc }) => (

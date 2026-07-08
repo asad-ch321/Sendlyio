@@ -514,7 +514,7 @@ function Step4({
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">Connect any mailbox via SMTP/IMAP using an app password. Works with Gmail, Outlook, Yahoo, Zoho and custom providers.</p>
+          <p className="text-sm text-muted-foreground">Connect any mailbox via SMTP/IMAP using an app password. Works with Gmail, Yahoo, Zoho and custom providers.</p>
           <div>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1.5">
