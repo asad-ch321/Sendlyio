@@ -139,15 +139,15 @@ export function McpServersSection() {
       <div className="mt-5 grid gap-3 rounded-xl border bg-card/40 p-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="mcp-name">Name</Label>
-          <Input id="mcp-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="My MCP server" />
+          <Input id="mcp-name" name="mcp-name" autoComplete="off" data-1p-ignore data-lpignore="true" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="My MCP server" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="mcp-url">Server URL</Label>
-          <Input id="mcp-url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://mcp.example.com/mcp" />
+          <Input id="mcp-url" name="mcp-url" type="url" autoComplete="off" data-1p-ignore data-lpignore="true" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://mcp.example.com/mcp" />
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="mcp-token">Auth token (optional)</Label>
-          <Input id="mcp-token" type="password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} placeholder="Bearer token, if the server needs one" />
+          <Input id="mcp-token" name="mcp-token" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} placeholder="Bearer token, if the server needs one" />
         </div>
         <div className="sm:col-span-2 flex justify-end">
           <Button onClick={add} disabled={adding} className="gradient-primary text-white">
