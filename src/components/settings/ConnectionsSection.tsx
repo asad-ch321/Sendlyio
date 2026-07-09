@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
+import { McpServersSection } from "@/components/settings/McpServersSection";
 
 /** Official multi-color Slack mark (brand asset). */
 function SlackLogo({ className }: { className?: string }) {
@@ -589,6 +590,7 @@ export function ConnectionsSection() {
       <SlackCard />
       <HubspotCard />
       <CalendlyCard />
+      <McpServersSection />
     </div>
   );
 }
