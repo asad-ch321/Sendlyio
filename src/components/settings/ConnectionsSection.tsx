@@ -192,7 +192,7 @@ function SlackCard() {
         </div>
         {!conn.connected && (
           <Button onClick={connect} disabled={connecting} className="gradient-primary text-white shrink-0">
-            {connecting && <Loader2 className="mr-2 size-4 animate-spin" />}Add to Slack
+            {connecting && <Loader2 className="mr-2 size-4 animate-spin" />}Connect
           </Button>
         )}
       </div>
@@ -381,7 +381,7 @@ function HubspotCard() {
         </div>
         {!conn.connected && (
           <Button onClick={connect} disabled={connecting} className="gradient-primary text-white shrink-0">
-            {connecting && <Loader2 className="mr-2 size-4 animate-spin" />}Connect HubSpot
+            {connecting && <Loader2 className="mr-2 size-4 animate-spin" />}Connect
           </Button>
         )}
       </div>
@@ -548,7 +548,7 @@ function CalendlyCard() {
         </div>
         {!conn.connected && (
           <Button onClick={connect} disabled={connecting} className="gradient-primary text-white shrink-0">
-            {connecting && <Loader2 className="mr-2 size-4 animate-spin" />}Connect Calendly
+            {connecting && <Loader2 className="mr-2 size-4 animate-spin" />}Connect
           </Button>
         )}
       </div>
