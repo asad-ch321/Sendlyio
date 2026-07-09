@@ -16,14 +16,14 @@ async function probe(url: string, token: string | null) {
     const tools = await discoverMcpTools(url, token);
     return {
       status: "ok" as const,
-      tools: tools.map((t) => ({ name: t.name, description: t.description ?? null })),
+      tools: tools.map((t) => ({ name: t.name, description: t.description ?? null, inputSchema: t.inputSchema ?? null })),
       last_error: null as string | null,
       last_checked_at: new Date().toISOString(),
     };
   } catch (e) {
     return {
       status: "error" as const,
-      tools: [] as { name: string; description: string | null }[],
+      tools: [] as { name: string; description: string | null; inputSchema: unknown }[],
       last_error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
       last_checked_at: new Date().toISOString(),
     };
@@ -122,5 +122,9 @@ export const testMcpServer = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
-    return { status: probed.status, tools: probed.tools, last_error: probed.last_error };
+    return {
+      status: probed.status,
+      tools: probed.tools.map((t) => ({ name: t.name, description: t.description })),
+      last_error: probed.last_error,
+    };
   });

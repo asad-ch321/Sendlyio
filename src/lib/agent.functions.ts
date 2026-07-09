@@ -9,6 +9,7 @@ import { secureToken } from "@/lib/secure-token";
 
 import { callGateway, callGatewayTool, MODELS, type GatewayTool, type GatewayMessage } from "@/lib/ai/gateway.server";
 import { getEnabledSkillPrompt } from "@/lib/skills.server";
+import { loadMcpToolset } from "@/lib/mcp.server";
 
 type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_calls?: any; tool_call_id?: string; name?: string };
 
@@ -112,6 +113,43 @@ const PROPOSE_TOOL: GatewayTool = {
   },
 };
 
+/**
+ * Run the strategist with MCP tools available: a bounded loop that lets the
+ * model call the user's connected MCP tools, feeding each result back, until it
+ * returns a plain message or the propose_campaign tool. Only used when the user
+ * has enabled MCP servers — otherwise the caller does a single plain call.
+ */
+async function runMcpAgentLoop(opts: {
+  system: string;
+  messages: GatewayMessage[];
+  tools: GatewayTool[];
+  dispatch: (name: string, args: Record<string, unknown>) => Promise<string>;
+}): Promise<{ text: string; tool_call?: { id: string; name: string; arguments: string } }> {
+  const convo: any[] = [...opts.messages];
+  let ai = await callGateway({ model: MODELS.chat, system: opts.system, messages: convo as GatewayMessage[], tools: opts.tools, max_tokens: 2500 });
+
+  for (let step = 0; step < 4; step++) {
+    const tc = ai.tool_call;
+    if (!tc || !tc.name.startsWith("mcp_")) break; // plain text or propose_campaign → done
+
+    convo.push({
+      role: "assistant",
+      content: ai.text ?? "",
+      tool_calls: [{ id: tc.id, type: "function", function: { name: tc.name, arguments: tc.arguments } }],
+    });
+    let result: string;
+    try {
+      result = await opts.dispatch(tc.name, tc.arguments ? JSON.parse(tc.arguments) : {});
+    } catch (e) {
+      result = `Tool error: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    convo.push({ role: "tool", tool_call_id: tc.id, content: String(result).slice(0, 6000) });
+
+    ai = await callGateway({ model: MODELS.chat, system: opts.system, messages: convo as GatewayMessage[], tools: opts.tools, max_tokens: 2500 });
+  }
+  return ai;
+}
+
 /** Convert stored OpenAI-style history to Gemini messages.
  * Drops tool_call-only assistant turns, keeps text content, ensures alternation. */
 function toGatewayMessages(history: ChatMsg[]): GatewayMessage[] {
@@ -189,12 +227,23 @@ export const agentChat = createServerFn({ method: "POST" })
       .maybeSingle();
     const systemPrompt =
       SYSTEM_PROMPT + buildMemoryBlock(bizProfile) + (await getEnabledSkillPrompt(supabase, userId));
-    const ai = await callGateway({ model: MODELS.chat,
-      system: systemPrompt,
-      messages: gatewayMessages,
-      tools: [PROPOSE_TOOL],
-      max_tokens: 2500,
-    });
+
+    // Give the agent the user's connected MCP tools (if any). When the user has
+    // none, mcp.toolDefs is empty and this behaves exactly like before.
+    const mcp = await loadMcpToolset(supabase, userId);
+    const agentTools = mcp.toolDefs.length
+      ? [PROPOSE_TOOL, ...(mcp.toolDefs as GatewayTool[])]
+      : [PROPOSE_TOOL];
+    const agentSystem = systemPrompt + mcp.promptBlock;
+
+    const ai = mcp.toolDefs.length
+      ? await runMcpAgentLoop({ system: agentSystem, messages: gatewayMessages, tools: agentTools, dispatch: mcp.dispatch })
+      : await callGateway({ model: MODELS.chat,
+          system: agentSystem,
+          messages: gatewayMessages,
+          tools: agentTools,
+          max_tokens: 2500,
+        });
 
     let proposal: any = null;
     let assistantContent: string = ai.text ?? "";

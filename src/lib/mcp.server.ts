@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { decryptToken } from "@/lib/oauth-crypto.server";
 
 /**
  * Minimal client for REMOTE MCP servers (Streamable HTTP, with SSE fallback).
@@ -61,6 +62,83 @@ export async function discoverMcpTools(url: string, token: string | null): Promi
   } finally {
     await client.close().catch(() => {});
   }
+}
+
+// ── Agent toolset ────────────────────────────────────────────────────────────
+
+type GwTool = { type: "function"; function: { name: string; description?: string; parameters: any } };
+
+export type McpToolset = {
+  toolDefs: GwTool[];
+  /** Appended to the strategist's system prompt so it knows the available tools. */
+  promptBlock: string;
+  /** Execute a gateway tool name against the right MCP server. */
+  dispatch: (gatewayToolName: string, args: Record<string, unknown>) => Promise<string>;
+};
+
+const MAX_AGENT_TOOLS = 24;
+
+/**
+ * Build the campaign agent's MCP toolset from the user's ENABLED, healthy
+ * servers (using their cached tool list). Returns an empty toolset when the
+ * user has none — callers then behave exactly as before.
+ */
+export async function loadMcpToolset(supabase: any, userId: string): Promise<McpToolset> {
+  const { data } = await supabase
+    .from("mcp_servers")
+    .select("name, url, auth_token_encrypted, tools")
+    .eq("user_id", userId)
+    .eq("enabled", true)
+    .eq("status", "ok");
+
+  const servers = (data ?? []) as {
+    name: string;
+    url: string;
+    auth_token_encrypted: string | null;
+    tools: { name: string; description?: string | null; inputSchema?: unknown }[];
+  }[];
+
+  const toolDefs: GwTool[] = [];
+  const promptLines: string[] = [];
+  const map = new Map<string, { url: string; token: string | null; realName: string }>();
+
+  for (let si = 0; si < servers.length; si++) {
+    const s = servers[si];
+    const token = s.auth_token_encrypted ? decryptToken(s.auth_token_encrypted) : null;
+    for (const t of s.tools ?? []) {
+      if (toolDefs.length >= MAX_AGENT_TOOLS) break;
+      const gwName = `mcp_${si}_${(t.name || "tool").replace(/[^a-zA-Z0-9_-]/g, "_")}`.slice(0, 60);
+      map.set(gwName, { url: s.url, token, realName: t.name });
+      const desc = `[${s.name}] ${t.description ?? t.name}`.slice(0, 300);
+      toolDefs.push({
+        type: "function",
+        function: {
+          name: gwName,
+          description: desc,
+          parameters: t.inputSchema ?? { type: "object", properties: {} },
+        },
+      });
+      promptLines.push(`- ${gwName}: ${desc}`);
+    }
+  }
+
+  const promptBlock = toolDefs.length
+    ? `\n\nCONNECTED MCP TOOLS: the user has linked these external tools. Use them when they'd genuinely help research or enrich the campaign (e.g. look up the company, fetch data). When you use one, briefly tell the user. Don't over-call — a tool call or two is plenty.\n${promptLines.join("\n")}`
+    : "";
+
+  return {
+    toolDefs,
+    promptBlock,
+    dispatch: async (gwName, args) => {
+      const m = map.get(gwName);
+      if (!m) return `Unknown tool: ${gwName}`;
+      try {
+        return await callMcpTool(m.url, m.token, m.realName, args);
+      } catch (e) {
+        return `Tool error: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    },
+  };
 }
 
 /** Call one tool and return its output flattened to text (for the LLM). */
