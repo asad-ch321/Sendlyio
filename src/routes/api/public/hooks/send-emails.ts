@@ -33,7 +33,11 @@ async function getOrCreateUnsubToken(
   if (existing?.token) return existing.token;
   const token = secureToken(32);
   await supabaseAdmin.from("unsubscribe_tokens").insert({
-    email, user_id: userId, campaign_id: campaignId, lead_id: leadId, token,
+    email,
+    user_id: userId,
+    campaign_id: campaignId,
+    lead_id: leadId,
+    token,
   });
   return token;
 }
@@ -122,7 +126,9 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             if (!email.lead_id) throw new Error("No lead on email");
             const { data: lead } = await (supabaseAdmin as any)
               .from("leads")
-              .select("id, email, first_name, last_name, company, title, website, linkedin, enrichment, reoon_status, approved")
+              .select(
+                "id, email, first_name, last_name, company, title, website, linkedin, enrichment, reoon_status, approved",
+              )
               .eq("id", email.lead_id)
               .maybeSingle();
             if (!lead?.email) throw new Error("Lead missing email");
@@ -179,7 +185,10 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             }
 
             const unsubToken = await getOrCreateUnsubToken(
-              lead.email, email.user_id, email.campaign_id, email.lead_id,
+              lead.email,
+              email.user_id,
+              email.campaign_id,
+              email.lead_id,
             );
 
             // Lazy follow-up: write the text now (it's due and the lead hasn't replied,
@@ -189,9 +198,24 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             if ((email as any).needs_generation && email.campaign_id) {
               try {
                 const [{ data: camp2 }, { data: prof }, { data: priorRows }] = await Promise.all([
-                  supabaseAdmin.from("campaigns").select("agent_brief").eq("id", email.campaign_id).maybeSingle(),
-                  supabaseAdmin.from("profiles").select("sender_name, company_website, company_description").eq("id", email.user_id).maybeSingle(),
-                  supabaseAdmin.from("emails").select("body").eq("campaign_id", email.campaign_id).eq("lead_id", email.lead_id).eq("status", "sent").order("step_order", { ascending: false }).limit(1),
+                  supabaseAdmin
+                    .from("campaigns")
+                    .select("agent_brief")
+                    .eq("id", email.campaign_id)
+                    .maybeSingle(),
+                  supabaseAdmin
+                    .from("profiles")
+                    .select("sender_name, company_website, company_description")
+                    .eq("id", email.user_id)
+                    .maybeSingle(),
+                  supabaseAdmin
+                    .from("emails")
+                    .select("body")
+                    .eq("campaign_id", email.campaign_id)
+                    .eq("lead_id", email.lead_id)
+                    .eq("status", "sent")
+                    .order("step_order", { ascending: false })
+                    .limit(1),
                 ]);
                 const icp = ((camp2?.agent_brief ?? {}) as { icp?: string }).icp?.trim();
                 if (icp && icp.length >= 10) {
@@ -208,7 +232,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
                   });
                   const unsubUrl = `${appUrl}/api/public/unsubscribe?t=${unsubToken}`;
                   // Keep the threaded "Re: …" subject if we already have one.
-                  subjectToSend = (email.subject && email.subject.trim()) ? email.subject : gen.subject;
+                  subjectToSend =
+                    email.subject && email.subject.trim() ? email.subject : gen.subject;
                   bodyToSend = withUnsubscribeFooter(gen.body, unsubUrl);
                   await (supabaseAdmin as any)
                     .from("emails")
@@ -217,7 +242,11 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
                 }
               } catch (genErr: any) {
                 // Couldn't generate now — leave it queued and retry next tick.
-                console.error("send-emails: lazy followup generation failed", email.id, genErr?.message ?? genErr);
+                console.error(
+                  "send-emails: lazy followup generation failed",
+                  email.id,
+                  genErr?.message ?? genErr,
+                );
                 throw new Error(`Follow-up generation failed: ${genErr?.message ?? genErr}`);
               }
             }
@@ -282,7 +311,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
                     .eq("id", email.id);
                   failed++;
                   if (suppressed) {
-                    console.log(`send-emails: hard-suppressed ${lead.email}`);
+                    // Don't log the recipient email (PII) — the lead id is enough to trace.
+                    console.log(`send-emails: hard-suppressed lead ${lead.id}`);
                   }
                   continue;
                 }
