@@ -94,7 +94,10 @@ function AdminUsersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Usage columns reflect each user's current billing period. Credits is the remaining balance.
+        </p>
         <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
           <DialogTrigger asChild>
             <Button><UserPlus className="size-4 mr-1" /> Invite user</Button>
@@ -156,6 +159,11 @@ function AdminUsersPage() {
                   <th className="px-4 py-2 font-medium">Email</th>
                   <th className="px-4 py-2 font-medium">Signed up</th>
                   <th className="px-4 py-2 font-medium">Plan</th>
+                  <th className="px-4 py-2 font-medium text-right" title="Emails sent this period">Sent</th>
+                  <th className="px-4 py-2 font-medium text-right" title="Leads imported this period">Leads</th>
+                  <th className="px-4 py-2 font-medium text-right" title="AI generations this period">AI gens</th>
+                  <th className="px-4 py-2 font-medium text-right" title="Email verifications this period">Verif.</th>
+                  <th className="px-4 py-2 font-medium text-right" title="Remaining credit balance">Credits</th>
                   <th className="px-4 py-2 font-medium">Onboarded</th>
                   <th className="px-4 py-2 font-medium">Role</th>
                 </tr>
@@ -187,6 +195,11 @@ function AdminUsersPage() {
                           </Button>
                         </div>
                       </td>
+                      <td className="px-4 py-3 text-right tabular-nums">{u.usage.sends.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{u.usage.leads.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{u.usage.aiGens.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{u.usage.verifications.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right tabular-nums font-medium">{u.credits.toLocaleString()}</td>
                       <td className="px-4 py-3 text-xs">{u.onboarded ? "Yes" : "No"}</td>
                       <td className="px-4 py-3">
                         <Select

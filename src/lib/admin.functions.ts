@@ -160,10 +160,14 @@ export const listUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.userId);
-    const [profilesRes, rolesRes, subsRes] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, email, onboarded, created_at").order("created_at", { ascending: false }).limit(500),
+    const [profilesRes, rolesRes, subsRes, metersRes] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, email, onboarded, created_at, credits_balance").order("created_at", { ascending: false }).limit(500),
       supabaseAdmin.from("user_roles").select("user_id, role"),
       supabaseAdmin.from("subscriptions").select("user_id, plan_id, status"),
+      supabaseAdmin
+        .from("usage_meters")
+        .select("user_id, sends_used, leads_used, ai_gens_used, verifications_used, period_end")
+        .order("period_end", { ascending: false }),
     ]);
     if (profilesRes.error) throw new Error(profilesRes.error.message);
     const rolesByUser = new Map<string, string[]>();
@@ -174,15 +178,31 @@ export const listUsers = createServerFn({ method: "GET" })
     }
     const subByUser = new Map<string, { plan_id: string; status: string }>();
     for (const s of subsRes.data ?? []) subByUser.set(s.user_id, { plan_id: s.plan_id, status: s.status });
-    return (profilesRes.data ?? []).map((p) => ({
-      id: p.id,
-      email: p.email,
-      onboarded: p.onboarded,
-      created_at: p.created_at,
-      roles: rolesByUser.get(p.id) ?? ["user"],
-      plan: subByUser.get(p.id)?.plan_id ?? "free",
-      subscription_status: subByUser.get(p.id)?.status ?? "—",
-    }));
+    // Meters are ordered newest-first, so the first row seen per user is their current period.
+    const usageByUser = new Map<string, { sends: number; leads: number; aiGens: number; verifications: number }>();
+    for (const m of metersRes.data ?? []) {
+      if (usageByUser.has(m.user_id)) continue;
+      usageByUser.set(m.user_id, {
+        sends: m.sends_used ?? 0,
+        leads: m.leads_used ?? 0,
+        aiGens: m.ai_gens_used ?? 0,
+        verifications: m.verifications_used ?? 0,
+      });
+    }
+    return (profilesRes.data ?? []).map((p) => {
+      const usage = usageByUser.get(p.id) ?? { sends: 0, leads: 0, aiGens: 0, verifications: 0 };
+      return {
+        id: p.id,
+        email: p.email,
+        onboarded: p.onboarded,
+        created_at: p.created_at,
+        roles: rolesByUser.get(p.id) ?? ["user"],
+        plan: subByUser.get(p.id)?.plan_id ?? "free",
+        subscription_status: subByUser.get(p.id)?.status ?? "—",
+        credits: (p as { credits_balance?: number }).credits_balance ?? 0,
+        usage,
+      };
+    });
   });
 
 const roleEnum = z.enum(["admin", "moderator", "user"]);
