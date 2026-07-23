@@ -114,8 +114,28 @@ export const launchCampaign = createServerFn({ method: "POST" })
       .in("id", inboxIds)
       .eq("user_id", userId);
 
+    // Self-heal stale references: an inbox the campaign points at may have been
+    // deleted (and possibly reconnected under a new id). Prune the dead ids so the
+    // campaign stops failing on a missing inbox, and give the user an actionable error.
+    const foundIds = new Set((inboxes ?? []).map((i: { id: string }) => i.id));
+    const staleIds = inboxIds.filter((id) => !foundIds.has(id));
+    if (staleIds.length > 0) {
+      const pruned = inboxIds.filter((id) => foundIds.has(id));
+      await supabase
+        .from("campaigns")
+        .update({ inbox_ids: pruned })
+        .eq("id", data.campaignId)
+        .eq("user_id", userId);
+    }
+
     const activeInboxes = (inboxes ?? []).filter((i) => i.status === "active");
-    if (activeInboxes.length === 0) throw new Error("No active inboxes available");
+    if (activeInboxes.length === 0) {
+      throw new Error(
+        staleIds.length > 0
+          ? "The inbox selected for this campaign is no longer connected. Open Inbox readiness, select a connected inbox, then launch again."
+          : "No active inboxes available",
+      );
+    }
 
     // Smart pacing: effective daily capacity across all inboxes weighted by health.
     const totalDaily = activeInboxes.reduce(
