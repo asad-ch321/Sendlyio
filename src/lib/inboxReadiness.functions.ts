@@ -61,7 +61,11 @@ export const listInboxesForCampaign = createServerFn({ method: "POST" })
     if (campErr || !camp) throw new Error("Campaign not found");
     if (inboxErr) throw new Error(inboxErr.message);
 
-    const selectedIds = (camp.inbox_ids ?? []) as string[];
+    // Only keep ids that still point at an existing inbox. A campaign can hold a
+    // stale id after the inbox was deleted/reconnected; surfacing it would show the
+    // campaign as "having a selected inbox" while nothing is actually usable.
+    const existingIds = new Set((inboxes ?? []).map((i: { id: string }) => i.id));
+    const selectedIds = ((camp.inbox_ids ?? []) as string[]).filter((id) => existingIds.has(id));
     const selectedSet = new Set(selectedIds);
 
     const rows: ReadyInbox[] = (inboxes ?? []).map((i) => ({

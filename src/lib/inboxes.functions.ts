@@ -54,6 +54,26 @@ export const deleteInbox = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("inboxes").delete().eq("id", data.inboxId).eq("user_id", userId);
     if (error) throw new Error(error.message);
+
+    // Prune the deleted inbox from every campaign that referenced it. Without this,
+    // campaigns.inbox_ids keeps pointing at a now-missing row — the inbox still shows
+    // "connected" on /inboxes (a fresh reconnect mints a new id) while the campaign
+    // fails to launch with "No active inboxes" / the send hook throws "Inbox not found".
+    const { data: affected, error: fetchErr } = await supabase
+      .from("campaigns")
+      .select("id, inbox_ids")
+      .eq("user_id", userId)
+      .contains("inbox_ids", [data.inboxId]);
+    if (fetchErr) throw new Error(fetchErr.message);
+    for (const c of affected ?? []) {
+      const next = ((c.inbox_ids ?? []) as string[]).filter((id) => id !== data.inboxId);
+      const { error: updErr } = await supabase
+        .from("campaigns")
+        .update({ inbox_ids: next })
+        .eq("id", c.id)
+        .eq("user_id", userId);
+      if (updErr) throw new Error(updErr.message);
+    }
     return { success: true };
   });
 
