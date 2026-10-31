@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle, ShieldCheck, Check, MailX } from "lucide-react";
-import { AddLeadDialog, ImportCsvDialog, type Campaign } from "@/components/leads/LeadDialogs";
+import { AddLeadDialog, ImportCsvDialog, notifyHeldBack, type Campaign } from "@/components/leads/LeadDialogs";
 import { verifyLeadsByIds } from "@/lib/verify.functions";
 
 type Lead = {
@@ -221,7 +221,7 @@ function LeadsPage() {
     if (ids.length === 0 || verifying) return;
     setVerifying(true);
     const toastId = toast.loading(`Verifying ${ids.length} email${ids.length === 1 ? "" : "s"}…`);
-    let done = 0, valid = 0, bad = 0, skipped = 0, notConfigured = false;
+    let done = 0, valid = 0, bad = 0, held = 0, skipped = 0, notConfigured = false;
     const CHUNK = 100;
     try {
       for (let i = 0; i < ids.length; i += CHUNK) {
@@ -231,6 +231,7 @@ function LeadsPage() {
         const b = res?.breakdown ?? {};
         valid += b.valid ?? 0;
         bad += (b.invalid ?? 0) + (b.disposable ?? 0);
+        held += (b.risky ?? 0) + (b.role ?? 0);
         done += res?.total ?? 0;
         skipped += res?.skipped ?? 0;
         toast.loading(`Verifying… ${Math.min(i + CHUNK, ids.length)}/${ids.length}`, { id: toastId });
@@ -249,6 +250,7 @@ function LeadsPage() {
     } else {
       toast.success(`Verified ${done} · ${valid} valid${bad ? `, ${bad} bad` : ""}`, { id: toastId });
     }
+    notifyHeldBack({ risky: held });
     setVerifying(false);
     clearSelection();
     await load();
@@ -299,6 +301,7 @@ function LeadsPage() {
   };
 
   const unverifiedIds = filtered.filter(isUnverified).map((l) => l.id);
+  const needsApprovalCount = leads.filter(needsApproval).length;
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl">
@@ -370,6 +373,24 @@ function LeadsPage() {
           <Download className="size-4" />
         </Button>
       </div>
+
+      {/* Risky leads held back from sending */}
+      {!loading && needsApprovalCount > 0 && filterVerif !== "needs_approval" && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/5 p-3">
+          <AlertTriangle className="size-4 shrink-0 text-warning" />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="font-medium">
+              {needsApprovalCount} lead{needsApprovalCount === 1 ? " was" : "s were"} not added automatically
+            </span>{" "}
+            <span className="text-muted-foreground">
+              — we think the email is risky and may bounce. If you trust them, select them and click Approve to add them yourself.
+            </span>
+          </span>
+          <Button size="sm" variant="outline" onClick={() => setFilterVerif("needs_approval")}>
+            Review {needsApprovalCount}
+          </Button>
+        </div>
+      )}
 
       {/* List → campaign helper */}
       {filterList !== "all" && (
