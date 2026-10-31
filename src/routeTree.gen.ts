@@ -9,149 +9,78 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
-import { Route as TermsRouteImport } from './routes/terms'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
-import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as PricingRouteImport } from './routes/pricing'
-import { Route as PartnersRouteImport } from './routes/partners'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as IntegrationsRouteImport } from './routes/integrations'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as FeaturesRouteImport } from './routes/features'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as BlogRouteImport } from './routes/blog'
-import { Route as AntiSpamPolicyRouteImport } from './routes/anti-spam-policy'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as VsSmartleadRouteImport } from './routes/vs.smartlead'
-import { Route as VsLemlistRouteImport } from './routes/vs.lemlist'
-import { Route as VsInstantlyRouteImport } from './routes/vs.instantly'
-import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
-import { Route as AuthenticatedSuppressionsRouteImport } from './routes/_authenticated/suppressions'
-import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
-import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticated/roadmap'
-import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
-import { Route as AuthenticatedRedeemRouteImport } from './routes/_authenticated/redeem'
-import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
-import { Route as AuthenticatedInboxesRouteImport } from './routes/_authenticated/inboxes'
-import { Route as AuthenticatedDomainSetupRouteImport } from './routes/_authenticated/domain-setup'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
-import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AntiSpamPolicyRouteImport } from './routes/anti-spam-policy'
+import { Route as BlogRouteImport } from './routes/blog'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as IntegrationsRouteImport } from './routes/integrations'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PartnersRouteImport } from './routes/partners'
+import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedCampaignsIndexRouteImport } from './routes/_authenticated/campaigns.index'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedDomainSetupRouteImport } from './routes/_authenticated/domain-setup'
+import { Route as AuthenticatedInboxesRouteImport } from './routes/_authenticated/inboxes'
+import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
+import { Route as AuthenticatedRedeemRouteImport } from './routes/_authenticated/redeem'
+import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
+import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticated/roadmap'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedSuppressionsRouteImport } from './routes/_authenticated/suppressions'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as VsInstantlyRouteImport } from './routes/vs.instantly'
+import { Route as VsLemlistRouteImport } from './routes/vs.lemlist'
+import { Route as VsSmartleadRouteImport } from './routes/vs.smartlead'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
-import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
-import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
-import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
-import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
-import { Route as AuthenticatedAdminSkillsRouteImport } from './routes/_authenticated/admin.skills'
-import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
-import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin.notifications'
-import { Route as AuthenticatedAdminContactRouteImport } from './routes/_authenticated/admin.contact'
-import { Route as AuthenticatedAdminBugsRouteImport } from './routes/_authenticated/admin.bugs'
 import { Route as AuthenticatedAdminBlogRouteImport } from './routes/_authenticated/admin.blog'
+import { Route as AuthenticatedAdminBugsRouteImport } from './routes/_authenticated/admin.bugs'
+import { Route as AuthenticatedAdminContactRouteImport } from './routes/_authenticated/admin.contact'
+import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin.notifications'
+import { Route as AuthenticatedAdminRoadmapRouteImport } from './routes/_authenticated/admin.roadmap'
+import { Route as AuthenticatedAdminSkillsRouteImport } from './routes/_authenticated/admin.skills'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedCampaignsIndexRouteImport } from './routes/_authenticated/campaigns.index'
+import { Route as AuthenticatedCampaignsIdRouteImport } from './routes/_authenticated/campaigns.$id'
+import { Route as AuthenticatedCampaignsNewRouteImport } from './routes/_authenticated/campaigns.new'
+import { Route as ApiPublicUnsubscribeRouteImport } from './routes/api/public/unsubscribe'
 import { Route as AuthenticatedAdminBlogIndexRouteImport } from './routes/_authenticated/admin.blog.index'
-import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
-import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
-import { Route as ApiPublicRCodeRouteImport } from './routes/api/public/r.$code'
-import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
-import { Route as ApiPublicHooksWarmupDailyRouteImport } from './routes/api/public/hooks/warmup-daily'
-import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
-import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/hooks/paddle'
-import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
-import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
-import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api/integrations/slack/callback'
-import { Route as ApiIntegrationsHubspotCallbackRouteImport } from './routes/api/integrations/hubspot/callback'
-import { Route as ApiIntegrationsCalendlyWebhookRouteImport } from './routes/api/integrations/calendly/webhook'
-import { Route as ApiIntegrationsCalendlyCallbackRouteImport } from './routes/api/integrations/calendly/callback'
-import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
-import { Route as AuthenticatedAdminBlogNewRouteImport } from './routes/_authenticated/admin.blog.new'
 import { Route as AuthenticatedAdminBlogIdRouteImport } from './routes/_authenticated/admin.blog.$id'
+import { Route as AuthenticatedAdminBlogNewRouteImport } from './routes/_authenticated/admin.blog.new'
+import { Route as AuthenticatedInboxesIdWarmupRouteImport } from './routes/_authenticated/inboxes.$id.warmup'
+import { Route as ApiIntegrationsCalendlyCallbackRouteImport } from './routes/api/integrations/calendly/callback'
+import { Route as ApiIntegrationsCalendlyWebhookRouteImport } from './routes/api/integrations/calendly/webhook'
+import { Route as ApiIntegrationsHubspotCallbackRouteImport } from './routes/api/integrations/hubspot/callback'
+import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api/integrations/slack/callback'
+import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
+import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
+import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/hooks/paddle'
+import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
+import { Route as ApiPublicHooksWarmupDailyRouteImport } from './routes/api/public/hooks/warmup-daily'
+import { Route as ApiPublicHooksWarmupTickRouteImport } from './routes/api/public/hooks/warmup-tick'
+import { Route as ApiPublicRCodeRouteImport } from './routes/api/public/r.$code'
+import { Route as ApiPublicTrackOpenRouteImport } from './routes/api/public/track.open'
+import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 
-const UnsubscribeRoute = UnsubscribeRouteImport.update({
-  id: '/unsubscribe',
-  path: '/unsubscribe',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RefundPolicyRoute = RefundPolicyRouteImport.update({
-  id: '/refund-policy',
-  path: '/refund-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PricingRoute = PricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PartnersRoute = PartnersRouteImport.update({
-  id: '/partners',
-  path: '/partners',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IntegrationsRoute = IntegrationsRouteImport.update({
-  id: '/integrations',
-  path: '/integrations',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FeaturesRoute = FeaturesRouteImport.update({
-  id: '/features',
-  path: '/features',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogRoute = BlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AntiSpamPolicyRoute = AntiSpamPolicyRouteImport.update({
@@ -159,69 +88,104 @@ const AntiSpamPolicyRoute = AntiSpamPolicyRouteImport.update({
   path: '/anti-spam-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VsSmartleadRoute = VsSmartleadRouteImport.update({
-  id: '/vs/smartlead',
-  path: '/vs/smartlead',
+const FeaturesRoute = FeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VsLemlistRoute = VsLemlistRouteImport.update({
-  id: '/vs/lemlist',
-  path: '/vs/lemlist',
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VsInstantlyRoute = VsInstantlyRouteImport.update({
-  id: '/vs/instantly',
-  path: '/vs/instantly',
+const IntegrationsRoute = IntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => BlogRoute,
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedSuppressionsRoute =
-  AuthenticatedSuppressionsRouteImport.update({
-    id: '/suppressions',
-    path: '/suppressions',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartnersRoute = PartnersRouteImport.update({
+  id: '/partners',
+  path: '/partners',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedRoadmapRoute = AuthenticatedRoadmapRouteImport.update({
-  id: '/roadmap',
-  path: '/roadmap',
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedRepliesRoute = AuthenticatedRepliesRouteImport.update({
-  id: '/replies',
-  path: '/replies',
+const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedRedeemRoute = AuthenticatedRedeemRouteImport.update({
-  id: '/redeem',
-  path: '/redeem',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedLeadsRoute = AuthenticatedLeadsRouteImport.update({
-  id: '/leads',
-  path: '/leads',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedInboxesRoute = AuthenticatedInboxesRouteImport.update({
-  id: '/inboxes',
-  path: '/inboxes',
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedDomainSetupRoute =
@@ -230,69 +194,81 @@ const AuthenticatedDomainSetupRoute =
     path: '/domain-setup',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedInboxesRoute = AuthenticatedInboxesRouteImport.update({
+  id: '/inboxes',
+  path: '/inboxes',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
-  id: '/billing',
-  path: '/billing',
+const AuthenticatedLeadsRoute = AuthenticatedLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
+const AuthenticatedRedeemRoute = AuthenticatedRedeemRouteImport.update({
+  id: '/redeem',
+  path: '/redeem',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AuthenticatedRepliesRoute = AuthenticatedRepliesRouteImport.update({
+  id: '/replies',
+  path: '/replies',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedCampaignsIndexRoute =
-  AuthenticatedCampaignsIndexRouteImport.update({
-    id: '/campaigns/',
-    path: '/campaigns/',
+const AuthenticatedRoadmapRoute = AuthenticatedRoadmapRouteImport.update({
+  id: '/roadmap',
+  path: '/roadmap',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSuppressionsRoute =
+  AuthenticatedSuppressionsRouteImport.update({
+    id: '/suppressions',
+    path: '/suppressions',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => BlogRoute,
+} as any)
+const VsInstantlyRoute = VsInstantlyRouteImport.update({
+  id: '/vs/instantly',
+  path: '/vs/instantly',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VsLemlistRoute = VsLemlistRouteImport.update({
+  id: '/vs/lemlist',
+  path: '/vs/lemlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VsSmartleadRoute = VsSmartleadRouteImport.update({
+  id: '/vs/smartlead',
+  path: '/vs/smartlead',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const ApiPublicUnsubscribeRoute = ApiPublicUnsubscribeRouteImport.update({
-  id: '/api/public/unsubscribe',
-  path: '/api/public/unsubscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedCampaignsNewRoute =
-  AuthenticatedCampaignsNewRouteImport.update({
-    id: '/campaigns/new',
-    path: '/campaigns/new',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedCampaignsIdRoute =
-  AuthenticatedCampaignsIdRouteImport.update({
-    id: '/campaigns/$id',
-    path: '/campaigns/$id',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
+const AuthenticatedAdminBlogRoute = AuthenticatedAdminBlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminSkillsRoute =
-  AuthenticatedAdminSkillsRouteImport.update({
-    id: '/skills',
-    path: '/skills',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminRoadmapRoute =
-  AuthenticatedAdminRoadmapRouteImport.update({
-    id: '/roadmap',
-    path: '/roadmap',
+const AuthenticatedAdminBugsRoute = AuthenticatedAdminBugsRouteImport.update({
+  id: '/bugs',
+  path: '/bugs',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminContactRoute =
+  AuthenticatedAdminContactRouteImport.update({
+    id: '/contact',
+    path: '/contact',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminNotificationsRoute =
@@ -301,21 +277,45 @@ const AuthenticatedAdminNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminContactRoute =
-  AuthenticatedAdminContactRouteImport.update({
-    id: '/contact',
-    path: '/contact',
+const AuthenticatedAdminRoadmapRoute =
+  AuthenticatedAdminRoadmapRouteImport.update({
+    id: '/roadmap',
+    path: '/roadmap',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminBugsRoute = AuthenticatedAdminBugsRouteImport.update({
-  id: '/bugs',
-  path: '/bugs',
+const AuthenticatedAdminSkillsRoute =
+  AuthenticatedAdminSkillsRouteImport.update({
+    id: '/skills',
+    path: '/skills',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminBlogRoute = AuthenticatedAdminBlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
-  getParentRoute: () => AuthenticatedAdminRoute,
+const AuthenticatedCampaignsIndexRoute =
+  AuthenticatedCampaignsIndexRouteImport.update({
+    id: '/campaigns/',
+    path: '/campaigns/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCampaignsIdRoute =
+  AuthenticatedCampaignsIdRouteImport.update({
+    id: '/campaigns/$id',
+    path: '/campaigns/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCampaignsNewRoute =
+  AuthenticatedCampaignsNewRouteImport.update({
+    id: '/campaigns/new',
+    path: '/campaigns/new',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const ApiPublicUnsubscribeRoute = ApiPublicUnsubscribeRouteImport.update({
+  id: '/api/public/unsubscribe',
+  path: '/api/public/unsubscribe',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminBlogIndexRoute =
   AuthenticatedAdminBlogIndexRouteImport.update({
@@ -323,67 +323,28 @@ const AuthenticatedAdminBlogIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedAdminBlogRoute,
   } as any)
-const LovableEmailQueueProcessRoute =
-  LovableEmailQueueProcessRouteImport.update({
-    id: '/lovable/email/queue/process',
-    path: '/lovable/email/queue/process',
-    getParentRoute: () => rootRouteImport,
+const AuthenticatedAdminBlogIdRoute =
+  AuthenticatedAdminBlogIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedAdminBlogRoute,
   } as any)
-const ApiPublicTrackOpenRoute = ApiPublicTrackOpenRouteImport.update({
-  id: '/api/public/track/open',
-  path: '/api/public/track/open',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicRCodeRoute = ApiPublicRCodeRouteImport.update({
-  id: '/api/public/r/$code',
-  path: '/api/public/r/$code',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicHooksWarmupTickRoute =
-  ApiPublicHooksWarmupTickRouteImport.update({
-    id: '/api/public/hooks/warmup-tick',
-    path: '/api/public/hooks/warmup-tick',
-    getParentRoute: () => rootRouteImport,
+const AuthenticatedAdminBlogNewRoute =
+  AuthenticatedAdminBlogNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedAdminBlogRoute,
   } as any)
-const ApiPublicHooksWarmupDailyRoute =
-  ApiPublicHooksWarmupDailyRouteImport.update({
-    id: '/api/public/hooks/warmup-daily',
-    path: '/api/public/hooks/warmup-daily',
-    getParentRoute: () => rootRouteImport,
+const AuthenticatedInboxesIdWarmupRoute =
+  AuthenticatedInboxesIdWarmupRouteImport.update({
+    id: '/$id/warmup',
+    path: '/$id/warmup',
+    getParentRoute: () => AuthenticatedInboxesRoute,
   } as any)
-const ApiPublicHooksSendEmailsRoute =
-  ApiPublicHooksSendEmailsRouteImport.update({
-    id: '/api/public/hooks/send-emails',
-    path: '/api/public/hooks/send-emails',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksPaddleRoute = ApiPublicHooksPaddleRouteImport.update({
-  id: '/api/public/hooks/paddle',
-  path: '/api/public/hooks/paddle',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicHooksMailboxHealthRoute =
-  ApiPublicHooksMailboxHealthRouteImport.update({
-    id: '/api/public/hooks/mailbox-health',
-    path: '/api/public/hooks/mailbox-health',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksCheckRepliesRoute =
-  ApiPublicHooksCheckRepliesRouteImport.update({
-    id: '/api/public/hooks/check-replies',
-    path: '/api/public/hooks/check-replies',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiIntegrationsSlackCallbackRoute =
-  ApiIntegrationsSlackCallbackRouteImport.update({
-    id: '/api/integrations/slack/callback',
-    path: '/api/integrations/slack/callback',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiIntegrationsHubspotCallbackRoute =
-  ApiIntegrationsHubspotCallbackRouteImport.update({
-    id: '/api/integrations/hubspot/callback',
-    path: '/api/integrations/hubspot/callback',
+const ApiIntegrationsCalendlyCallbackRoute =
+  ApiIntegrationsCalendlyCallbackRouteImport.update({
+    id: '/api/integrations/calendly/callback',
+    path: '/api/integrations/calendly/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiIntegrationsCalendlyWebhookRoute =
@@ -392,29 +353,68 @@ const ApiIntegrationsCalendlyWebhookRoute =
     path: '/api/integrations/calendly/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiIntegrationsCalendlyCallbackRoute =
-  ApiIntegrationsCalendlyCallbackRouteImport.update({
-    id: '/api/integrations/calendly/callback',
-    path: '/api/integrations/calendly/callback',
+const ApiIntegrationsHubspotCallbackRoute =
+  ApiIntegrationsHubspotCallbackRouteImport.update({
+    id: '/api/integrations/hubspot/callback',
+    path: '/api/integrations/hubspot/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
-const AuthenticatedInboxesIdWarmupRoute =
-  AuthenticatedInboxesIdWarmupRouteImport.update({
-    id: '/$id/warmup',
-    path: '/$id/warmup',
-    getParentRoute: () => AuthenticatedInboxesRoute,
+const ApiIntegrationsSlackCallbackRoute =
+  ApiIntegrationsSlackCallbackRouteImport.update({
+    id: '/api/integrations/slack/callback',
+    path: '/api/integrations/slack/callback',
+    getParentRoute: () => rootRouteImport,
   } as any)
-const AuthenticatedAdminBlogNewRoute =
-  AuthenticatedAdminBlogNewRouteImport.update({
-    id: '/new',
-    path: '/new',
-    getParentRoute: () => AuthenticatedAdminBlogRoute,
+const ApiPublicHooksCheckRepliesRoute =
+  ApiPublicHooksCheckRepliesRouteImport.update({
+    id: '/api/public/hooks/check-replies',
+    path: '/api/public/hooks/check-replies',
+    getParentRoute: () => rootRouteImport,
   } as any)
-const AuthenticatedAdminBlogIdRoute =
-  AuthenticatedAdminBlogIdRouteImport.update({
-    id: '/$id',
-    path: '/$id',
-    getParentRoute: () => AuthenticatedAdminBlogRoute,
+const ApiPublicHooksMailboxHealthRoute =
+  ApiPublicHooksMailboxHealthRouteImport.update({
+    id: '/api/public/hooks/mailbox-health',
+    path: '/api/public/hooks/mailbox-health',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksPaddleRoute = ApiPublicHooksPaddleRouteImport.update({
+  id: '/api/public/hooks/paddle',
+  path: '/api/public/hooks/paddle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksSendEmailsRoute =
+  ApiPublicHooksSendEmailsRouteImport.update({
+    id: '/api/public/hooks/send-emails',
+    path: '/api/public/hooks/send-emails',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWarmupDailyRoute =
+  ApiPublicHooksWarmupDailyRouteImport.update({
+    id: '/api/public/hooks/warmup-daily',
+    path: '/api/public/hooks/warmup-daily',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWarmupTickRoute =
+  ApiPublicHooksWarmupTickRouteImport.update({
+    id: '/api/public/hooks/warmup-tick',
+    path: '/api/public/hooks/warmup-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicRCodeRoute = ApiPublicRCodeRouteImport.update({
+  id: '/api/public/r/$code',
+  path: '/api/public/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTrackOpenRoute = ApiPublicTrackOpenRouteImport.update({
+  id: '/api/public/track/open',
+  path: '/api/public/track/open',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableEmailQueueProcessRoute =
+  LovableEmailQueueProcessRouteImport.update({
+    id: '/lovable/email/queue/process',
+    path: '/lovable/email/queue/process',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -850,123 +850,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/unsubscribe': {
-      id: '/unsubscribe'
-      path: '/unsubscribe'
-      fullPath: '/unsubscribe'
-      preLoaderRoute: typeof UnsubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/refund-policy': {
-      id: '/refund-policy'
-      path: '/refund-policy'
-      fullPath: '/refund-policy'
-      preLoaderRoute: typeof RefundPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pricing': {
-      id: '/pricing'
-      path: '/pricing'
-      fullPath: '/pricing'
-      preLoaderRoute: typeof PricingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/partners': {
-      id: '/partners'
-      path: '/partners'
-      fullPath: '/partners'
-      preLoaderRoute: typeof PartnersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/integrations': {
-      id: '/integrations'
-      path: '/integrations'
-      fullPath: '/integrations'
-      preLoaderRoute: typeof IntegrationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password': {
-      id: '/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/features': {
-      id: '/features'
-      path: '/features'
-      fullPath: '/features'
-      preLoaderRoute: typeof FeaturesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog': {
-      id: '/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof BlogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/anti-spam-policy': {
-      id: '/anti-spam-policy'
-      path: '/anti-spam-policy'
-      fullPath: '/anti-spam-policy'
-      preLoaderRoute: typeof AntiSpamPolicyRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -976,109 +864,130 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/anti-spam-policy': {
+      id: '/anti-spam-policy'
+      path: '/anti-spam-policy'
+      fullPath: '/anti-spam-policy'
+      preLoaderRoute: typeof AntiSpamPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vs/smartlead': {
-      id: '/vs/smartlead'
-      path: '/vs/smartlead'
-      fullPath: '/vs/smartlead'
-      preLoaderRoute: typeof VsSmartleadRouteImport
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vs/lemlist': {
-      id: '/vs/lemlist'
-      path: '/vs/lemlist'
-      fullPath: '/vs/lemlist'
-      preLoaderRoute: typeof VsLemlistRouteImport
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vs/instantly': {
-      id: '/vs/instantly'
-      path: '/vs/instantly'
-      fullPath: '/vs/instantly'
-      preLoaderRoute: typeof VsInstantlyRouteImport
+    '/features': {
+      id: '/features'
+      path: '/features'
+      fullPath: '/features'
+      preLoaderRoute: typeof FeaturesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blog/$slug': {
-      id: '/blog/$slug'
-      path: '/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof BlogRoute
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/suppressions': {
-      id: '/_authenticated/suppressions'
-      path: '/suppressions'
-      fullPath: '/suppressions'
-      preLoaderRoute: typeof AuthenticatedSuppressionsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/integrations': {
+      id: '/integrations'
+      path: '/integrations'
+      fullPath: '/integrations'
+      preLoaderRoute: typeof IntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/settings': {
-      id: '/_authenticated/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/roadmap': {
-      id: '/_authenticated/roadmap'
-      path: '/roadmap'
-      fullPath: '/roadmap'
-      preLoaderRoute: typeof AuthenticatedRoadmapRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/replies': {
-      id: '/_authenticated/replies'
-      path: '/replies'
-      fullPath: '/replies'
-      preLoaderRoute: typeof AuthenticatedRepliesRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/partners': {
+      id: '/partners'
+      path: '/partners'
+      fullPath: '/partners'
+      preLoaderRoute: typeof PartnersRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/redeem': {
-      id: '/_authenticated/redeem'
-      path: '/redeem'
-      fullPath: '/redeem'
-      preLoaderRoute: typeof AuthenticatedRedeemRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/leads': {
-      id: '/_authenticated/leads'
-      path: '/leads'
-      fullPath: '/leads'
-      preLoaderRoute: typeof AuthenticatedLeadsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/inboxes': {
-      id: '/_authenticated/inboxes'
-      path: '/inboxes'
-      fullPath: '/inboxes'
-      preLoaderRoute: typeof AuthenticatedInboxesRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/domain-setup': {
-      id: '/_authenticated/domain-setup'
-      path: '/domain-setup'
-      fullPath: '/domain-setup'
-      preLoaderRoute: typeof AuthenticatedDomainSetupRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/billing': {
-      id: '/_authenticated/billing'
-      path: '/billing'
-      fullPath: '/billing'
-      preLoaderRoute: typeof AuthenticatedBillingRouteImport
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/analytics': {
@@ -1088,88 +997,109 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+    '/_authenticated/billing': {
+      id: '/_authenticated/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof AuthenticatedBillingRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/campaigns/': {
-      id: '/_authenticated/campaigns/'
-      path: '/campaigns'
-      fullPath: '/campaigns/'
-      preLoaderRoute: typeof AuthenticatedCampaignsIndexRouteImport
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/domain-setup': {
+      id: '/_authenticated/domain-setup'
+      path: '/domain-setup'
+      fullPath: '/domain-setup'
+      preLoaderRoute: typeof AuthenticatedDomainSetupRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/inboxes': {
+      id: '/_authenticated/inboxes'
+      path: '/inboxes'
+      fullPath: '/inboxes'
+      preLoaderRoute: typeof AuthenticatedInboxesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/leads': {
+      id: '/_authenticated/leads'
+      path: '/leads'
+      fullPath: '/leads'
+      preLoaderRoute: typeof AuthenticatedLeadsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/redeem': {
+      id: '/_authenticated/redeem'
+      path: '/redeem'
+      fullPath: '/redeem'
+      preLoaderRoute: typeof AuthenticatedRedeemRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/replies': {
+      id: '/_authenticated/replies'
+      path: '/replies'
+      fullPath: '/replies'
+      preLoaderRoute: typeof AuthenticatedRepliesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/roadmap': {
+      id: '/_authenticated/roadmap'
+      path: '/roadmap'
+      fullPath: '/roadmap'
+      preLoaderRoute: typeof AuthenticatedRoadmapRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/suppressions': {
+      id: '/_authenticated/suppressions'
+      path: '/suppressions'
+      fullPath: '/suppressions'
+      preLoaderRoute: typeof AuthenticatedSuppressionsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof BlogRoute
+    }
+    '/vs/instantly': {
+      id: '/vs/instantly'
+      path: '/vs/instantly'
+      fullPath: '/vs/instantly'
+      preLoaderRoute: typeof VsInstantlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vs/lemlist': {
+      id: '/vs/lemlist'
+      path: '/vs/lemlist'
+      fullPath: '/vs/lemlist'
+      preLoaderRoute: typeof VsLemlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vs/smartlead': {
+      id: '/vs/smartlead'
+      path: '/vs/smartlead'
+      fullPath: '/vs/smartlead'
+      preLoaderRoute: typeof VsSmartleadRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/api/public/unsubscribe': {
-      id: '/api/public/unsubscribe'
-      path: '/api/public/unsubscribe'
-      fullPath: '/api/public/unsubscribe'
-      preLoaderRoute: typeof ApiPublicUnsubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/campaigns/new': {
-      id: '/_authenticated/campaigns/new'
-      path: '/campaigns/new'
-      fullPath: '/campaigns/new'
-      preLoaderRoute: typeof AuthenticatedCampaignsNewRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/campaigns/$id': {
-      id: '/_authenticated/campaigns/$id'
-      path: '/campaigns/$id'
-      fullPath: '/campaigns/$id'
-      preLoaderRoute: typeof AuthenticatedCampaignsIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/admin/users': {
-      id: '/_authenticated/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/skills': {
-      id: '/_authenticated/admin/skills'
-      path: '/skills'
-      fullPath: '/admin/skills'
-      preLoaderRoute: typeof AuthenticatedAdminSkillsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/roadmap': {
-      id: '/_authenticated/admin/roadmap'
-      path: '/roadmap'
-      fullPath: '/admin/roadmap'
-      preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/notifications': {
-      id: '/_authenticated/admin/notifications'
-      path: '/notifications'
-      fullPath: '/admin/notifications'
-      preLoaderRoute: typeof AuthenticatedAdminNotificationsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/contact': {
-      id: '/_authenticated/admin/contact'
-      path: '/contact'
-      fullPath: '/admin/contact'
-      preLoaderRoute: typeof AuthenticatedAdminContactRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/bugs': {
-      id: '/_authenticated/admin/bugs'
-      path: '/bugs'
-      fullPath: '/admin/bugs'
-      preLoaderRoute: typeof AuthenticatedAdminBugsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/blog': {
@@ -1179,6 +1109,76 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminBlogRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/bugs': {
+      id: '/_authenticated/admin/bugs'
+      path: '/bugs'
+      fullPath: '/admin/bugs'
+      preLoaderRoute: typeof AuthenticatedAdminBugsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/contact': {
+      id: '/_authenticated/admin/contact'
+      path: '/contact'
+      fullPath: '/admin/contact'
+      preLoaderRoute: typeof AuthenticatedAdminContactRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/notifications': {
+      id: '/_authenticated/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AuthenticatedAdminNotificationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/roadmap': {
+      id: '/_authenticated/admin/roadmap'
+      path: '/roadmap'
+      fullPath: '/admin/roadmap'
+      preLoaderRoute: typeof AuthenticatedAdminRoadmapRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/skills': {
+      id: '/_authenticated/admin/skills'
+      path: '/skills'
+      fullPath: '/admin/skills'
+      preLoaderRoute: typeof AuthenticatedAdminSkillsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/campaigns/': {
+      id: '/_authenticated/campaigns/'
+      path: '/campaigns'
+      fullPath: '/campaigns/'
+      preLoaderRoute: typeof AuthenticatedCampaignsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/campaigns/$id': {
+      id: '/_authenticated/campaigns/$id'
+      path: '/campaigns/$id'
+      fullPath: '/campaigns/$id'
+      preLoaderRoute: typeof AuthenticatedCampaignsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/campaigns/new': {
+      id: '/_authenticated/campaigns/new'
+      path: '/campaigns/new'
+      fullPath: '/campaigns/new'
+      preLoaderRoute: typeof AuthenticatedCampaignsNewRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/public/unsubscribe': {
+      id: '/api/public/unsubscribe'
+      path: '/api/public/unsubscribe'
+      fullPath: '/api/public/unsubscribe'
+      preLoaderRoute: typeof ApiPublicUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/blog/': {
       id: '/_authenticated/admin/blog/'
       path: '/'
@@ -1186,81 +1186,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminBlogIndexRouteImport
       parentRoute: typeof AuthenticatedAdminBlogRoute
     }
-    '/lovable/email/queue/process': {
-      id: '/lovable/email/queue/process'
-      path: '/lovable/email/queue/process'
-      fullPath: '/lovable/email/queue/process'
-      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/admin/blog/$id': {
+      id: '/_authenticated/admin/blog/$id'
+      path: '/$id'
+      fullPath: '/admin/blog/$id'
+      preLoaderRoute: typeof AuthenticatedAdminBlogIdRouteImport
+      parentRoute: typeof AuthenticatedAdminBlogRoute
     }
-    '/api/public/track/open': {
-      id: '/api/public/track/open'
-      path: '/api/public/track/open'
-      fullPath: '/api/public/track/open'
-      preLoaderRoute: typeof ApiPublicTrackOpenRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/admin/blog/new': {
+      id: '/_authenticated/admin/blog/new'
+      path: '/new'
+      fullPath: '/admin/blog/new'
+      preLoaderRoute: typeof AuthenticatedAdminBlogNewRouteImport
+      parentRoute: typeof AuthenticatedAdminBlogRoute
     }
-    '/api/public/r/$code': {
-      id: '/api/public/r/$code'
-      path: '/api/public/r/$code'
-      fullPath: '/api/public/r/$code'
-      preLoaderRoute: typeof ApiPublicRCodeRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/inboxes/$id/warmup': {
+      id: '/_authenticated/inboxes/$id/warmup'
+      path: '/$id/warmup'
+      fullPath: '/inboxes/$id/warmup'
+      preLoaderRoute: typeof AuthenticatedInboxesIdWarmupRouteImport
+      parentRoute: typeof AuthenticatedInboxesRoute
     }
-    '/api/public/hooks/warmup-tick': {
-      id: '/api/public/hooks/warmup-tick'
-      path: '/api/public/hooks/warmup-tick'
-      fullPath: '/api/public/hooks/warmup-tick'
-      preLoaderRoute: typeof ApiPublicHooksWarmupTickRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/warmup-daily': {
-      id: '/api/public/hooks/warmup-daily'
-      path: '/api/public/hooks/warmup-daily'
-      fullPath: '/api/public/hooks/warmup-daily'
-      preLoaderRoute: typeof ApiPublicHooksWarmupDailyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/send-emails': {
-      id: '/api/public/hooks/send-emails'
-      path: '/api/public/hooks/send-emails'
-      fullPath: '/api/public/hooks/send-emails'
-      preLoaderRoute: typeof ApiPublicHooksSendEmailsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/paddle': {
-      id: '/api/public/hooks/paddle'
-      path: '/api/public/hooks/paddle'
-      fullPath: '/api/public/hooks/paddle'
-      preLoaderRoute: typeof ApiPublicHooksPaddleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/mailbox-health': {
-      id: '/api/public/hooks/mailbox-health'
-      path: '/api/public/hooks/mailbox-health'
-      fullPath: '/api/public/hooks/mailbox-health'
-      preLoaderRoute: typeof ApiPublicHooksMailboxHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/check-replies': {
-      id: '/api/public/hooks/check-replies'
-      path: '/api/public/hooks/check-replies'
-      fullPath: '/api/public/hooks/check-replies'
-      preLoaderRoute: typeof ApiPublicHooksCheckRepliesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/integrations/slack/callback': {
-      id: '/api/integrations/slack/callback'
-      path: '/api/integrations/slack/callback'
-      fullPath: '/api/integrations/slack/callback'
-      preLoaderRoute: typeof ApiIntegrationsSlackCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/integrations/hubspot/callback': {
-      id: '/api/integrations/hubspot/callback'
-      path: '/api/integrations/hubspot/callback'
-      fullPath: '/api/integrations/hubspot/callback'
-      preLoaderRoute: typeof ApiIntegrationsHubspotCallbackRouteImport
+    '/api/integrations/calendly/callback': {
+      id: '/api/integrations/calendly/callback'
+      path: '/api/integrations/calendly/callback'
+      fullPath: '/api/integrations/calendly/callback'
+      preLoaderRoute: typeof ApiIntegrationsCalendlyCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/integrations/calendly/webhook': {
@@ -1270,33 +1221,82 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntegrationsCalendlyWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/integrations/calendly/callback': {
-      id: '/api/integrations/calendly/callback'
-      path: '/api/integrations/calendly/callback'
-      fullPath: '/api/integrations/calendly/callback'
-      preLoaderRoute: typeof ApiIntegrationsCalendlyCallbackRouteImport
+    '/api/integrations/hubspot/callback': {
+      id: '/api/integrations/hubspot/callback'
+      path: '/api/integrations/hubspot/callback'
+      fullPath: '/api/integrations/hubspot/callback'
+      preLoaderRoute: typeof ApiIntegrationsHubspotCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/inboxes/$id/warmup': {
-      id: '/_authenticated/inboxes/$id/warmup'
-      path: '/$id/warmup'
-      fullPath: '/inboxes/$id/warmup'
-      preLoaderRoute: typeof AuthenticatedInboxesIdWarmupRouteImport
-      parentRoute: typeof AuthenticatedInboxesRoute
+    '/api/integrations/slack/callback': {
+      id: '/api/integrations/slack/callback'
+      path: '/api/integrations/slack/callback'
+      fullPath: '/api/integrations/slack/callback'
+      preLoaderRoute: typeof ApiIntegrationsSlackCallbackRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin/blog/new': {
-      id: '/_authenticated/admin/blog/new'
-      path: '/new'
-      fullPath: '/admin/blog/new'
-      preLoaderRoute: typeof AuthenticatedAdminBlogNewRouteImport
-      parentRoute: typeof AuthenticatedAdminBlogRoute
+    '/api/public/hooks/check-replies': {
+      id: '/api/public/hooks/check-replies'
+      path: '/api/public/hooks/check-replies'
+      fullPath: '/api/public/hooks/check-replies'
+      preLoaderRoute: typeof ApiPublicHooksCheckRepliesRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin/blog/$id': {
-      id: '/_authenticated/admin/blog/$id'
-      path: '/$id'
-      fullPath: '/admin/blog/$id'
-      preLoaderRoute: typeof AuthenticatedAdminBlogIdRouteImport
-      parentRoute: typeof AuthenticatedAdminBlogRoute
+    '/api/public/hooks/mailbox-health': {
+      id: '/api/public/hooks/mailbox-health'
+      path: '/api/public/hooks/mailbox-health'
+      fullPath: '/api/public/hooks/mailbox-health'
+      preLoaderRoute: typeof ApiPublicHooksMailboxHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/paddle': {
+      id: '/api/public/hooks/paddle'
+      path: '/api/public/hooks/paddle'
+      fullPath: '/api/public/hooks/paddle'
+      preLoaderRoute: typeof ApiPublicHooksPaddleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/send-emails': {
+      id: '/api/public/hooks/send-emails'
+      path: '/api/public/hooks/send-emails'
+      fullPath: '/api/public/hooks/send-emails'
+      preLoaderRoute: typeof ApiPublicHooksSendEmailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/warmup-daily': {
+      id: '/api/public/hooks/warmup-daily'
+      path: '/api/public/hooks/warmup-daily'
+      fullPath: '/api/public/hooks/warmup-daily'
+      preLoaderRoute: typeof ApiPublicHooksWarmupDailyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/warmup-tick': {
+      id: '/api/public/hooks/warmup-tick'
+      path: '/api/public/hooks/warmup-tick'
+      fullPath: '/api/public/hooks/warmup-tick'
+      preLoaderRoute: typeof ApiPublicHooksWarmupTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/r/$code': {
+      id: '/api/public/r/$code'
+      path: '/api/public/r/$code'
+      fullPath: '/api/public/r/$code'
+      preLoaderRoute: typeof ApiPublicRCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/track/open': {
+      id: '/api/public/track/open'
+      path: '/api/public/track/open'
+      fullPath: '/api/public/track/open'
+      preLoaderRoute: typeof ApiPublicTrackOpenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/queue/process': {
+      id: '/lovable/email/queue/process'
+      path: '/lovable/email/queue/process'
+      fullPath: '/lovable/email/queue/process'
+      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
