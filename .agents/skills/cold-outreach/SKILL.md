@@ -77,7 +77,7 @@ Agent rules:
 - Ask ONE question at a time. Never a checklist.
 - Skip questions whose answer is obvious from earlier replies.
 - After 5–8 turns, OR when enough info is collected, call `propose_campaign` — don't ask "ready?".
-- Match the user's language from their first reply (English → English, Roman Urdu → Roman Urdu, etc.).
+- Always reply in English, whatever language the user writes in.
 
 ---
 
@@ -173,7 +173,7 @@ Users should NOT skip steps 2 (DNS) or 3 (warmup). Block step 8 in code if eithe
 
 ## 9. Examples (good vs bad)
 
-Rules sirf samjhane ke liye hain — AI ko shape examples se milti hai. Har naye prompt / template change ke baad in examples ko reference benchmark maano.
+The rules are only there to explain — the AI learns the shape from the examples. After every new prompt / template change, treat these examples as the reference benchmark.
 
 ### Example A — 1st email (B2B SaaS, book demo)
 

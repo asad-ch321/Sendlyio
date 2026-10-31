@@ -68,7 +68,7 @@ function AgentWizard() {
       setMessages((m) => [...m, { role: "assistant", content: r.assistantMessage || "..." }]);
     } catch (e: any) {
       toast.error(e?.message ?? "Agent error");
-      setMessages((m) => [...m, { role: "assistant", content: "Sorry, kuch error aa gayi. Dobara try karein." }]);
+      setMessages((m) => [...m, { role: "assistant", content: "Sorry, something went wrong. Please try again." }]);
     } finally {
       setSending(false);
     }

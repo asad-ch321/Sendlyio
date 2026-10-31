@@ -280,7 +280,7 @@ function ConnectDialog() {
                     placeholder="paste the app password"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Bas itna kaafi hai — {providerMeta.name} ke server settings khud bhar gaye, aur yeh password sending (SMTP) aur reply detection (IMAP) dono ke liye use hoga. (App password banane ka tareeqa upar guide mein hai.)
+                    That's all you need — {providerMeta.name}'s server settings are filled in automatically, and this password is used for both sending (SMTP) and reply detection (IMAP). (See the guide above for how to create an app password.)
                   </p>
                 </div>
               )}
