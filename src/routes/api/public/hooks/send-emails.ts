@@ -52,12 +52,15 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
         const nowIso = new Date().toISOString();
 
         // Pick due queued emails whose campaign is active.
+        // Filter on campaign status in the query itself: if paused-campaign emails
+        // were picked and skipped, they'd fill every batch and block all sending.
         // Cast: needs_generation isn't in the generated types yet.
         const { data: due, error: pickErr } = await (supabaseAdmin as any)
           .from("emails")
           .select(
-            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id, step_order, needs_generation",
+            "id, user_id, campaign_id, lead_id, sequence_id, inbox_id, subject, body, attempts, tracking_token, thread_id, message_id, step_order, needs_generation, campaigns!inner(status)",
           )
+          .eq("campaigns.status", "active")
           .eq("status", "queued")
           .lte("scheduled_at", nowIso)
           .order("scheduled_at", { ascending: true })
