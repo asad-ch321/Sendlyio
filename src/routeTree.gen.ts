@@ -35,7 +35,6 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDomainSetupRouteImport } from './routes/_authenticated/domain-setup'
 import { Route as AuthenticatedInboxesRouteImport } from './routes/_authenticated/inboxes'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
-import { Route as AuthenticatedRedeemRouteImport } from './routes/_authenticated/redeem'
 import { Route as AuthenticatedRepliesRouteImport } from './routes/_authenticated/replies'
 import { Route as AuthenticatedRoadmapRouteImport } from './routes/_authenticated/roadmap'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -202,11 +201,6 @@ const AuthenticatedInboxesRoute = AuthenticatedInboxesRouteImport.update({
 const AuthenticatedLeadsRoute = AuthenticatedLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedRedeemRoute = AuthenticatedRedeemRouteImport.update({
-  id: '/redeem',
-  path: '/redeem',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedRepliesRoute = AuthenticatedRepliesRouteImport.update({
@@ -443,7 +437,6 @@ export interface FileRoutesByFullPath {
   '/domain-setup': typeof AuthenticatedDomainSetupRoute
   '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
-  '/redeem': typeof AuthenticatedRedeemRoute
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -507,7 +500,6 @@ export interface FileRoutesByTo {
   '/domain-setup': typeof AuthenticatedDomainSetupRoute
   '/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/leads': typeof AuthenticatedLeadsRoute
-  '/redeem': typeof AuthenticatedRedeemRoute
   '/replies': typeof AuthenticatedRepliesRoute
   '/roadmap': typeof AuthenticatedRoadmapRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -573,7 +565,6 @@ export interface FileRoutesById {
   '/_authenticated/domain-setup': typeof AuthenticatedDomainSetupRoute
   '/_authenticated/inboxes': typeof AuthenticatedInboxesRouteWithChildren
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
-  '/_authenticated/redeem': typeof AuthenticatedRedeemRoute
   '/_authenticated/replies': typeof AuthenticatedRepliesRoute
   '/_authenticated/roadmap': typeof AuthenticatedRoadmapRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -640,7 +631,6 @@ export interface FileRouteTypes {
     | '/domain-setup'
     | '/inboxes'
     | '/leads'
-    | '/redeem'
     | '/replies'
     | '/roadmap'
     | '/settings'
@@ -704,7 +694,6 @@ export interface FileRouteTypes {
     | '/domain-setup'
     | '/inboxes'
     | '/leads'
-    | '/redeem'
     | '/replies'
     | '/roadmap'
     | '/settings'
@@ -769,7 +758,6 @@ export interface FileRouteTypes {
     | '/_authenticated/domain-setup'
     | '/_authenticated/inboxes'
     | '/_authenticated/leads'
-    | '/_authenticated/redeem'
     | '/_authenticated/replies'
     | '/_authenticated/roadmap'
     | '/_authenticated/settings'
@@ -1030,13 +1018,6 @@ declare module '@tanstack/react-router' {
       path: '/leads'
       fullPath: '/leads'
       preLoaderRoute: typeof AuthenticatedLeadsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/redeem': {
-      id: '/_authenticated/redeem'
-      path: '/redeem'
-      fullPath: '/redeem'
-      preLoaderRoute: typeof AuthenticatedRedeemRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/replies': {
@@ -1363,7 +1344,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDomainSetupRoute: typeof AuthenticatedDomainSetupRoute
   AuthenticatedInboxesRoute: typeof AuthenticatedInboxesRouteWithChildren
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
-  AuthenticatedRedeemRoute: typeof AuthenticatedRedeemRoute
   AuthenticatedRepliesRoute: typeof AuthenticatedRepliesRoute
   AuthenticatedRoadmapRoute: typeof AuthenticatedRoadmapRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -1381,7 +1361,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDomainSetupRoute: AuthenticatedDomainSetupRoute,
   AuthenticatedInboxesRoute: AuthenticatedInboxesRouteWithChildren,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
-  AuthenticatedRedeemRoute: AuthenticatedRedeemRoute,
   AuthenticatedRepliesRoute: AuthenticatedRepliesRoute,
   AuthenticatedRoadmapRoute: AuthenticatedRoadmapRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,

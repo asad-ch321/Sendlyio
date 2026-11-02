@@ -7,8 +7,8 @@
  * we always call them with the admin client.
  *
  * Model: 1 credit = 1 contact. A contact is billed once, at verify/import time
- * (see `leads.credit_charged`). Top-ups, monthly plan grants and AppSumo code
- * redemptions add credits via grantCredits().
+ * (see `leads.credit_charged`). Top-ups and monthly plan grants
+ * add credits via grantCredits().
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -50,7 +50,7 @@ export async function spendCredits(
   return data === true;
 }
 
-/** Grant `amount` credits (purchase / monthly / signup / appsumo). Returns new balance. */
+/** Grant `amount` credits (purchase / monthly / signup). Returns new balance. */
 export async function grantCredits(
   userId: string,
   amount: number,
