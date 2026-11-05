@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { breakdownHasData } from "@/lib/health/score";
 
 export const getDashboardStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -31,7 +32,7 @@ export const getDashboardStats = createServerFn({ method: "GET" })
         .eq("user_id", userId).eq("status", "active"),
       supabase.from("emails").select("id, subject, status, sent_at, opened_at, replied_at")
         .eq("user_id", userId).order("created_at", { ascending: false }).limit(5),
-      supabase.from("inboxes").select("health_score, status")
+      supabase.from("inboxes").select("health_score, health_breakdown, status")
         .eq("user_id", userId).neq("status", "disconnected"),
     ]);
 
@@ -39,10 +40,14 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const replyRate = sent > 0 ? Math.round(((replies ?? 0) / sent) * 100) : 0;
 
     const healthRows = inboxHealthRows ?? [];
-    const avgHealthScore = healthRows.length
-      ? Math.round(healthRows.reduce((s, i) => s + (i.health_score ?? 100), 0) / healthRows.length)
-      : 100;
-    const atRiskInboxes = healthRows.filter((i) => i.status === "paused" || (i.health_score ?? 100) < 50).length;
+    // Only inboxes that have actually sent recently have a measured score.
+    const measured = healthRows.filter((i) => breakdownHasData(i.health_breakdown));
+    const avgHealthScore: number | null = measured.length
+      ? Math.round(measured.reduce((s, i) => s + (i.health_score ?? 100), 0) / measured.length)
+      : null;
+    const atRiskInboxes = healthRows.filter(
+      (i) => i.status === "paused" || (breakdownHasData(i.health_breakdown) && (i.health_score ?? 100) < 50),
+    ).length;
 
     return {
       emailsSent: sent,

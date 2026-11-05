@@ -1,13 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyCronAuth } from "@/lib/cron-auth.server";
-import { computeHealth, type HealthWindow, type MaturityInput } from "@/lib/health/score";
+import type { Json } from "@/integrations/supabase/types";
+import { computeHealth, type AuthInput, type HealthWindow, type MaturityInput } from "@/lib/health/score";
+import { cleanDomain, isProviderManagedDomain, lookupDomainAuth } from "@/lib/domain-auth.server";
+
+// SPF/DKIM/DMARC for each sending domain, looked up once per run.
+async function authForDomain(domain: string, cache: Map<string, Promise<AuthInput>>): Promise<AuthInput> {
+  const d = cleanDomain(domain);
+  if (!d) return null;
+  if (isProviderManagedDomain(d)) return { providerManaged: true, spf: true, dkim: true, dmarc: true };
+  let p = cache.get(d);
+  if (!p) {
+    p = lookupDomainAuth(d)
+      .then((r): AuthInput => ({ providerManaged: false, spf: r.spf.ok, dkim: r.dkim.ok, dmarc: r.dmarc.ok }))
+      .catch(() => null);
+    cache.set(d, p);
+  }
+  return p;
+}
 
 // Daily mailbox health computation + auto-pause on threshold breach.
 // Cron: 03:00 UTC daily.
 //
-// Health is now a composite score (deliverability + reputation + engagement +
-// maturity) — see src/lib/health/score.ts. Counts are gathered set-based in a
+// Health is a composite score (deliverability + domain authentication +
+// engagement + maturity) — see src/lib/health/score.ts. Counts are gathered set-based in a
 // couple of queries (no per-inbox N+1) and events are attributed by the date
 // they *happened* (a bounce counts on its bounce date, not its send date), so
 // late-arriving bounces are no longer missed.
@@ -99,6 +116,7 @@ export const Route = createFileRoute("/api/public/hooks/mailbox-health")({
 
         let processed = 0;
         let paused = 0;
+        const authCache = new Map<string, Promise<AuthInput>>();
 
         for (const ibx of inboxes) {
           try {
@@ -111,7 +129,9 @@ export const Route = createFileRoute("/api/public/hooks/mailbox-health")({
               warmupCurrentVolume: ibx.warmup_current_volume,
               warmupDailyTarget: ibx.warmup_daily_target,
             };
-            const { score, breakdown } = computeHealth(w.rolling, maturity);
+            const auth = await authForDomain(ibx.email ?? "", authCache);
+            const { score, breakdown } = computeHealth(w.rolling, maturity, auth);
+            const breakdownJson = JSON.parse(JSON.stringify(breakdown)) as Json;
 
             const t = w.today;
             const bounceRate = t.sent > 0 ? t.bounced / t.sent : 0;
@@ -158,13 +178,13 @@ export const Route = createFileRoute("/api/public/hooks/mailbox-health")({
                   : `Auto-paused: spam rate ${(rollingSpamRate * 100).toFixed(2)}% over ${ROLLING_DAYS}d`;
               await supabaseAdmin
                 .from("inboxes")
-                .update({ status: "paused", last_error: reason, health_score: score, health_breakdown: breakdown })
+                .update({ status: "paused", last_error: reason, health_score: score, health_breakdown: breakdownJson })
                 .eq("id", ibx.id);
               paused++;
             } else {
               await supabaseAdmin
                 .from("inboxes")
-                .update({ health_score: score, health_breakdown: breakdown })
+                .update({ health_score: score, health_breakdown: breakdownJson })
                 .eq("id", ibx.id);
             }
 

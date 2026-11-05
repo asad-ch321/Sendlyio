@@ -46,6 +46,25 @@ type AnyErr = {
   response?: string;
 };
 
+// Failures of the sender's own mailbox (bad password, connection) — the
+// recipient's address is fine, so these must never count as a bounce.
+const SENDER_SIDE_CODES = new Set(["EAUTH", "ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS", "ECONNREFUSED", "ECONNRESET"]);
+const AUTH_RESPONSE_CODES = new Set([454, 530, 534, 535]);
+const AUTH_PATTERNS = [
+  /invalid login/i,
+  /authentication (?:credentials invalid|failed|unsuccessful|required)/i,
+  /username and password not accepted/i,
+  /application-specific password required/i,
+];
+
+/** True when the error is the sender's mailbox failing to log in. */
+export function isSmtpAuthError(err: unknown): boolean {
+  const e = (err ?? {}) as AnyErr;
+  const code = typeof e.responseCode === "number" ? e.responseCode : null;
+  const text = `${e.response ?? ""} ${e.message ?? ""}`;
+  return e.code === "EAUTH" || (code !== null && AUTH_RESPONSE_CODES.has(code)) || AUTH_PATTERNS.some((re) => re.test(text));
+}
+
 /**
  * Map a thrown SMTP error (nodemailer-shaped) to a bounce type.
  * Returns null if the error is not recognized as a bounce.
@@ -58,6 +77,10 @@ export function classifySmtpError(err: unknown): {
   const code = typeof e.responseCode === "number" ? e.responseCode : null;
   const text = `${e.response ?? ""} ${e.message ?? ""}`.trim();
   const reason = (text || e.code || "unknown error").slice(0, 300);
+
+  if (isSmtpAuthError(err) || (e.code && SENDER_SIDE_CODES.has(e.code))) {
+    return { type: null, reason };
+  }
 
   // 5xx — permanent failure
   if (code !== null && code >= 500 && code < 600) {

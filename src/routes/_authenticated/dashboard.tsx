@@ -31,9 +31,10 @@ function Dashboard() {
   const fmt = (n: number | undefined) => (isLoading ? "—" : (n ?? 0).toLocaleString());
   const pct = (n: number | undefined) => (isLoading ? "—" : `${n ?? 0}%`);
 
-  const healthScore = data?.avgHealthScore ?? 100;
-  const healthColor = isLoading
-    ? ""
+  // null = no inbox has sent recently, so there's nothing measured to score yet.
+  const healthScore = data?.avgHealthScore ?? null;
+  const healthColor = isLoading || healthScore == null
+    ? "text-muted-foreground"
     : healthScore >= 80
       ? "text-green-600"
       : healthScore >= 50
@@ -44,7 +45,7 @@ function Dashboard() {
     { label: "Emails sent (30d)", value: fmt(data?.emailsSent), icon: Send },
     {
       label: "Inbox health",
-      value: isLoading ? "—" : `${healthScore}/100`,
+      value: isLoading ? "—" : healthScore == null ? "No data yet" : `${healthScore}/100`,
       icon: HeartPulse,
       valueClassName: healthColor,
       hint: (data?.atRiskInboxes ?? 0) > 0 ? `${data?.atRiskInboxes} at risk` : undefined,

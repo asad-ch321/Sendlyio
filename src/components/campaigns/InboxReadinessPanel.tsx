@@ -219,7 +219,7 @@ export function InboxReadinessPanel({ campaignId }: Props) {
                 <div className={atLimit ? "font-mono font-bold text-destructive" : "font-mono"}>
                   {inbox.sent_today}/{inbox.daily_limit}
                 </div>
-                <div className="text-muted-foreground">health {inbox.health_score}</div>
+                <div className="text-muted-foreground">{inbox.health_measured ? `health ${inbox.health_score}` : "health: not enough data"}</div>
               </div>
             </label>
           );

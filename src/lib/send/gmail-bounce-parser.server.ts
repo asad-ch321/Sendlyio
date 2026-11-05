@@ -44,9 +44,18 @@ const HARD_KEYWORDS = [
   /recipient (?:not found|rejected)/i,
   /no mailbox/i,
   /account.*disabled/i,
+  // Gmail: final failure after retries, or the domain has no mail server.
+  /message not delivered/i,
+  /(?:couldn.t|could not) be found/i,
+  /DNS Error/i,
+  /NXDOMAIN/i,
 ];
 
 const RECIPIENT_PATTERNS = [
+  // Gmail: "Your message wasn't delivered to x@y.com because ..."
+  /(?:wasn.t|was not|couldn.t be|could not be) delivered to\s+<?([^\s<>]+@[^\s<>]+?)>?(?=[\s,;]|\.(?:\s|$))/i,
+  // Gmail: "There was a problem delivering your message to x@y.com."
+  /delivering your message to\s+<?([^\s<>]+@[^\s<>]+?)>?(?=[\s,;]|\.(?:\s|$))/i,
   /(?:Final-Recipient|Original-Recipient):\s*(?:rfc822;\s*)?([^\s<>;]+@[^\s<>;]+)/i,
   /to\s+<?([^\s<>]+@[^\s<>]+)>?(?:\s+failed|\s+could not|:?\s+(?:550|551|553))/i,
   /(?:could not be delivered to|delivery to the following recipient[s]? failed):?\s*<?([^\s<>]+@[^\s<>]+)>?/i,

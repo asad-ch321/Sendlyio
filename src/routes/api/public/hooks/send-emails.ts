@@ -5,7 +5,7 @@ import { sendViaSmtp } from "@/lib/send/smtp-sender.server";
 import { scheduleNextStep } from "@/lib/send/followup-scheduler.server";
 import { writeOneEmail, withUnsubscribeFooter } from "@/lib/generate.functions";
 import { getEffectiveDailyLimit } from "@/lib/inboxes/warmup-limit";
-import { classifySmtpError, handleBounce } from "@/lib/send/bounce.server";
+import { classifySmtpError, handleBounce, isSmtpAuthError } from "@/lib/send/bounce.server";
 import { verifyCronAuth } from "@/lib/cron-auth.server";
 import { secureToken } from "@/lib/secure-token";
 
@@ -318,6 +318,13 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
                     console.log(`send-emails: hard-suppressed lead ${lead.id}`);
                   }
                   continue;
+                }
+                // The sender's mailbox couldn't log in: tell the user to reconnect it.
+                if (isSmtpAuthError(sendErr)) {
+                  await supabaseAdmin
+                    .from("inboxes")
+                    .update({ last_error: "Login failed — the password or app password is wrong. Reconnect this inbox." })
+                    .eq("id", inbox.id);
                 }
               }
               throw sendErr;

@@ -117,15 +117,18 @@ export async function fetchNewImapMessages(
           // ignore snippet errors
         }
 
-        const messageId = env.messageId || `imap-${uidValidity}-${msg.uid}`;
+        // Strip angle brackets so ids match how sent emails store message_id/thread_id.
+        const bare = (id: string | null | undefined) => (id ?? "").trim().replace(/^<|>$/g, "") || null;
+        const messageId = bare(env.messageId) || `imap-${uidValidity}-${msg.uid}`;
+        const inReplyTo = bare(env.inReplyTo);
         messages.push({
           id: messageId,
-          threadId: env.inReplyTo || messageId,
+          threadId: inReplyTo || messageId,
           fromEmail: from.email,
           fromName: from.name,
           subject: env.subject ?? null,
           snippet,
-          inReplyTo: env.inReplyTo ?? null,
+          inReplyTo,
           internalDate: String((msg.internalDate ?? env.date ?? new Date()).valueOf()),
         });
       }

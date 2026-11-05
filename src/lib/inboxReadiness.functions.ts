@@ -1,3 +1,4 @@
+import { breakdownHasData } from "@/lib/health/score";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -17,6 +18,8 @@ export type ReadyInbox = {
   daily_limit: number;
   sent_today: number;
   health_score: number;
+  /** False until the inbox has sent email recently — score is not measured yet. */
+  health_measured: boolean;
   warmup_status: string | null;
   selected: boolean;
 };
@@ -46,7 +49,7 @@ export const listInboxesForCampaign = createServerFn({ method: "POST" })
         supabase
           .from("inboxes")
           .select(
-            "id, email, display_name, provider, status, daily_limit, sent_today, health_score, warmup_status",
+            "id, email, display_name, provider, status, daily_limit, sent_today, health_score, health_breakdown, warmup_status",
           )
           .eq("user_id", userId)
           .order("created_at", { ascending: false }),
@@ -77,6 +80,7 @@ export const listInboxesForCampaign = createServerFn({ method: "POST" })
       daily_limit: i.daily_limit,
       sent_today: i.sent_today,
       health_score: i.health_score,
+      health_measured: breakdownHasData(i.health_breakdown),
       warmup_status: i.warmup_status,
       selected: selectedSet.has(i.id),
     }));

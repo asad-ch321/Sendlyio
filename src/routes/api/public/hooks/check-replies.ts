@@ -8,6 +8,13 @@ import { parseBounceNotification } from "@/lib/send/gmail-bounce-parser.server";
 import { handleBounce } from "@/lib/send/bounce.server";
 import { verifyCronAuth } from "@/lib/cron-auth.server";
 
+// A reply/bounce can point at the first email (thread_id) or at a follow-up
+// (its own message_id), so match either. Quoted because ids contain "@" and ".".
+function threadMatch(id: string): string {
+  const v = `"${String(id).replace(/"/g, "")}"`;
+  return `thread_id.eq.${v},message_id.eq.${v}`;
+}
+
 export const Route = createFileRoute("/api/public/hooks/check-replies")({
   server: {
     handlers: {
@@ -66,7 +73,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
                     .from("emails")
                     .select("lead_id, campaign_id, leads:lead_id(id, email, campaign_id)")
                     .eq("inbox_id", inbox.id)
-                    .eq("thread_id", msg.threadId)
+                    .or(threadMatch(msg.threadId))
                     .eq("status", "sent")
                     .limit(1)
                     .maybeSingle();
@@ -75,7 +82,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
                 }
                 if (leadRow) {
                   try {
-                    await handleBounce(supabaseAdmin, {
+                    const { finalType } = await handleBounce(supabaseAdmin, {
                       userId: inbox.user_id,
                       leadId: leadRow.id,
                       leadEmail: leadRow.email,
@@ -83,6 +90,25 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
                       type: bounce.type,
                       reason: bounce.reason,
                     });
+                    // Mark the email that bounced so inbox health counts it.
+                    if (finalType === "hard") {
+                      const { data: bouncedEmail } = await supabaseAdmin
+                        .from("emails")
+                        .select("id")
+                        .eq("inbox_id", inbox.id)
+                        .eq("lead_id", leadRow.id)
+                        .eq("status", "sent")
+                        .is("bounced_at", null)
+                        .order("sent_at", { ascending: false })
+                        .limit(1)
+                        .maybeSingle();
+                      if (bouncedEmail) {
+                        await supabaseAdmin
+                          .from("emails")
+                          .update({ bounced_at: new Date().toISOString() })
+                          .eq("id", bouncedEmail.id);
+                      }
+                    }
                     bouncesHandled++;
                   } catch (e: any) {
                     console.error("handleBounce failed", e?.message ?? e);
@@ -97,7 +123,7 @@ export const Route = createFileRoute("/api/public/hooks/check-replies")({
                 .from("emails")
                 .select("id, user_id, campaign_id, lead_id, message_id, subject, body")
                 .eq("inbox_id", inbox.id)
-                .eq("thread_id", msg.threadId)
+                .or(threadMatch(msg.threadId))
                 .eq("status", "sent")
                 .order("sent_at", { ascending: false })
                 .limit(1)
