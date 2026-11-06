@@ -10,7 +10,8 @@ export type NotificationType =
   | "inbox_health"
   | "warmup"
   | "billing"
-  | "product_update";
+  | "product_update"
+  | "data_retention";
 
 export interface NotifyPayload {
   type: NotificationType;
@@ -25,7 +26,10 @@ export interface NotifyPayload {
  * the in-app bell). Low-signal types (warmup, minor campaign/product updates)
  * stay in-app only to avoid inbox spam.
  */
-const EMAIL_TYPES = new Set<NotificationType>(["reply", "inbox_health", "billing"]);
+const EMAIL_TYPES = new Set<NotificationType>(["reply", "inbox_health", "billing", "data_retention"]);
+
+/** Service notices that are emailed even when the user turned notification emails off. */
+const ALWAYS_EMAIL_TYPES = new Set<NotificationType>(["data_retention"]);
 
 function appUrl(): string {
   return process.env.APP_URL ?? process.env.PUBLIC_APP_URL ?? "https://sendlyio.com";
@@ -43,7 +47,11 @@ function buildEmailHtml(p: NotifyPayload): string {
   <h1 style="margin:0 0 12px;font-size:18px;color:#0f172a">${p.title}</h1>
   ${body}
   ${cta}
-  <p style="margin:28px 0 0;color:#94a3b8;font-size:12px;line-height:1.5">You're receiving this because email notifications are on. Turn them off anytime in Settings → Notifications.</p>
+  <p style="margin:28px 0 0;color:#94a3b8;font-size:12px;line-height:1.5">${
+    ALWAYS_EMAIL_TYPES.has(p.type)
+      ? "This is a service notice about your Sendlyio account data."
+      : "You're receiving this because email notifications are on. Turn them off anytime in Settings → Notifications."
+  }</p>
 </div>`;
 }
 
@@ -66,7 +74,7 @@ async function maybeEmail(
       email = (data as any)?.email ?? null;
       enabled = (data as any)?.email_notifications ?? true;
     }
-    if (!enabled) return;
+    if (!enabled && !ALWAYS_EMAIL_TYPES.has(p.type)) return;
     // profiles.email can be null for older rows — fall back to the auth record.
     if (!email) {
       const { data: au } = await supabaseAdmin.auth.admin.getUserById(userId);

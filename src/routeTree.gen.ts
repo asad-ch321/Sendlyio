@@ -64,6 +64,7 @@ import { Route as ApiIntegrationsCalendlyWebhookRouteImport } from './routes/api
 import { Route as ApiIntegrationsHubspotCallbackRouteImport } from './routes/api/integrations/hubspot/callback'
 import { Route as ApiIntegrationsSlackCallbackRouteImport } from './routes/api/integrations/slack/callback'
 import { Route as ApiPublicHooksCheckRepliesRouteImport } from './routes/api/public/hooks/check-replies'
+import { Route as ApiPublicHooksInactiveCleanupRouteImport } from './routes/api/public/hooks/inactive-cleanup'
 import { Route as ApiPublicHooksMailboxHealthRouteImport } from './routes/api/public/hooks/mailbox-health'
 import { Route as ApiPublicHooksPaddleRouteImport } from './routes/api/public/hooks/paddle'
 import { Route as ApiPublicHooksSendEmailsRouteImport } from './routes/api/public/hooks/send-emails'
@@ -365,6 +366,12 @@ const ApiPublicHooksCheckRepliesRoute =
     path: '/api/public/hooks/check-replies',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksInactiveCleanupRoute =
+  ApiPublicHooksInactiveCleanupRouteImport.update({
+    id: '/api/public/hooks/inactive-cleanup',
+    path: '/api/public/hooks/inactive-cleanup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksMailboxHealthRoute =
   ApiPublicHooksMailboxHealthRouteImport.update({
     id: '/api/public/hooks/mailbox-health',
@@ -465,6 +472,7 @@ export interface FileRoutesByFullPath {
   '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
+  '/api/public/hooks/inactive-cleanup': typeof ApiPublicHooksInactiveCleanupRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
@@ -527,6 +535,7 @@ export interface FileRoutesByTo {
   '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
+  '/api/public/hooks/inactive-cleanup': typeof ApiPublicHooksInactiveCleanupRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
@@ -593,6 +602,7 @@ export interface FileRoutesById {
   '/api/integrations/hubspot/callback': typeof ApiIntegrationsHubspotCallbackRoute
   '/api/integrations/slack/callback': typeof ApiIntegrationsSlackCallbackRoute
   '/api/public/hooks/check-replies': typeof ApiPublicHooksCheckRepliesRoute
+  '/api/public/hooks/inactive-cleanup': typeof ApiPublicHooksInactiveCleanupRoute
   '/api/public/hooks/mailbox-health': typeof ApiPublicHooksMailboxHealthRoute
   '/api/public/hooks/paddle': typeof ApiPublicHooksPaddleRoute
   '/api/public/hooks/send-emails': typeof ApiPublicHooksSendEmailsRoute
@@ -659,6 +669,7 @@ export interface FileRouteTypes {
     | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
+    | '/api/public/hooks/inactive-cleanup'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
@@ -721,6 +732,7 @@ export interface FileRouteTypes {
     | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
+    | '/api/public/hooks/inactive-cleanup'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
@@ -786,6 +798,7 @@ export interface FileRouteTypes {
     | '/api/integrations/hubspot/callback'
     | '/api/integrations/slack/callback'
     | '/api/public/hooks/check-replies'
+    | '/api/public/hooks/inactive-cleanup'
     | '/api/public/hooks/mailbox-health'
     | '/api/public/hooks/paddle'
     | '/api/public/hooks/send-emails'
@@ -826,6 +839,7 @@ export interface RootRouteChildren {
   ApiIntegrationsHubspotCallbackRoute: typeof ApiIntegrationsHubspotCallbackRoute
   ApiIntegrationsSlackCallbackRoute: typeof ApiIntegrationsSlackCallbackRoute
   ApiPublicHooksCheckRepliesRoute: typeof ApiPublicHooksCheckRepliesRoute
+  ApiPublicHooksInactiveCleanupRoute: typeof ApiPublicHooksInactiveCleanupRoute
   ApiPublicHooksMailboxHealthRoute: typeof ApiPublicHooksMailboxHealthRoute
   ApiPublicHooksPaddleRoute: typeof ApiPublicHooksPaddleRoute
   ApiPublicHooksSendEmailsRoute: typeof ApiPublicHooksSendEmailsRoute
@@ -1223,6 +1237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCheckRepliesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/inactive-cleanup': {
+      id: '/api/public/hooks/inactive-cleanup'
+      path: '/api/public/hooks/inactive-cleanup'
+      fullPath: '/api/public/hooks/inactive-cleanup'
+      preLoaderRoute: typeof ApiPublicHooksInactiveCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/mailbox-health': {
       id: '/api/public/hooks/mailbox-health'
       path: '/api/public/hooks/mailbox-health'
@@ -1413,6 +1434,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIntegrationsHubspotCallbackRoute: ApiIntegrationsHubspotCallbackRoute,
   ApiIntegrationsSlackCallbackRoute: ApiIntegrationsSlackCallbackRoute,
   ApiPublicHooksCheckRepliesRoute: ApiPublicHooksCheckRepliesRoute,
+  ApiPublicHooksInactiveCleanupRoute: ApiPublicHooksInactiveCleanupRoute,
   ApiPublicHooksMailboxHealthRoute: ApiPublicHooksMailboxHealthRoute,
   ApiPublicHooksPaddleRoute: ApiPublicHooksPaddleRoute,
   ApiPublicHooksSendEmailsRoute: ApiPublicHooksSendEmailsRoute,
