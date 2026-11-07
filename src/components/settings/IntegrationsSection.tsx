@@ -142,13 +142,13 @@ export function IntegrationsSection() {
           notes="Sign up at Reoon, top up credits ($5 minimum), then create an API key."
         />
         <IntegrationCard
-          name="Jina AI Reader"
-          description="Scrapes lead websites & LinkedIn for AI personalization context."
+          name="TinyFish Fetch"
+          description="Reads lead websites for AI personalization context."
           Icon={Globe}
-          connected={status.jina}
-          setupUrl="https://jina.ai/reader"
-          secretName="JINA_API_KEY"
-          notes="Free tier available — paid plans for higher throughput."
+          connected={status.tinyfish}
+          setupUrl="https://agent.tinyfish.ai/api-keys"
+          secretName="TINYFISH_API_KEY"
+          notes="Free for up to 1,000 URLs a day; past that it draws from your TinyFish wallet."
         />
         <IntegrationCard
           name="AI Gateway"

@@ -65,7 +65,7 @@ Rules:
 ## 3. ICP & targeting (collected during onboarding/agent chat)
 
 The campaign agent (`src/lib/agent.functions.ts`) collects these before proposing — never propose a sequence without all of these:
-- `product_url` — sender's website (also used by Jina for context enrichment)
+- `product_url` — sender's website (also read by TinyFish for context enrichment)
 - `goal` — `book_demo` / `free_trial` / `reply` / `purchase` / `meeting`
 - `icp` — industry + role/title + company size + pain point (all four)
 - `value_prop` — 1–2 sentence pitch

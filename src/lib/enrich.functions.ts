@@ -2,10 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  isJinaConfigured,
-  JinaNotConfiguredError,
+  isLoginWalled,
+  isTinyfishConfigured,
+  TinyfishNotConfiguredError,
   scrapeUrl,
-} from "./jina.server";
+} from "./tinyfish.server";
 
 const CampaignIdInput = z.object({ campaignId: z.string().uuid() });
 const LeadIdInput = z.object({ leadId: z.string().uuid() });
@@ -16,7 +17,7 @@ export type EnrichmentProgress = {
   pending: number;
   failed: number;
   skipped: number; // no website / linkedin to scrape
-  jina_configured: boolean;
+  scraper_configured: boolean;
 };
 
 type LeadRow = {
@@ -51,10 +52,15 @@ async function enrichOne(lead: LeadRow): Promise<EnrichmentPayload> {
   }
 
   if (lead.linkedin && lead.linkedin.trim()) {
-    const r = await scrapeUrl(lead.linkedin);
-    if (r.error) errors.push(`linkedin: ${r.error}`);
-    linkedin_md = r.markdown;
-    linkedin_title = r.title;
+    if (isLoginWalled(lead.linkedin)) {
+      // LinkedIn needs a login TinyFish can't provide; fetching would only burn quota.
+      errors.push("linkedin: skipped (profile is behind a login)");
+    } else {
+      const r = await scrapeUrl(lead.linkedin);
+      if (r.error) errors.push(`linkedin: ${r.error}`);
+      linkedin_md = r.markdown;
+      linkedin_title = r.title;
+    }
   }
 
   return {
@@ -77,7 +83,7 @@ export const enrichCampaignLeads = createServerFn({ method: "POST" })
   .inputValidator((d) => CampaignIdInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!isJinaConfigured()) throw new JinaNotConfiguredError();
+    if (!isTinyfishConfigured()) throw new TinyfishNotConfiguredError();
 
     const { data: camp, error: campErr } = await supabase
       .from("campaigns")
@@ -199,7 +205,7 @@ export const getEnrichmentProgress = createServerFn({ method: "POST" })
       pending,
       failed,
       skipped,
-      jina_configured: isJinaConfigured(),
+      scraper_configured: isTinyfishConfigured(),
     };
   });
 
@@ -211,7 +217,7 @@ export const reenrichLead = createServerFn({ method: "POST" })
   .inputValidator((d) => LeadIdInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (!isJinaConfigured()) throw new JinaNotConfiguredError();
+    if (!isTinyfishConfigured()) throw new TinyfishNotConfiguredError();
 
     const { data: lead, error } = await supabase
       .from("leads")

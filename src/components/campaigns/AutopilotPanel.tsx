@@ -166,7 +166,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       else setStage("verify", "skipped"); // non-fatal — verification is optional
     }
 
-    // Stage 2 — Enrich (best-effort; skip if Jina not configured)
+    // Stage 2 — Enrich (best-effort; skip if TinyFish not configured)
     setStage("enrich", "running");
     try {
       await callEnrich({ data: { campaignId } });

@@ -213,7 +213,7 @@ export function VerifyLeadsPanel({ campaignId }: Props) {
             <div className="space-y-0.5">
               <Label className="text-sm">Default web enrichment on for new leads</Label>
               <p className="text-xs text-muted-foreground">
-                Crawls each lead's website via Jina for AI context.
+                Reads each lead's website via TinyFish for AI context.
               </p>
             </div>
             <Switch

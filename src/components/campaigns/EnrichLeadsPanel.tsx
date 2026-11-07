@@ -46,8 +46,8 @@ export function EnrichLeadsPanel({ campaignId }: Props) {
 
   const start = async () => {
     if (!progress) return;
-    if (!progress.jina_configured) {
-      toast.error("Add your Jina API key in Settings → Integrations first.");
+    if (!progress.scraper_configured) {
+      toast.error("Add your TinyFish API key in Settings → Integrations first.");
       return;
     }
     if (progress.pending === 0) {
@@ -91,13 +91,13 @@ export function EnrichLeadsPanel({ campaignId }: Props) {
             <Globe className="size-5 text-primary" /> Lead enrichment
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Jina scrapes each lead's website & LinkedIn into clean markdown so the AI
-            can write hyper-personalized first lines.
+            TinyFish reads each lead's website into clean text so the AI can write
+            hyper-personalized first lines. LinkedIn profiles are skipped (they need a login).
           </p>
         </div>
         <Button
           onClick={start}
-          disabled={running || progress.pending === 0 || !progress.jina_configured}
+          disabled={running || progress.pending === 0 || !progress.scraper_configured}
           className="gradient-primary text-white"
         >
           {running ? (
@@ -112,20 +112,21 @@ export function EnrichLeadsPanel({ campaignId }: Props) {
         </Button>
       </div>
 
-      {!progress.jina_configured && (
+      {!progress.scraper_configured && (
         <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4">
           <KeyRound className="mt-0.5 size-5 shrink-0 text-warning" />
           <div className="flex-1 text-sm">
-            <div className="font-semibold">Jina API key not configured</div>
+            <div className="font-semibold">TinyFish API key not configured</div>
             <p className="mt-1 text-muted-foreground">
-              Add your Jina Reader API key to enable lead enrichment. Get one free at{" "}
+              Add your TinyFish API key to enable lead enrichment. It's free for up to 1,000
+              websites a day. Get a key at{" "}
               <a
-                href="https://jina.ai/reader/"
+                href="https://agent.tinyfish.ai/api-keys"
                 target="_blank"
                 rel="noreferrer"
                 className="text-primary underline"
               >
-                jina.ai/reader
+                agent.tinyfish.ai
               </a>
               .
             </p>
