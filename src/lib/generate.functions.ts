@@ -255,6 +255,8 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
 
     let generated = 0;
     let failed = 0;
+    // First failure reason, returned so the UI can say why nothing was written.
+    let firstError: string | null = null;
     let index = 0;
     const CONCURRENCY = 3;
     const nowIso = new Date().toISOString();
@@ -288,12 +290,14 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
           } as any);
           if (insErr) {
             failed++;
+            firstError ??= insErr.message;
             console.error("Insert draft email failed", lead.id, insErr.message);
           } else {
             generated++;
           }
         } catch (e: unknown) {
           failed++;
+          firstError ??= e instanceof Error ? e.message : String(e);
           console.error("Generate failed", lead.id, e instanceof Error ? e.message : e);
         }
       }
@@ -302,7 +306,7 @@ export const generateCampaignEmails = createServerFn({ method: "POST" })
     const workers = Array.from({ length: Math.min(CONCURRENCY, todo.length) }, worker);
     await Promise.all(workers);
 
-    return { generated, skipped, failed };
+    return { generated, skipped, failed, firstError: firstError as string | null };
   });
 
 export const getGenerationProgress = createServerFn({ method: "POST" })

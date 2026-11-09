@@ -184,7 +184,13 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
     // Stage 3 — Write the first email for each verified (approved) lead.
     setStage("generate", "running");
     try {
-      await callGenerate({ data: { campaignId } });
+      const g = (await callGenerate({ data: { campaignId } })) as {
+        generated: number; failed: number; firstError?: string | null;
+      };
+      // Every email failed: stop here and say why, instead of an empty card.
+      if (g.generated === 0 && g.failed > 0) {
+        throw new Error(g.firstError || "The emails couldn't be written. Please try again.");
+      }
       setStage("generate", "done");
     } catch (e) {
       setStage("generate", "error");
