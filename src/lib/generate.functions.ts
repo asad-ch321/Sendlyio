@@ -160,12 +160,11 @@ ${priorBody ? `\nThe previous email we already sent them (write a fresh follow-u
 
 Write the email now.`;
 
-  // The batch model sometimes spends its whole budget "thinking" and returns
-  // no usable JSON. Give it room, and if it still fails, write this one email
-  // with the more reliable email model instead of dropping the lead.
+  // The model sometimes returns no usable JSON. Give it room and, if it still
+  // fails, try once more instead of dropping the lead.
   const attempts = [
     { model: MODELS.batch, max_tokens: 2500 },
-    { model: MODELS.email, max_tokens: 900 },
+    { model: MODELS.batch, max_tokens: 2500 },
   ];
   let lastErr: unknown = null;
   for (const a of attempts) {

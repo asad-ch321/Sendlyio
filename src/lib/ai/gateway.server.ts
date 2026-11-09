@@ -1,23 +1,22 @@
 // Vercel AI Gateway client — server only.
 // All Sendlyio AI calls route through here via the OpenAI-compatible
 // chat-completions endpoint. One key (AI_GATEWAY_API_KEY) reaches every model;
-// model ids use the gateway's "creator/model" form (e.g. "anthropic/claude-haiku-4.5").
+// model ids use the gateway's "creator/model" form (e.g. "deepseek/deepseek-v4-flash").
 // Docs: https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 
 /**
- * Model assignments by workload:
- *  - chat:  interactive campaign strategist. Needs reliable instruction-following
- *           (the agent must emit OPTIONS:/PLAN: lines + tool calls); claude-haiku
- *           follows the format well and is fast. (DeepSeek ignored the format.)
- *  - batch: background generation/qualify/classify — quality matters, latency doesn't.
- *  - email: the high-impact first cold email — premium copy.
+ * Model assignments by workload (all DeepSeek, via the gateway):
+ *  - chat:  interactive campaign strategist. The agent must emit OPTIONS:/PLAN:
+ *           lines + tool calls, so watch format-following if this model changes.
+ *  - batch: background generation/qualify/classify.
+ *  - email: the first cold email (same model as batch).
  */
 export const MODELS = {
-  chat: "anthropic/claude-haiku-4.5",
-  batch: "deepseek/deepseek-v4-pro",
-  email: "anthropic/claude-haiku-4.5",
+  chat: "deepseek/deepseek-v4.1-flash",
+  batch: "deepseek/deepseek-v4-flash",
+  email: "deepseek/deepseek-v4-flash",
 } as const;
 
 const DEFAULT_MODEL = MODELS.batch;
