@@ -67,6 +67,9 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
   const [audience, setAudience] = useState(icp ?? "");
   const [savingAudience, setSavingAudience] = useState(false);
   const [launching, setLaunching] = useState(false);
+  // Emails that failed to write on the last attempt (some may have succeeded).
+  const [writeIssue, setWriteIssue] = useState<{ failed: number; reason: string | null } | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const startedRef = useRef(false);
 
   const setStage = (k: StageKey, s: StageState) =>
@@ -121,6 +124,24 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       toast.error(e instanceof Error ? e.message : "Couldn't include those leads");
     } finally {
       setReviewBusy(false);
+    }
+  };
+
+  // Some emails failed to write: try just those again (leads that already have an email are skipped).
+  const retryWriting = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      const g = (await callGenerate({ data: { campaignId } })) as {
+        generated: number; failed: number; firstError?: string | null;
+      };
+      setWriteIssue(g.failed > 0 ? { failed: g.failed, reason: g.firstError ?? null } : null);
+      await loadReady();
+      if (g.generated > 0) toast.success(`${g.generated} more ${g.generated === 1 ? "email" : "emails"} written`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't write the emails");
+    } finally {
+      setRetrying(false);
     }
   };
 
@@ -191,6 +212,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
       if (g.generated === 0 && g.failed > 0) {
         throw new Error(g.firstError || "The emails couldn't be written. Please try again.");
       }
+      setWriteIssue(g.failed > 0 ? { failed: g.failed, reason: g.firstError ?? null } : null);
       setStage("generate", "done");
     } catch (e) {
       setStage("generate", "error");
@@ -357,8 +379,8 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
   const sample = sampleLead?.drafts[0];
   const unchecked = reviewLeads?.length ?? 0;
   const summary = [
-    `${leadCount} leads added`,
-    `${readyLeads} emails ready`,
+    `${leadCount} ${leadCount === 1 ? "lead" : "leads"} added`,
+    `${readyLeads} ${readyLeads === 1 ? "email" : "emails"} ready`,
     removedCount > 0 ? `${removedCount} bad addresses removed` : null,
   ].filter(Boolean).join(" · ");
 
@@ -413,6 +435,19 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
               ? "We couldn't check these addresses, so nothing was written yet."
               : "None of these leads has a working email address. Add more leads in Recipients above."}
           </p>
+        </div>
+      )}
+
+      {writeIssue && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            {writeIssue.failed} {writeIssue.failed === 1 ? "email" : "emails"} couldn't be written.
+            {writeIssue.reason ? ` Reason: ${writeIssue.reason}` : ""}
+          </span>
+          <Button size="sm" variant="outline" disabled={retrying} onClick={retryWriting}>
+            {retrying ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}
+            Try again
+          </Button>
         </div>
       )}
 
