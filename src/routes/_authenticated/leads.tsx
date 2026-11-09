@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Loader2, Users, Search, Trash2, Download, ExternalLink, Linkedin, AlertTriangle, ShieldCheck, Check, MailX } from "lucide-react";
-import { AddLeadDialog, ImportCsvDialog, notifyHeldBack, type Campaign } from "@/components/leads/LeadDialogs";
+import { AddLeadDialog, ImportCsvDialog, type Campaign } from "@/components/leads/LeadDialogs";
 import { verifyLeadsByIds } from "@/lib/verify.functions";
 
 type Lead = {
@@ -54,7 +54,7 @@ function VerifPill({ status }: { status: string | null }) {
   }
   const map: Record<string, { label: string; cls: string; warn?: boolean; tip: string }> = {
     valid: { label: "Valid", cls: "border-success/40 bg-success/10 text-success", tip: "Email verified as deliverable." },
-    risky: { label: "Risky", cls: "border-warning/40 bg-warning/10 text-warning", warn: true, tip: "Risky email (catch-all / uncertain) — it may bounce. Re-verify or exclude before sending." },
+    risky: { label: "Catch-all", cls: "border-warning/40 bg-warning/10 text-warning", warn: true, tip: "Catch-all domain: it accepts any address, so this one can't be fully confirmed. Most are real; it will be sent unless the campaign skips catch-all." },
     invalid: { label: "Invalid", cls: "border-destructive/40 bg-destructive/10 text-destructive", warn: true, tip: "Invalid email — it will bounce and is blocked from sending." },
     disposable: { label: "Disposable", cls: "border-destructive/40 bg-destructive/10 text-destructive", warn: true, tip: "Disposable / temporary email — blocked from sending." },
     role: { label: "Role", cls: "border-border bg-muted text-muted-foreground", tip: "Role address (e.g. info@, support@) — lower reply odds." },
@@ -221,7 +221,7 @@ function LeadsPage() {
     if (ids.length === 0 || verifying) return;
     setVerifying(true);
     const toastId = toast.loading(`Verifying ${ids.length} email${ids.length === 1 ? "" : "s"}…`);
-    let done = 0, valid = 0, bad = 0, held = 0, skipped = 0, notConfigured = false;
+    let done = 0, valid = 0, bad = 0, skipped = 0, notConfigured = false;
     const CHUNK = 100;
     try {
       for (let i = 0; i < ids.length; i += CHUNK) {
@@ -231,7 +231,6 @@ function LeadsPage() {
         const b = res?.breakdown ?? {};
         valid += b.valid ?? 0;
         bad += (b.invalid ?? 0) + (b.disposable ?? 0);
-        held += (b.risky ?? 0) + (b.role ?? 0);
         done += res?.total ?? 0;
         skipped += res?.skipped ?? 0;
         toast.loading(`Verifying… ${Math.min(i + CHUNK, ids.length)}/${ids.length}`, { id: toastId });
@@ -250,7 +249,6 @@ function LeadsPage() {
     } else {
       toast.success(`Verified ${done} · ${valid} valid${bad ? `, ${bad} bad` : ""}`, { id: toastId });
     }
-    notifyHeldBack({ risky: held });
     setVerifying(false);
     clearSelection();
     await load();
@@ -374,7 +372,7 @@ function LeadsPage() {
         </Button>
       </div>
 
-      {/* Risky leads held back from sending */}
+      {/* Older leads still waiting for approval (held back before catch-all became sendable) */}
       {!loading && needsApprovalCount > 0 && filterVerif !== "needs_approval" && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/5 p-3">
           <AlertTriangle className="size-4 shrink-0 text-warning" />

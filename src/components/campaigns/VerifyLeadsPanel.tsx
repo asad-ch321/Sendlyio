@@ -39,7 +39,7 @@ const STATUS_META: Record<
 > = {
   valid: { label: "Valid", tone: "text-success", Icon: CheckCircle2 },
   invalid: { label: "Invalid", tone: "text-destructive", Icon: XCircle },
-  risky: { label: "Risky", tone: "text-warning", Icon: AlertTriangle },
+  risky: { label: "Catch-all", tone: "text-warning", Icon: AlertTriangle },
   disposable: { label: "Disposable", tone: "text-destructive", Icon: Ban },
   role: { label: "Role-based", tone: "text-warning", Icon: UserX },
   unknown: { label: "Unknown", tone: "text-muted-foreground", Icon: HelpCircle },
@@ -175,9 +175,9 @@ export function VerifyLeadsPanel({ campaignId }: Props) {
           <div className="text-sm font-semibold">Sending policy</div>
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-0.5">
-              <Label className="text-sm">Block risky leads from sending</Label>
+              <Label className="text-sm">Skip catch-all emails</Label>
               <p className="text-xs text-muted-foreground">
-                Skips catch-all and risky addresses at send time.
+                Off by default. Catch-all domains accept any address, so these can't be fully confirmed, but most are real people.
               </p>
             </div>
             <Switch

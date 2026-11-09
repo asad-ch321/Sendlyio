@@ -34,7 +34,7 @@ export const getVerificationSettings = createServerFn({ method: "POST" })
       .single();
     if (error || !camp) throw new Error("Campaign not found");
     return {
-      block_risky_sends: camp.block_risky_sends ?? true,
+      block_risky_sends: camp.block_risky_sends ?? false,
       require_verification: camp.require_verification ?? false,
       auto_verify_on_import: camp.auto_verify_on_import ?? true,
       default_enable_enrichment: camp.default_enable_enrichment ?? true,

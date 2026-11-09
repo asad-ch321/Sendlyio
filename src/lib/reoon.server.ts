@@ -26,14 +26,19 @@ export type ReoonVerifyResult = {
 
 const REOON_BASE = "https://emailverifier.reoon.com/api/v1/verify";
 
-function mapStatus(raw: string | undefined | null): ReoonStatus {
+// Reoon power-mode statuses: safe, invalid, disabled, disposable, inbox_full,
+// catch_all, role_account, spamtrap, unknown. "risky" here means catch-all: the
+// domain accepts any address, so the mailbox can't be confirmed (most are real).
+export function mapStatus(raw: string | undefined | null): ReoonStatus {
   if (!raw) return "unknown";
   const s = raw.toLowerCase().trim();
   if (s === "safe" || s === "valid" || s === "deliverable") return "valid";
-  if (s === "invalid" || s === "undeliverable") return "invalid";
+  // A spamtrap or a disabled mailbox must never be emailed: treat as invalid.
+  if (s === "invalid" || s === "undeliverable" || s === "spamtrap" || s === "disabled") return "invalid";
   if (s === "risky" || s === "catch_all" || s === "catchall" || s === "accept_all") return "risky";
   if (s === "disposable") return "disposable";
-  if (s === "role" || s === "role_based" || s === "role-based") return "role";
+  if (s === "role" || s === "role_account" || s === "role_based" || s === "role-based") return "role";
+  // inbox_full is a real mailbox that is temporarily full; sending is allowed.
   return "unknown";
 }
 

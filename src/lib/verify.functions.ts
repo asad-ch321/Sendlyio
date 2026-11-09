@@ -120,7 +120,6 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
           const r = chunkResults[j];
           breakdown[r.status] = (breakdown[r.status] ?? 0) + 1;
           const unsendable = r.status === "invalid" || r.status === "disposable";
-          const needsApproval = ["risky", "catch_all", "catchall", "accept_all", "role"].includes(r.status);
           const update: Record<string, unknown> = {
             reoon_status: r.status,
             verified_at: nowIso,
@@ -128,8 +127,10 @@ export const verifyCampaignLeads = createServerFn({ method: "POST" })
               ? { reoon_error: r.error, reoon_raw: r.raw_status }
               : { reoon_raw: r.raw_status },
           };
+          // Only provably bad addresses are held back. Catch-all ("risky") and
+          // role addresses are sendable; a campaign can still opt to skip
+          // catch-all at send time (block_risky_sends).
           if (unsendable) update.excluded = true;
-          else if (needsApproval) update.approved = false;
           else update.approved = true;
           return supabase
             .from("leads")
@@ -301,16 +302,15 @@ export const verifyLeadsByIds = createServerFn({ method: "POST" })
           const existing = (lead.custom_fields ?? {}) as Record<string, unknown>;
           const unsendable = r.status === "invalid" || r.status === "disposable";
           if (unsendable) unsendableEmails.push(lead.email);
-          const needsApproval = ["risky", "catch_all", "catchall", "accept_all", "role"].includes(r.status);
           const update: Record<string, unknown> = {
             reoon_status: r.status,
             verified_at: nowIso,
             custom_fields: { ...existing, reoon_raw: r.raw_status, reoon_error: r.error ?? null },
           };
-          // Verification drives sendability: invalid → excluded; risky/role → needs approval;
-          // valid / unknown → cleared to send.
+          // Only provably bad addresses are held back. Catch-all ("risky") and
+          // role addresses are sendable; a campaign can still opt to skip
+          // catch-all at send time (block_risky_sends).
           if (unsendable) update.excluded = true;
-          else if (needsApproval) update.approved = false;
           else update.approved = true;
           return supabase
             .from("leads")

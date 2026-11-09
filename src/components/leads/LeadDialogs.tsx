@@ -17,26 +17,6 @@ import { verifyLeadsByIds } from "@/lib/verify.functions";
 
 export type Campaign = { id: string; name: string };
 
-/** Leads whose email verified as risky / role-based are held back from sending (approved = false). */
-export function heldBackCount(breakdown: Record<string, number> | null | undefined): number {
-  if (!breakdown) return 0;
-  return (breakdown.risky ?? 0) + (breakdown.role ?? 0);
-}
-
-/** Tell the user when verification held leads back, so they can add them by hand if they trust them. */
-export function notifyHeldBack(breakdown: Record<string, number> | null | undefined) {
-  const n = heldBackCount(breakdown);
-  if (n === 0) return;
-  toast.warning(
-    `${n} lead${n === 1 ? " was" : "s were"} not added automatically — the email looks risky and may bounce.`,
-    {
-      description:
-        "If you trust these contacts, add them yourself: on the Leads page filter by “Needs approval”, select them and click Approve.",
-      duration: 15000,
-    },
-  );
-}
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const normalizeUrl = (v: string): string => {
   const s = v.trim();
@@ -164,8 +144,7 @@ export function AddLeadDialog({
     // Verify the new lead's email right away (best-effort).
     if (ins?.id) {
       try {
-        const res: any = await verifyLeadsByIds({ data: { leadIds: [ins.id] } });
-        notifyHeldBack(res?.breakdown);
+        await verifyLeadsByIds({ data: { leadIds: [ins.id] } });
       } catch { /* non-blocking */ }
     }
     setSaving(false);
@@ -571,7 +550,6 @@ export function ImportCsvDialog({
           const b = res.breakdown ?? {};
           const bad = (b.invalid ?? 0) + (b.disposable ?? 0);
           toast.success(`Verified ${res.total} email${res.total === 1 ? "" : "s"} · ${b.valid ?? 0} valid${bad ? `, ${bad} bad` : ""}`);
-          notifyHeldBack(b);
         }
         if (res?.skipped > 0) {
           toast.error(`Out of credits — ${res.skipped} contact${res.skipped === 1 ? "" : "s"} not processed. Top up in Billing to continue.`);

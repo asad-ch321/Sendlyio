@@ -83,7 +83,7 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             let campaignPolicy: {
               block_risky_sends: boolean;
               require_verification: boolean;
-            } = { block_risky_sends: true, require_verification: false };
+            } = { block_risky_sends: false, require_verification: false };
             if (email.campaign_id) {
               const { data: camp } = await supabaseAdmin
                 .from("campaigns")
@@ -92,7 +92,8 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
                 .maybeSingle();
               if (!camp || camp.status !== "active") continue;
               campaignPolicy = {
-                block_risky_sends: camp.block_risky_sends ?? true,
+                // Opt-in: skip catch-all leads only when the campaign asks for it.
+                block_risky_sends: camp.block_risky_sends ?? false,
                 require_verification: camp.require_verification ?? false,
               };
             }
@@ -160,7 +161,7 @@ export const Route = createFileRoute("/api/public/hooks/send-emails")({
             if (vs === "risky" && campaignPolicy.block_risky_sends) {
               await supabaseAdmin
                 .from("emails")
-                .update({ status: "failed", error_message: "blocked: lead risky" })
+                .update({ status: "failed", error_message: "skipped: catch-all email (campaign is set to skip catch-all)" })
                 .eq("id", email.id);
               continue;
             }
