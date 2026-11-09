@@ -160,17 +160,35 @@ ${priorBody ? `\nThe previous email we already sent them (write a fresh follow-u
 
 Write the email now.`;
 
-  const r = await callGateway({
-    model: MODELS.batch,
-    system: system + skillPrompt + "\n\nReturn ONLY the JSON object — no markdown, no prose.",
-    messages: [{ role: "user", content: user }],
-    max_tokens: 900,
-  });
-  const parsed = looseJsonParse<Partial<GenEmail>>(r.text);
-  return {
-    subject: (parsed.subject ?? "").toString().slice(0, 200) || (isFirst ? "Quick question" : "Re:"),
-    body: (parsed.body ?? "").toString().slice(0, 4000),
-  };
+  // The batch model sometimes spends its whole budget "thinking" and returns
+  // no usable JSON. Give it room, and if it still fails, write this one email
+  // with the more reliable email model instead of dropping the lead.
+  const attempts = [
+    { model: MODELS.batch, max_tokens: 2500 },
+    { model: MODELS.email, max_tokens: 900 },
+  ];
+  let lastErr: unknown = null;
+  for (const a of attempts) {
+    try {
+      const r = await callGateway({
+        model: a.model,
+        system: system + skillPrompt + "\n\nReturn ONLY the JSON object — no markdown, no prose.",
+        messages: [{ role: "user", content: user }],
+        max_tokens: a.max_tokens,
+      });
+      const parsed = looseJsonParse<Partial<GenEmail>>(r.text);
+      const body = (parsed.body ?? "").toString().trim().slice(0, 4000);
+      if (!body) throw new Error("AI returned an empty email");
+      return {
+        subject: (parsed.subject ?? "").toString().slice(0, 200) || (isFirst ? "Quick question" : "Re:"),
+        body,
+      };
+    } catch (e) {
+      lastErr = e;
+      console.error("writeOneEmail attempt failed", a.model, e instanceof Error ? e.message : e);
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Couldn't write the email");
 }
 
 /** Append the unsubscribe footer to an email body (exported for the send worker). */
