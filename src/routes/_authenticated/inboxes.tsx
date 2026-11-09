@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { listInboxes, connectSmtpInbox, deleteInbox, updateInboxLimits, resumeInbox } from "@/lib/inboxes.functions";
 import { getWarmupInfo } from "@/lib/inboxes/warmup-limit";
+import { RETURN_TO_CAMPAIGN_KEY } from "@/components/campaigns/AutopilotPanel";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -332,6 +333,24 @@ function InboxesPage() {
   const { data: inboxes, isLoading } = useQuery({
     queryKey: ["inboxes"], queryFn: () => fetchInboxes(),
   });
+
+  // Came here from a campaign's "Connect inbox" button: once an inbox is
+  // connected, take the user straight back to that campaign.
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!inboxes?.some((i) => i.status === "active")) return;
+    let target: string | null = null;
+    try {
+      const raw = sessionStorage.getItem(RETURN_TO_CAMPAIGN_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(RETURN_TO_CAMPAIGN_KEY);
+      const saved = JSON.parse(raw) as { id?: string; at?: number };
+      if (saved.id && saved.at && Date.now() - saved.at < 30 * 60 * 1000) target = saved.id;
+    } catch { return; }
+    if (!target) return;
+    toast.success("Inbox connected. Back to your campaign.");
+    void navigate({ to: "/campaigns/$id", params: { id: target } });
+  }, [inboxes, navigate]);
 
   const remove = useMutation({
     mutationFn: (id: string) => removeFn({ data: { inboxId: id } }),

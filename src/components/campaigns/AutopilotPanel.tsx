@@ -7,22 +7,15 @@ import { enrichCampaignLeads } from "@/lib/enrich.functions";
 import { getReviewLeads, decideReviewLeads, type ReviewLead } from "@/lib/verdict.functions";
 import { generateCampaignEmails, getGenerationProgress } from "@/lib/generate.functions";
 import { listCampaignDrafts, bulkSetStatus, type DraftsResponse } from "@/lib/approval.functions";
+import { listInboxesForCampaign, updateCampaignInboxes, type ReadyInbox } from "@/lib/inboxReadiness.functions";
 import { launchCampaign } from "@/lib/send/scheduler.functions";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Circle, MinusCircle, AlertTriangle, Rocket, Send, Mail, UserCheck, Check, X } from "lucide-react";
+import { CheckCircle2, Loader2, Circle, MinusCircle, AlertTriangle, Rocket, Send, Mail, Inbox } from "lucide-react";
 
-function verifPill(status: string | null) {
-  const s = (status ?? "").toLowerCase();
-  if (!s || s === "unknown") return null;
-  const warn = s === "risky" || s === "catch_all" || s === "catchall" || s === "accept_all";
-  const label = s === "catch_all" || s === "catchall" || s === "accept_all" ? "risky" : s;
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${warn ? "border-warning/40 bg-warning/10 text-warning" : "border-border bg-muted text-muted-foreground"}`}>
-      {warn && <AlertTriangle className="size-3" />}{label}
-    </span>
-  );
-}
+/** Set before sending the user to Inboxes, so that page can bring them back here. */
+export const RETURN_TO_CAMPAIGN_KEY = "sendlyio:returnToCampaign";
 
 type Props = {
   campaignId: string;
@@ -35,13 +28,15 @@ type Props = {
 
 type StageKey = "verify" | "enrich" | "generate";
 type StageState = "todo" | "running" | "done" | "skipped" | "error";
-type Phase = "init" | "idle" | "running" | "review" | "launched";
+type Phase = "init" | "idle" | "audience" | "running" | "review" | "launched";
 
 const STAGES: { key: StageKey; label: string; desc: string }[] = [
-  { key: "verify", label: "Verify emails", desc: "Reoon checks deliverability — invalid out, risky held for your OK" },
-  { key: "enrich", label: "Enrich leads", desc: "Reading each prospect's website & LinkedIn" },
-  { key: "generate", label: "Write emails", desc: "AI writes the first email for each verified lead" },
+  { key: "verify", label: "Remove bad emails", desc: "Checks every address so your emails don't bounce" },
+  { key: "enrich", label: "Read each lead's website", desc: "So every email mentions something real about them" },
+  { key: "generate", label: "Write your emails", desc: "A personal first email for each lead" },
 ];
+
+const hasAudience = (v: string | null | undefined) => Boolean(v && v.trim().length >= 10);
 
 export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, onLaunched }: Props) {
   const callVerify = useServerFn(verifyCampaignLeads);
@@ -53,6 +48,8 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
   const callLaunch = useServerFn(launchCampaign);
   const callReviewList = useServerFn(getReviewLeads);
   const callDecide = useServerFn(decideReviewLeads);
+  const callInboxes = useServerFn(listInboxesForCampaign);
+  const callSetInboxes = useServerFn(updateCampaignInboxes);
 
   const [phase, setPhase] = useState<Phase>("init");
   const [stages, setStages] = useState<Record<StageKey, StageState>>({
@@ -62,7 +59,13 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
   const [drafts, setDrafts] = useState<DraftsResponse | null>(null);
   const [reviewLeads, setReviewLeads] = useState<ReviewLead[] | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
-  const [hasActiveInbox, setHasActiveInbox] = useState(false);
+  // Inboxes this campaign will send from. If the campaign has none picked yet,
+  // every connected inbox is used and saved to the campaign on Start sending.
+  const [senders, setSenders] = useState<ReadyInbox[]>([]);
+  const [sendersPicked, setSendersPicked] = useState(false);
+  const [removedCount, setRemovedCount] = useState(0);
+  const [audience, setAudience] = useState(icp ?? "");
+  const [savingAudience, setSavingAudience] = useState(false);
   const [launching, setLaunching] = useState(false);
   const startedRef = useRef(false);
 
@@ -83,34 +86,39 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
     } catch { setReviewLeads([]); }
   };
 
-  // Add risky/borderline leads, then CONTINUE autopilot: write their emails.
-  const addReview = async (ids: string[]) => {
+  const loadSenders = async () => {
+    try {
+      const r = await callInboxes({ data: { campaignId } });
+      const active = r.inboxes.filter((i) => i.status === "active");
+      const picked = active.filter((i) => i.selected);
+      setSendersPicked(picked.length > 0);
+      setSenders(picked.length > 0 ? picked : active);
+    } catch { setSenders([]); }
+  };
+
+  const loadRemoved = async () => {
+    const { count } = await supabase
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("campaign_id", campaignId)
+      .eq("excluded", true);
+    setRemovedCount(count ?? 0);
+  };
+
+  const loadReady = () => Promise.all([loadDrafts(), loadReview(), loadRemoved()]);
+
+  // Leads whose address could not be checked: include them and write their emails.
+  const includeUnchecked = async () => {
+    const ids = (reviewLeads ?? []).map((l) => l.id);
     if (ids.length === 0 || reviewBusy) return;
     setReviewBusy(true);
     try {
       await callDecide({ data: { leadIds: ids, decision: "add" } });
-      setStage("generate", "running");
       await callGenerate({ data: { campaignId } });
-      setStage("generate", "done");
-      await Promise.all([loadDrafts(), loadReview()]);
-      toast.success(`Added ${ids.length} — emails written, ready to send`);
-    } catch (e: any) {
-      setStage("generate", "error");
-      toast.error(e?.message ?? "Failed to add leads");
-    } finally {
-      setReviewBusy(false);
-    }
-  };
-
-  const skipReview = async (ids: string[]) => {
-    if (ids.length === 0 || reviewBusy) return;
-    setReviewBusy(true);
-    try {
-      await callDecide({ data: { leadIds: ids, decision: "skip" } });
-      await loadReview();
-      toast.success(`Skipped ${ids.length} to Excluded Contacts`);
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed");
+      await loadReady();
+      toast.success(`${ids.length} more emails written`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't include those leads");
     } finally {
       setReviewBusy(false);
     }
@@ -126,26 +134,26 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
         setPhase("launched");
         return;
       }
-      const { count } = await supabase
-        .from("inboxes")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "active");
-      setHasActiveInbox((count ?? 0) > 0);
+      await loadSenders();
 
       if (leadCount === 0) {
         setPhase("idle");
         return;
       }
-      // Already generated? jump straight to review.
+      // Already generated? jump straight to the ready card.
       try {
         const gp = (await callGenProgress({ data: { campaignId } })) as { total_drafts: number; leads_pending: number };
         if (gp.total_drafts > 0 && gp.leads_pending === 0) {
           setStages({ verify: "done", enrich: "done", generate: "done" });
-          await Promise.all([loadDrafts(), loadReview()]);
+          await loadReady();
           setPhase("review");
           return;
         }
       } catch { /* fall through to run */ }
+      if (!hasAudience(icp)) {
+        setPhase("audience");
+        return;
+      }
       void runChain();
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,64 +163,85 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
     setPhase("running");
     setErrorMsg(null);
 
-    // Stage 1 — Verify (best-effort; skip if Reoon not configured)
+    // Stage 1 — Verify (best-effort; verification is optional)
     setStage("verify", "running");
     try {
       await callVerify({ data: { campaignId } });
       setStage("verify", "done");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "";
-      if (/not configured/i.test(msg)) setStage("verify", "skipped");
-      else setStage("verify", "skipped"); // non-fatal — verification is optional
+    } catch {
+      setStage("verify", "skipped");
     }
 
-    // Stage 2 — Enrich (best-effort; skip if TinyFish not configured)
+    // Stage 2 — Enrich (best-effort; generation still works with basic data)
     setStage("enrich", "running");
     try {
       await callEnrich({ data: { campaignId } });
       setStage("enrich", "done");
     } catch {
-      setStage("enrich", "skipped"); // non-fatal — generation still works with basic data
+      setStage("enrich", "skipped");
     }
 
-    // Stage 3 — Generate the first email for each verified (approved) lead.
-    // No AI scoring/qualify anymore — sendability comes from verification.
-    // ICP is still needed for the email COPY.
-    if (!icp || icp.trim().length < 10) {
-      setStage("generate", "error");
-      setErrorMsg("No ideal-customer (ICP) was set for this campaign. Recreate it via the AI agent, or open Advanced to set it.");
-      setPhase("running");
-      return;
-    }
+    // Stage 3 — Write the first email for each verified (approved) lead.
     setStage("generate", "running");
     try {
       await callGenerate({ data: { campaignId } });
       setStage("generate", "done");
     } catch (e) {
       setStage("generate", "error");
-      setErrorMsg(e instanceof Error ? e.message : "Email generation failed");
+      setErrorMsg(e instanceof Error ? e.message : "Couldn't write the emails");
       return;
     }
 
-    await Promise.all([loadDrafts(), loadReview()]);
+    await loadReady();
     setPhase("review");
   };
 
-  const approveAndSend = async () => {
+  // The campaign has no target audience saved: ask once, here, then carry on.
+  const saveAudience = async () => {
+    const value = audience.trim();
+    if (value.length < 10) { toast.error("Add a little more detail about who you're emailing."); return; }
+    setSavingAudience(true);
+    try {
+      const { data: camp, error: readErr } = await supabase
+        .from("campaigns").select("agent_brief").eq("id", campaignId).single();
+      if (readErr) throw new Error(readErr.message);
+      const brief = { ...((camp?.agent_brief as Record<string, unknown> | null) ?? {}), icp: value };
+      const { error } = await supabase
+        .from("campaigns").update({ agent_brief: brief } as never).eq("id", campaignId);
+      if (error) throw new Error(error.message);
+      void runChain();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save");
+    } finally {
+      setSavingAudience(false);
+    }
+  };
+
+  const startSending = async () => {
     if (!hasSteps) { toast.error("This campaign has no email steps."); return; }
-    if (!hasActiveInbox) { toast.error("Connect a sending inbox first (Inboxes → Connect inbox)."); return; }
+    if (senders.length === 0) { toast.error("Connect an inbox first."); return; }
     setLaunching(true);
     try {
+      if (!sendersPicked) {
+        await callSetInboxes({ data: { campaignId, inboxIds: senders.map((s) => s.id) } });
+        setSendersPicked(true);
+      }
       await callBulk({ data: { campaignId, fromStatus: "draft", toStatus: "approved" } });
       const r = (await callLaunch({ data: { campaignId } })) as { scheduled: number };
-      toast.success(`Sending started — ${r.scheduled} emails scheduled 🚀`);
+      toast.success(`Sending started. ${r.scheduled} emails scheduled`);
       setPhase("launched");
       onLaunched();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Launch failed");
+      toast.error(e instanceof Error ? e.message : "Couldn't start sending");
     } finally {
       setLaunching(false);
     }
+  };
+
+  const rememberCampaign = () => {
+    try {
+      sessionStorage.setItem(RETURN_TO_CAMPAIGN_KEY, JSON.stringify({ id: campaignId, at: Date.now() }));
+    } catch { /* storage unavailable — the user can still come back by hand */ }
   };
 
   // ── Render ────────────────────────────────────────────────
@@ -220,7 +249,7 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
     return (
       <section className="glass rounded-2xl p-6">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Starting autopilot…
+          <Loader2 className="size-4 animate-spin" /> Getting your emails ready…
         </div>
       </section>
     );
@@ -230,10 +259,10 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
     return (
       <section className="glass rounded-2xl p-6 text-center space-y-2">
         <Rocket className="mx-auto size-8 text-primary" />
-        <h2 className="text-lg font-semibold">Autopilot is live</h2>
+        <h2 className="text-lg font-semibold">Your campaign is sending</h2>
         <p className="text-sm text-muted-foreground">
-          Your emails are scheduled and sending automatically on the campaign schedule.
-          Track progress in the stats above and in <Link to="/analytics" className="text-primary underline">Analytics</Link>.
+          Emails go out automatically during your sending hours. The numbers above update as they send,
+          and you can see more in <Link to="/analytics" className="text-primary underline">Analytics</Link>.
         </p>
       </section>
     );
@@ -243,163 +272,153 @@ export function AutopilotPanel({ campaignId, leadCount, hasSteps, icp, status, o
     return (
       <section className="glass rounded-2xl p-6 space-y-3 text-center">
         <Mail className="mx-auto size-8 text-primary" />
-        <h2 className="text-lg font-semibold">Add your leads to start</h2>
+        <h2 className="text-lg font-semibold">Add your leads to begin</h2>
         <p className="text-sm text-muted-foreground">
-          Autopilot runs the moment this campaign has prospects. Add a list in the <span className="font-medium text-foreground">Recipients</span> section above,
-          then it will verify, research, qualify, and write emails automatically.
+          Add a list in <span className="font-medium text-foreground">Recipients</span> above. We then check the addresses and
+          write a personal email for each lead. Nothing is sent until you press Start sending.
         </p>
       </section>
     );
   }
 
-  const draftCount = drafts?.stats.draft ?? 0;
-  const approvedCount = drafts?.stats.approved ?? 0;
-  const reviewCount = draftCount + approvedCount;
-  const sampleLead = drafts?.leads.find((l) => l.drafts.length > 0);
-  const sample = sampleLead?.drafts[0];
+  if (phase === "audience") {
+    return (
+      <section className="glass rounded-2xl p-6 space-y-3">
+        <h2 className="text-lg font-semibold">Who are you emailing?</h2>
+        <p className="text-sm text-muted-foreground">
+          One or two sentences is enough. We use this to write your emails.
+        </p>
+        <Textarea
+          value={audience}
+          onChange={(e) => setAudience(e.target.value)}
+          rows={3}
+          placeholder="Owners of plumbing companies in Texas with 5 to 20 staff who want more booked jobs"
+        />
+        <Button onClick={saveAudience} disabled={savingAudience} className="gradient-primary text-white">
+          {savingAudience ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+          Save and continue
+        </Button>
+      </section>
+    );
+  }
 
-  return (
-    <section className="glass rounded-2xl p-6 space-y-5">
-      <div className="flex items-start gap-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-xl gradient-primary">
-          <Rocket className="size-5 text-white" />
-        </div>
+  if (phase === "running") {
+    return (
+      <section className="glass rounded-2xl p-6 space-y-5">
         <div>
-          <h2 className="text-lg font-semibold">Autopilot</h2>
+          <h2 className="text-lg font-semibold">Getting your emails ready</h2>
           <p className="text-sm text-muted-foreground">
-            Sit back — Sendlyio verifies, researches, qualifies, and writes your emails automatically.
-            You only confirm once before anything sends.
+            This runs by itself. Nothing is sent until you press Start sending.
           </p>
         </div>
-      </div>
 
-      {/* Stage checklist */}
-      <div className="space-y-2">
-        {STAGES.map((st) => {
-          const s = stages[st.key];
-          return (
-            <div key={st.key} className="flex items-center gap-3 rounded-lg border bg-card/40 px-3 py-2.5">
-              <StageIcon state={s} />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium">{st.label}</div>
-                <div className="truncate text-xs text-muted-foreground">{st.desc}</div>
+        <div className="space-y-2">
+          {STAGES.map((st) => {
+            const s = stages[st.key];
+            return (
+              <div key={st.key} className="flex items-center gap-3 rounded-lg border bg-card/40 px-3 py-2.5">
+                <StageIcon state={s} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium">{st.label}</div>
+                  <div className="truncate text-xs text-muted-foreground">{st.desc}</div>
+                </div>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {s === "running" ? "working…" : s === "done" ? "done" : s === "skipped" ? "skipped" : s === "error" ? "stopped" : ""}
+                </span>
               </div>
-              <span className="text-xs font-medium capitalize text-muted-foreground">
-                {s === "running" ? "working…" : s === "done" ? "done" : s === "skipped" ? "skipped" : s === "error" ? "error" : ""}
+            );
+          })}
+        </div>
+
+        {errorMsg && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <div className="flex-1">
+              <div className="font-medium text-destructive">Something stopped</div>
+              <p className="mt-0.5 text-muted-foreground">{errorMsg}</p>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => void runChain()}>Try again</Button>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  // ── Ready card ────────────────────────────────────────────
+  const emailCount = (drafts?.stats.draft ?? 0) + (drafts?.stats.approved ?? 0);
+  const readyLeads = drafts?.leads.filter((l) => l.drafts.length > 0).length ?? 0;
+  const sampleLead = drafts?.leads.find((l) => l.drafts.length > 0);
+  const sample = sampleLead?.drafts[0];
+  const unchecked = reviewLeads?.length ?? 0;
+  const summary = [
+    `${leadCount} leads added`,
+    `${readyLeads} emails ready`,
+    removedCount > 0 ? `${removedCount} bad addresses removed` : null,
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <section className="glass rounded-2xl p-6 space-y-4">
+      {emailCount > 0 ? (
+        <>
+          <div>
+            <h2 className="text-lg font-semibold">Your emails are ready</h2>
+            <p className="text-sm text-muted-foreground">{summary}</p>
+          </div>
+
+          {sample && (
+            <div className="rounded-lg border bg-background/60 p-4">
+              <div className="mb-1 text-xs text-muted-foreground">
+                Example email to {sampleLead?.lead.first_name ?? sampleLead?.lead.email}
+              </div>
+              <div className="text-sm font-semibold">{sample.subject}</div>
+              <div className="mt-1 line-clamp-6 whitespace-pre-wrap text-sm text-muted-foreground">{sample.body}</div>
+            </div>
+          )}
+
+          {senders.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={startSending} disabled={launching} className="gradient-primary text-white">
+                {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Send className="mr-2 size-4" />}
+                Start sending
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                Sending from {senders[0].email}{senders.length > 1 ? ` and ${senders.length - 1} more` : ""}
               </span>
             </div>
-          );
-        })}
-      </div>
-
-      {errorMsg && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <div className="flex-1">
-            <div className="font-medium text-destructive">Autopilot paused</div>
-            <p className="mt-0.5 text-muted-foreground">{errorMsg}</p>
-            <Button size="sm" variant="outline" className="mt-2" onClick={() => void runChain()}>Retry</Button>
-          </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild className="gradient-primary text-white">
+                <Link to="/inboxes" onClick={rememberCampaign}>
+                  <Inbox className="mr-2 size-4" />
+                  Connect inbox
+                </Link>
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                Connect the email you'll send from. We bring you back here when it's done.
+              </span>
+            </div>
+          )}
+        </>
+      ) : (
+        <div>
+          <h2 className="text-lg font-semibold">No emails could be written</h2>
+          <p className="text-sm text-muted-foreground">
+            {unchecked > 0
+              ? "We couldn't check these addresses, so nothing was written yet."
+              : "None of these leads has a working email address. Add more leads in Recipients above."}
+          </p>
         </div>
       )}
 
-      {phase === "review" && (
-        <div className="space-y-4 border-t pt-5">
-          {/* Ready to send */}
-          {reviewCount > 0 && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold">Ready to send</div>
-                  <div className="text-xs text-muted-foreground">
-                    {reviewCount} emails written across {drafts?.leads.filter((l) => l.drafts.length > 0).length ?? 0} qualified leads.
-                  </div>
-                </div>
-                <Button onClick={approveAndSend} disabled={launching} className="gradient-primary text-white">
-                  {launching ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Send className="mr-2 size-4" />}
-                  Approve &amp; send all
-                </Button>
-              </div>
-
-              {!hasActiveInbox && (
-                <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
-                  <p className="text-muted-foreground">
-                    Connect a sending inbox before sending — go to{" "}
-                    <Link to="/inboxes" className="font-medium text-primary underline">Inboxes → Connect inbox</Link> (one-time setup).
-                  </p>
-                </div>
-              )}
-
-              {sample && (
-                <div className="rounded-lg border bg-background/60 p-4">
-                  <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">
-                    Sample — {sampleLead?.lead.first_name ?? sampleLead?.lead.email}
-                  </div>
-                  <div className="text-sm font-semibold">{sample.subject}</div>
-                  <div className="mt-1 line-clamp-6 whitespace-pre-wrap text-sm text-muted-foreground">{sample.body}</div>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Leads to review — risky emails / uncertain fit. Add → autopilot continues. */}
-          {reviewLeads && reviewLeads.length > 0 && (
-            <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/5 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <UserCheck className="size-4 text-warning" /> Needs your approval ({reviewLeads.length})
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    These have a risky email (catch-all / uncertain — may bounce). Add the ones you want to email anyway and autopilot writes their emails; skip the rest to Excluded Contacts.
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <Button size="sm" variant="outline" disabled={reviewBusy} onClick={() => skipReview(reviewLeads.map((l) => l.id))}>
-                    <X className="mr-1 size-4" />Skip all
-                  </Button>
-                  <Button size="sm" className="gradient-primary text-white" disabled={reviewBusy} onClick={() => addReview(reviewLeads.map((l) => l.id))}>
-                    {reviewBusy ? <Loader2 className="mr-1 size-4 animate-spin" /> : <Check className="mr-1 size-4" />}Add all &amp; continue
-                  </Button>
-                </div>
-              </div>
-              <div className="divide-y divide-border/40 overflow-hidden rounded-lg border bg-background/60">
-                {reviewLeads.map((l) => (
-                  <div key={l.id} className="flex flex-wrap items-center gap-3 p-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-medium">{l.email}</span>
-                        {verifPill(l.reoon_status)}
-                        {l.ai_verdict === "maybe" && <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">maybe</span>}
-                        {l.ai_verdict === "bad_fit" && <span className="rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">bad fit</span>}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {[l.first_name, l.last_name].filter(Boolean).join(" ")}{l.company ? ` · ${l.company}` : ""}{l.verdict_reason ? ` — ${l.verdict_reason}` : ""}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 gap-1.5">
-                      <Button size="sm" variant="ghost" disabled={reviewBusy} onClick={() => skipReview([l.id])}>Skip</Button>
-                      <Button size="sm" variant="outline" disabled={reviewBusy} onClick={() => addReview([l.id])}>Add</Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Nothing to send and nothing to review */}
-          {reviewCount === 0 && (!reviewLeads || reviewLeads.length === 0) && (
-            <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-              No leads qualified and none left to review. Add more leads, or adjust your ideal customer in <span className="font-medium text-foreground">Advanced → Qualify</span>.
-            </div>
-          )}
-
-          {reviewCount > 0 && (
-            <p className="text-center text-[11px] text-muted-foreground">
-              Want to read every email first? Open <span className="font-medium">Advanced</span> below to review them one by one.
-            </p>
-          )}
+      {unchecked > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
+          <span className="text-muted-foreground">
+            {unchecked} {unchecked === 1 ? "address" : "addresses"} couldn't be checked and {unchecked === 1 ? "is" : "are"} left out.
+          </span>
+          <Button size="sm" variant="outline" disabled={reviewBusy} onClick={includeUnchecked}>
+            {reviewBusy ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}
+            Include them
+          </Button>
         </div>
       )}
     </section>
