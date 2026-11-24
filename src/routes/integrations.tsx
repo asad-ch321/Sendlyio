@@ -82,20 +82,23 @@ export const Route = createFileRoute("/integrations")({
       {
         name: "description",
         content:
-          "Connect Gmail, SMTP/IMAP, HubSpot, Slack, Calendly, and any MCP server. Sendlyio works with the tools you already use.",
+          "Connect Gmail, SMTP/IMAP, and any MCP server. Sendlyio works with the tools you already use.",
       },
       { property: "og:title", content: "Sendlyio Integrations" },
       {
         property: "og:description",
         content:
-          "Gmail, SMTP, HubSpot, Slack, Calendly, and MCP integrations for cold email teams.",
+          "Gmail, SMTP, and MCP integrations for cold email teams.",
       },
     ],
     links: [{ rel: "canonical", href: "/integrations" }],
   }),
 });
 
-const live: Integration[] = [
+// Slack, HubSpot and Calendly are hidden for now (see ConnectionsSection).
+const HIDDEN = new Set(["Slack", "HubSpot", "Calendly"]);
+
+const allLive: Integration[] = [
   {
     icon: GmailLogo,
     name: "Gmail",
@@ -131,6 +134,7 @@ const live: Integration[] = [
     desc: "Connect any Model Context Protocol server to give Sendlyio's AI your own tools, data, and live context.",
   },
 ];
+const live = allLive.filter((i) => !HIDDEN.has(i.name));
 
 function IntegrationsPage() {
   return (

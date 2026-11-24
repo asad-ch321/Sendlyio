@@ -578,6 +578,13 @@ function CalendlyCard() {
   );
 }
 
+/**
+ * Slack, HubSpot and Calendly are hidden for now: their developer apps belong to
+ * the previous owner. The code and tables stay; set this to true (and add the
+ * new apps' client IDs/secrets in Vercel) to bring them back.
+ */
+const SHOW_CRM_CONNECTORS = false;
+
 export function ConnectionsSection() {
   return (
     <div className="space-y-4">
@@ -587,9 +594,13 @@ export function ConnectionsSection() {
           Connect the tools you already use. Your accounts, your data — Sendlyio just plugs in.
         </p>
       </div>
-      <SlackCard />
-      <HubspotCard />
-      <CalendlyCard />
+      {SHOW_CRM_CONNECTORS && (
+        <>
+          <SlackCard />
+          <HubspotCard />
+          <CalendlyCard />
+        </>
+      )}
       <McpServersSection />
     </div>
   );
